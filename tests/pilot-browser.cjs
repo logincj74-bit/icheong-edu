@@ -5,7 +5,27 @@ const {chromium} = require('playwright');
 
 // Exercise the real UI with synthetic accounts and a simulated data service.
 const sdk = `
-export function createClient(){
+export function createClient(url,key,options){
+  if(options?.auth?.storageKey==='icheong-edu:deletion'){
+    let confirmed=false;
+    return {
+      auth:{
+        async signInWithPassword({email,password}){
+          window.deletionChecks.push(['reauthenticate',email,options.auth.persistSession]);
+          if(password!=='synthetic-test-password')return {error:{code:'invalid_credentials'}};
+          confirmed=true;
+          return {data:{user:{id:'a',email},session:{access_token:'synthetic'}}};
+        }
+      },
+      async rpc(name,{p_confirm}){
+        window.deletionChecks.push(['rpc',name,p_confirm,confirmed]);
+        if(window.deletionResponse==='residual')return {error:{code:'P0001'}};
+        if(window.deletionResponse==='unavailable')return {error:{code:'PGRST202'}};
+        return {data:{status:window.deletionResponse==='already'?'already_deleted':'deleted'}};
+      }
+    };
+  }
+  window.deletionChecks=[];
   let user=null, callback;
   const legacy=new URLSearchParams(location.search).has('legacy');
   const tables={edu_briefings:[],edu_exams:[],edu_scores:[],edu_profiles:[]};
@@ -14,7 +34,10 @@ export function createClient(){
       onAuthStateChange(fn){callback=fn},
       async getUser(){return {data:{user}}},
       async signInWithPassword(){user={id:'a',email:'pilot@example.invalid'};return {}},
-      async signOut(){user=null;callback('SIGNED_OUT',null);return {}}
+      async signOut(options){
+        window.deletionChecks.push(['signOut',options?.scope??null]);
+        user=null;callback('SIGNED_OUT',null);return {};
+      }
     },
     from(name){
       let rows=tables[name], error;
@@ -112,6 +135,43 @@ export function createClient(){
       await page.getByRole('button',{name:'로그아웃',exact:true}).click();
       await page.getByRole('button',{name:'예시 성적으로 연습'}).waitFor();
       assert.equal(await page.locator('#trendRows li').count(),0);
+    }
+    for (const response of ['deleted','already']) {
+      await page.goto('https://pilot.invalid/');
+      await page.locator('#email').fill('pilot@example.invalid');
+      await page.locator('#pw').fill('synthetic-test-password');
+      await page.getByRole('button',{name:'로그인',exact:true}).click();
+      await page.locator('#provider').fill('검증 기관');
+      await page.getByLabel('시험명').fill('탈퇴 검증용 시험');
+      await page.getByRole('button',{name:'시험 등록'}).click();
+      await page.locator('#examList').getByText(/탈퇴 검증용 시험/).waitFor();
+      await page.locator('#accountDeletion summary').click();
+      await page.getByLabel('현재 비밀번호',{exact:true}).fill('wrong-password');
+      await page.getByLabel('확인 문구',{exact:true}).fill('다른 문구');
+      await page.getByRole('button',{name:'내 계정 삭제',exact:true}).click();
+      assert.deepEqual(await page.evaluate(()=>window.deletionChecks),[]);
+      await page.getByLabel('확인 문구',{exact:true}).fill('탈퇴');
+      await page.getByRole('button',{name:'내 계정 삭제',exact:true}).click();
+      await page.locator('#deletionStatus').getByText(/비밀번호가 일치하지/).waitFor();
+      assert.deepEqual(await page.evaluate(()=>window.deletionChecks),[
+        ['reauthenticate','pilot@example.invalid',false]
+      ]);
+      for (const attempt of ['residual','unavailable',response]) {
+        await page.evaluate(value=>{window.deletionResponse=value;},attempt);
+        await page.getByLabel('현재 비밀번호',{exact:true}).fill('synthetic-test-password');
+        await page.getByRole('button',{name:'내 계정 삭제',exact:true}).click();
+        if (attempt==='residual'||attempt==='unavailable') {
+          await page.locator('#deletionStatus').getByText(attempt==='residual'?/계정 삭제가 취소/:/앱에서 바로 탈퇴할 수 없습니다/).waitFor();
+          assert.equal(await page.locator('#examList li').count(),1);
+        }
+      }
+      await page.getByRole('heading',{name:'회원 탈퇴가 완료됐습니다'}).waitFor();
+      assert.equal(await page.locator('#examList li, #trendRows li').count(),0);
+      assert.equal(await page.locator('#account').isVisible(),false);
+      assert.equal(await page.locator('#deletionPassword').inputValue(),'');
+      const calls=await page.evaluate(()=>window.deletionChecks);
+      assert.deepEqual(calls.filter(([call])=>call==='rpc'),Array(3).fill(['rpc','delete_my_account','탈퇴',true]));
+      assert.deepEqual(calls.at(-1),['signOut','local']);
     }
     assert.deepEqual(errors,[]);
     console.log('Mobile browser mock: practice, zero, sign-in, exam, grade-only score, trend and sign-out passed.');

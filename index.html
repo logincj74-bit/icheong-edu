@@ -17,7 +17,30 @@ select{display:block;width:100%;font:inherit;padding:11px;margin:6px 0 12px;bord
 .edu-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #dbe6df;display:flex;justify-content:center;padding:0 6px env(safe-area-inset-bottom)}
 .edu-nav a{font-weight:700;text-decoration:none;text-align:center;padding:16px 6px;flex:1;max-width:165px}
 button:disabled{opacity:.55;cursor:default}
-</style></head><body><header id="home"><img alt="청라 앱 아이콘" src="https://logincj74-bit.github.io/cheongla-coaching/assets/cheongla-icon-192-v2.png"><div><h1>이청(以聽) Edu</h1><small>배움의 기록, 미래의 설계 · v0.4 윈터 테스트</small></div></header><main><section id="admissions"><h2>입시정보센터</h2><p>공식 자료 기반 진학정보</p><ul><li><a href="https://www.adiga.kr/">대입정보포털 어디가</a></li><li><a href="https://www.kcue.or.kr/">한국대학교육협의회</a></li><li><a href="https://www.moe.go.kr/">교육부</a></li></ul><div id="brief"></div></section><div id="my-page"></div><section id="auth"><h2>회원가입 · 로그인</h2><form id="loginForm"><label>이메일<input id="email" type="email" autocomplete="email" required></label><label>비밀번호<input id="pw" type="password" minlength="8" autocomplete="current-password" required></label><button type="submit">로그인</button><button type="button" class="alt" id="signup">회원가입</button><button type="button" class="alt" id="forgot">비밀번호 찾기</button></form><div class="account-links"><a href="#privacy-notice">체험판 개인정보 안내</a></div></section><section id="recovery" hidden><h2>새 비밀번호 설정</h2><form id="resetForm"><label>새 비밀번호<input id="newPw" type="password" minlength="8" autocomplete="new-password" required></label><label>비밀번호 확인<input id="confirmPw" type="password" minlength="8" autocomplete="new-password" required></label><button type="submit">변경</button><button type="button" class="alt" id="cancelReset">취소 및 로그아웃</button></form></section><section id="account" hidden><h2>나의 계정</h2><p id="who"></p><form id="profileForm"><label>이름 또는 별명<input id="displayName" maxlength="80" required></label><button type="submit">프로필 저장</button></form><button id="logout">로그아웃</button><div class="account-links"><a href="#privacy-notice">체험판 개인정보 안내</a><a href="#privacy-requests">계정 삭제 요청 방법</a></div></section><div id="scores"></div><section id="exams" hidden><h2>나의 모의고사</h2><form id="examForm"><label>시험일<input id="date" type="date" required></label><label>시행기관<input id="provider" required></label><label>시험명<input id="title" required></label><label>지원 학년도<input id="year" type="number" min="2027" max="2100" value="2028" required></label><label>회차<input id="round" type="number" min="1" value="1" required></label><button type="submit">시험 등록</button></form><ul id="examList"></ul></section><section id="scorePanel" aria-labelledby="scoreHeading"><h2 id="scoreHeading">과목별 성적과 변화</h2>
+#accountDeletion{margin-top:16px;border-top:1px solid #dbe6df;padding-top:12px}
+#accountDeletion summary{font-weight:700;cursor:pointer;padding:10px 0}
+#accountDeletion form{max-width:420px}
+#accountDeletion form p{margin:8px 0 14px}
+#confirmAccountDeletion{background:#8e221f}
+#deletionStatus,#deletionComplete{scroll-margin-top:18px}
+</style></head><body><header id="home"><img alt="청라 앱 아이콘" src="https://logincj74-bit.github.io/cheongla-coaching/assets/cheongla-icon-192-v2.png"><div><h1>이청(以聽) Edu</h1><small>배움의 기록, 미래의 설계 · v0.4 윈터 테스트</small></div></header><main><section id="admissions"><h2>입시정보센터</h2><p>공식 자료 기반 진학정보</p><ul><li><a href="https://www.adiga.kr/">대입정보포털 어디가</a></li><li><a href="https://www.kcue.or.kr/">한국대학교육협의회</a></li><li><a href="https://www.moe.go.kr/">교육부</a></li></ul><div id="brief"></div></section><div id="my-page"></div>
+<section id="deletionComplete" hidden tabindex="-1" aria-labelledby="deletionCompleteTitle">
+<h2 id="deletionCompleteTitle">회원 탈퇴가 완료됐습니다</h2>
+<p id="deletionCompleteMessage" role="status"></p>
+</section>
+<section id="auth"><h2>회원가입 · 로그인</h2><form id="loginForm"><label>이메일<input id="email" type="email" autocomplete="email" required></label><label>비밀번호<input id="pw" type="password" minlength="8" autocomplete="current-password" required></label><button type="submit">로그인</button><button type="button" class="alt" id="signup">회원가입</button><button type="button" class="alt" id="forgot">비밀번호 찾기</button></form><div class="account-links"><a href="#privacy-notice">체험판 개인정보 안내</a></div></section><section id="recovery" hidden><h2>새 비밀번호 설정</h2><form id="resetForm"><label>새 비밀번호<input id="newPw" type="password" minlength="8" autocomplete="new-password" required></label><label>비밀번호 확인<input id="confirmPw" type="password" minlength="8" autocomplete="new-password" required></label><button type="submit">변경</button><button type="button" class="alt" id="cancelReset">취소 및 로그아웃</button></form></section><section id="account" hidden><h2>나의 계정</h2><p id="who"></p><form id="profileForm"><label>이름 또는 별명<input id="displayName" maxlength="80" required></label><button type="submit">프로필 저장</button></form><button id="logout">로그아웃</button><div class="account-links"><a href="#privacy-notice">체험판 개인정보 안내</a><a href="#privacy-requests">계정 삭제 요청 방법</a></div>
+<details id="accountDeletion">
+<summary>회원 탈퇴</summary>
+<form id="deletionForm" aria-describedby="deletionWarning">
+<p id="deletionWarning">탈퇴하면 계정과 프로필, 모의고사, 성적, 관심 대학 기록이 삭제됩니다. 삭제된 기록은 복구할 수 없습니다.</p>
+<label>현재 비밀번호<input id="deletionPassword" type="password" autocomplete="current-password" required></label>
+<label>확인 문구<input id="deletionPhrase" type="text" autocomplete="off" autocapitalize="off" pattern="탈퇴" required></label>
+<p>확인 문구에 ‘탈퇴’를 입력해 주세요.</p>
+<button id="confirmAccountDeletion" type="submit">내 계정 삭제</button>
+<button id="cancelAccountDeletion" type="button" class="alt">취소</button>
+</form>
+<p id="deletionStatus" role="status"></p>
+</details></section><div id="scores"></div><section id="exams" hidden><h2>나의 모의고사</h2><form id="examForm"><label>시험일<input id="date" type="date" required></label><label>시행기관<input id="provider" required></label><label>시험명<input id="title" required></label><label>지원 학년도<input id="year" type="number" min="2027" max="2100" value="2028" required></label><label>회차<input id="round" type="number" min="1" value="1" required></label><button type="submit">시험 등록</button></form><ul id="examList"></ul></section><section id="scorePanel" aria-labelledby="scoreHeading"><h2 id="scoreHeading">과목별 성적과 변화</h2>
 <p id="scoreHint"></p><button type="button" id="scoreDemo">예시 성적으로 연습</button>
 <form id="scoreForm" hidden>
 <label>모의고사<select id="scoreExam" required></select></label>
@@ -43,7 +66,7 @@ button:disabled{opacity:.55;cursor:default}
 <h3>저장과 메일 발송</h3>
 <p>계정과 입력 기록은 이청 Edu의 Supabase에 저장합니다. 가입 인증과 비밀번호 재설정 메일은 Resend로 발송합니다.</p>
 <h3 id="privacy-requests" tabindex="-1">개인정보 문의 및 계정 삭제 요청</h3>
-<p>가입에 사용한 이메일로 이청 Edu 운영자에게 문의하면 열람, 정정 또는 계정 삭제를 요청할 수 있습니다. 요청 메일에는 비밀번호나 성적표를 첨부하지 마세요.</p>
+<p>마이페이지의 회원 탈퇴에서 계정을 삭제할 수 있습니다. 로그인할 수 없거나 열람·정정이 필요하면 가입 이메일로 운영자에게 문의해 주세요. 문의 메일에는 비밀번호나 성적표를 첨부하지 마세요.</p>
 <a class="privacy-contact" href="mailto:logincj74@gmail.com?subject=%EC%9D%B4%EC%B2%AD%20Edu%20%EA%B0%9C%EC%9D%B8%EC%A0%95%EB%B3%B4%20%EB%AC%B8%EC%9D%98">운영자에게 이메일 보내기</a>
 </section>
 </main><nav class="edu-nav" aria-label="주 메뉴"><a href="#home">홈</a><a href="#admissions">입시정보</a><a href="#scores">성적관리</a><a href="#my-page">마이페이지</a></nav><script type="module" src="app.js"></script></body></html>
