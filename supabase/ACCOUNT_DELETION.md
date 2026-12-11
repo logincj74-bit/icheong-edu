@@ -102,4 +102,4 @@ rollback;                                  -- 반드시 rollback
 
 - PostgreSQL 17과 실제 Supabase Auth 환경에서의 실행. 로컬 테스트는 PostgreSQL 16과 Supabase 흉내(`tests/supabase_stub.sql`)로 했습니다.
 - 운영 `auth.users`를 참조하는 Supabase 내부 외래 키의 삭제 동작 (확인 SQL 3번으로 확인 필요)
-- 위 2절 보존 항목의 실제 상태
+- 위탁·국외 이전 및 만 14세 미만 보호자 동의에 관한 정식 운영 검토
