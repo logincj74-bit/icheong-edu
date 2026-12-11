@@ -5,6 +5,16 @@ const publishableKey="sb_publishable_BVuacZ5YlxffqKvInerlbw_iAYWm9tC";
 const db=createClient(supabaseUrl,publishableKey);
 const el=id=>document.getElementById(id);const msg=s=>el('status').textContent=s;let user=null;let recovery=false;let busy=false;
 const syncScores=setupScores(db,el);
+el('copyPrivacyEmail').onclick=async()=>{
+  const address=el('privacyEmail').textContent.trim();
+  const status=el('privacyCopyStatus');
+  try{
+    await navigator.clipboard.writeText(address);
+    status.textContent='문의 이메일 주소를 복사했습니다.';
+  }catch{
+    status.textContent='자동으로 복사할 수 없습니다. 위 주소를 길게 눌러 복사해 주세요.';
+  }
+};
 let refreshVersion=0;
 const redirect=new URL('./',location.href).href;
 const callback=new URLSearchParams(location.hash.slice(1));

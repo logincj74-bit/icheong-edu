@@ -72,6 +72,14 @@ export function createClient(url,key,options){
   });
   try {
     const page = await browser.newPage({viewport:{width:390,height:844}});
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        async writeText(text) {
+          if (window.rejectPrivacyCopy) throw new Error('clipboard unavailable');
+          window.copiedPrivacyAddress=text;
+        }
+      }});
+    });
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     await page.route('https://pilot.invalid/**', route => {
@@ -86,6 +94,13 @@ export function createClient(url,key,options){
     await page.getByRole('link',{name:'체험판 개인정보 안내',exact:true}).click();
     assert.equal(new URL(page.url()).hash,'#privacy-notice');
     assert.match(await page.getByRole('link',{name:'운영자에게 이메일 보내기'}).getAttribute('href'),/^mailto:/);
+    const copyContact=page.getByRole('button',{name:'문의 이메일 주소 복사'});
+    await copyContact.click();
+    await page.getByText('문의 이메일 주소를 복사했습니다.',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.copiedPrivacyAddress),'logincj74@gmail.com');
+    await page.evaluate(()=>{window.rejectPrivacyCopy=true;});
+    await copyContact.click();
+    await page.getByText(/위 주소를 길게 눌러 복사/).waitFor();
     for (const width of [320,390,768]) {
       await page.setViewportSize({width,height:844});
       assert.equal(await page.getByRole('navigation',{name:'주 메뉴'}).getByRole('link').count(),4);
