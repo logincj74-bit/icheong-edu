@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
-const {chromium} = require('playwright');
+const {chromium,webkit} = require('playwright');
+const engine = process.env.EDU_BROWSER === 'webkit' ? webkit : chromium;
 
 // Exercise the real UI with synthetic accounts and a simulated data service.
 const sdk = `
@@ -51,7 +52,8 @@ export function createClient(url,key,options){
         eq(key,value){rows=rows.filter(row=>row[key]===value);return this},
         order(){return this},limit(){return this},
         async maybeSingle(){return {data:rows[0]||null}},
-        async insert(row){tables[name].push({...row,id:'exam-a'});return {}},
+        insert(row){const saved={...row,id:'exam-'+(tables[name].length+1)};tables[name].push(saved);rows=[saved];return this},
+        async single(){return {data:rows[0],error}},
         async upsert(row){
           if(legacy && 'elective' in row)return {error:{code:'PGRST204'}};
           tables[name]=tables[name].filter(existing=>existing.exam_id!==row.exam_id||existing.subject!==row.subject);
@@ -67,7 +69,7 @@ export function createClient(url,key,options){
 `;
 
 (async () => {
-  const browser = await chromium.launch({
+  const browser = await engine.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined
   });
   try {
@@ -112,12 +114,24 @@ export function createClient(url,key,options){
       await page.getByLabel('시험명').fill('윈터 모의고사');
       await page.getByRole('button',{name:'시험 등록'}).click();
       await page.locator('#examList').getByText(/윈터 모의고사/).waitFor();
+      await page.getByText('등록한 시험의 과목별 성적을 입력하세요.').waitFor();
+      assert.equal(await page.locator('#scoreExam').inputValue(),'exam-1');
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'scoreHeading');
       await page.locator('#scoreSubject').selectOption('영어');
       await page.getByLabel('등급',{exact:true}).fill('2');
       await page.getByRole('button',{name:'성적 저장',exact:true}).click();
       await page.locator('#scoreStatus').getByText('과목 성적을 저장했습니다.').waitFor();
       await page.locator('#trendMetric').selectOption('grade');
       assert.equal(await page.locator('#trendRows strong').last().textContent(),'2등급');
+      await page.getByLabel('등급',{exact:true}).fill('3');
+      await page.getByRole('button',{name:'성적 저장',exact:true}).click();
+      await page.locator('#trendRows strong').filter({hasText:/^3등급$/}).waitFor();
+      await page.getByRole('link',{name:'최근 3회 비교로 이동'}).click();
+      assert.equal(new URL(page.url()).hash,'#trendHeading');
+      await page.locator('#title').fill('두 번째 모의고사');
+      await page.getByRole('button',{name:'시험 등록'}).click();
+      await page.getByText('등록한 시험의 과목별 성적을 입력하세요.').waitFor();
+      assert.equal(await page.locator('#scoreExam').inputValue(),'exam-2');
       assert.equal(await page.locator('#scoreElective').isVisible(),false);
       await page.locator('#scoreSubject').selectOption('탐구 1');
       assert.equal(await page.locator('#scoreElective').isVisible(),!legacy);

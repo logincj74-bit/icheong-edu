@@ -33,6 +33,7 @@ function clearAccountView(){
   showRecovery();
   el('examList').replaceChildren();
   el('examForm').reset();
+  el('examStatus').textContent='';
   el('date').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
   el('who').textContent='';
   el('displayName').value='';
@@ -82,7 +83,47 @@ async function refresh(){
 el('loginForm').onsubmit=e=>{e.preventDefault();return guarded(async()=>{const r=await db.auth.signInWithPassword({email:el('email').value,password:el('pw').value});msg(r.error?r.error.message:'로그인 완료');if(!r.error){el('pw').value='';await refresh();}});};
 el('signup').onclick=()=>guarded(async()=>{if(!el('loginForm').reportValidity())return;const r=await db.auth.signUp({email:el('email').value,password:el('pw').value,options:{emailRedirectTo:redirect}});msg(r.error?r.error.message:'가입 요청 완료. 이메일 인증이 필요한 경우 확인 메일을 열어주세요.');if(!r.error){el('pw').value='';await refresh();}});
 el('logout').onclick=async()=>{const r=await db.auth.signOut();msg(r.error?r.error.message:'로그아웃 완료');await refresh();};
-el('examForm').onsubmit=async e=>{e.preventDefault();if(!user||recovery)return;const r=await db.from('edu_exams').insert({user_id:user.id,exam_date:el('date').value,provider:el('provider').value.trim(),title:el('title').value.trim(),admission_year:Number(el('year').value),round_no:Number(el('round').value)});msg(r.error?r.error.message:'시험 저장 완료');if(!r.error)await refresh();};
+el('examForm').onsubmit=async event=>{
+  event.preventDefault();
+  const account=user;
+  const button=el('saveExam');
+  const status=el('examStatus');
+  if(!account||recovery||button.disabled)return;
+  const provider=el('provider').value.trim();
+  const title=el('title').value.trim();
+  if(!provider||!title){
+    status.textContent='시행기관과 시험명을 입력하세요.';
+    return;
+  }
+  button.disabled=true;
+  status.textContent='시험을 저장 중입니다.';
+  try{
+    const result=await db.from('edu_exams').insert({
+      user_id:account.id,exam_date:el('date').value,provider,title,
+      admission_year:Number(el('year').value),round_no:Number(el('round').value)
+    }).select('id').single();
+    if(user?.id!==account.id||recovery)return;
+    if(result.error){
+      status.textContent='시험을 저장하지 못했습니다. 잠시 후 다시 시도하세요.';
+      return;
+    }
+    status.textContent='시험을 등록했습니다.';
+    el('title').value='';
+    await refresh().catch(()=>{});
+    if(user?.id!==account.id||recovery)return;
+    const selector=el('scoreExam');
+    if(!Array.from(selector.options).some(option=>option.value===result.data?.id)){
+      status.textContent='시험은 등록됐습니다. 화면을 새로고침한 뒤 성적을 입력하세요.';
+      return;
+    }
+    selector.value=result.data.id;
+    selector.dispatchEvent(new Event('change'));
+    el('scoreStatus').textContent='등록한 시험의 과목별 성적을 입력하세요.';
+    el('scoreHeading').focus();
+  }catch{
+    if(user?.id===account.id&&!recovery)status.textContent='저장 결과를 확인하지 못했습니다. 시험 목록을 확인한 뒤 다시 시도하세요.';
+  }finally{button.disabled=false;}
+};
 async function brief(){const r=await db.from('edu_briefings').select('title,body,week_start').eq('published',true).order('week_start',{ascending:false}).limit(3);if(r.error){el('brief').textContent='브리핑 조회 오류';return;}if(!r.data.length){el('brief').textContent='게시된 주간 브리핑이 아직 없습니다.';return;}for(const b of r.data){const h=document.createElement('h3');h.textContent=b.title;const p=document.createElement('p');p.textContent=b.body;p.style.whiteSpace='pre-wrap';el('brief').append(h,p);}}
 el('forgot').onclick=()=>guarded(async()=>{const email=el('email');if(!email.reportValidity())return;const r=await db.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:redirect});msg(r.error?'재설정 요청 실패: '+r.error.message:'등록된 계정이라면 비밀번호 재설정 메일이 발송됩니다.');});
 el('resetForm').onsubmit=e=>{e.preventDefault();guarded(async()=>{if(!recovery)return;if(el('newPw').value!==el('confirmPw').value){msg('비밀번호가 일치하지 않습니다.');return;}const r=await db.auth.updateUser({password:el('newPw').value});if(r.error){msg(r.error.message);return;}el('resetForm').reset();const out=await db.auth.signOut();if(out.error){msg('비밀번호가 변경되었습니다. 취소 및 로그아웃을 눌러 다시 시도하세요.');return;}recovery=false;await refresh();msg('비밀번호 변경 완료. 새 비밀번호로 로그인하세요.');});};

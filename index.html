@@ -1,9 +1,12 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#164b39"><title>이청 Edu</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="https://logincj74-bit.github.io/cheongla-coaching/assets/cheongla-icon-180-v2.png"><style>body{margin:0;background:#f3f7f4;color:#19372c;font:16px system-ui,sans-serif}header,main{max-width:760px;margin:auto;padding:20px}header{display:flex;align-items:center;gap:14px}header img{width:56px;border-radius:12px}h1,h2,p{margin:0 0 12px}small{color:#53685f}section{background:white;border:1px solid #dbe6df;border-radius:18px;padding:20px;margin-bottom:16px}input,button{font:inherit;padding:12px;border:1px solid #c9d7cd;border-radius:10px;box-sizing:border-box}input{width:100%;margin:6px 0 12px}button{background:#164b39;color:white;cursor:pointer;margin:4px 4px 4px 0}button.alt{background:white;color:#164b39}label{display:block;font-weight:600}a{color:#164b39}li{margin:10px 0}#status{white-space:pre-wrap}[hidden]{display:none!important}
+html{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 section{scroll-margin:18px}
 label,input,select{min-width:0;max-width:100%}
 input[type=date]{display:block;inline-size:100%;min-inline-size:0}
-#who{overflow-wrap:anywhere}
+#who,#examList,#trendRows{overflow-wrap:anywhere}
+#examStatus:empty,#scoreStatus:empty{margin:0}
+#trendHeading,#scoreHeading{scroll-margin-top:18px}
 .account-links{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;margin-top:8px}
 .account-links a,.privacy-contact{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:3px}
 #privacy-notice h3{margin:18px 0 6px;font-size:1rem}
@@ -40,7 +43,7 @@ button:disabled{opacity:.55;cursor:default}
 <button id="cancelAccountDeletion" type="button" class="alt">취소</button>
 </form>
 <p id="deletionStatus" role="status"></p>
-</details></section><div id="scores"></div><section id="exams" hidden><h2>나의 모의고사</h2><form id="examForm"><label>시험일<input id="date" type="date" required></label><label>시행기관<input id="provider" required></label><label>시험명<input id="title" required></label><label>지원 학년도<input id="year" type="number" min="2027" max="2100" value="2028" required></label><label>회차<input id="round" type="number" min="1" value="1" required></label><button type="submit">시험 등록</button></form><ul id="examList"></ul></section><section id="scorePanel" aria-labelledby="scoreHeading"><h2 id="scoreHeading">과목별 성적과 변화</h2>
+</details></section><div id="scores"></div><section id="exams" hidden><h2>나의 모의고사</h2><form id="examForm"><label>시험일<input id="date" type="date" required></label><label>시행기관<input id="provider" required></label><label>시험명<input id="title" required></label><label>지원 학년도<input id="year" type="number" min="2027" max="2100" value="2028" required></label><label>회차<input id="round" type="number" min="1" value="1" required></label><button id="saveExam" type="submit">시험 등록</button><p id="examStatus" role="status"></p></form><ul id="examList"></ul></section><section id="scorePanel" aria-labelledby="scoreHeading"><h2 id="scoreHeading" tabindex="-1">과목별 성적과 변화</h2>
 <p id="scoreHint"></p><button type="button" id="scoreDemo">예시 성적으로 연습</button>
 <form id="scoreForm" hidden>
 <label>모의고사<select id="scoreExam" required></select></label>
@@ -53,7 +56,8 @@ button:disabled{opacity:.55;cursor:default}
 <label>등급<input name="grade" type="number" min="1" max="9" inputmode="numeric"></label>
 </div><button id="saveScore" type="submit">성적 저장</button><button id="deleteScore" type="button" class="alt">과목 성적 삭제</button>
 </form><p id="scoreStatus" role="status"></p>
-<h3>최근 3회 비교</h3><div class="score-grid">
+<div class="account-links"><a href="#trendHeading">최근 3회 비교로 이동</a></div>
+<h3 id="trendHeading" tabindex="-1">최근 3회 비교</h3><div class="score-grid">
 <label>비교 과목<select id="trendSubject"></select></label>
 <label>비교 항목<select id="trendMetric"></select></label>
 </div><label>시행기관<select id="trendProvider"></select></label><ul id="trendRows"></ul>
