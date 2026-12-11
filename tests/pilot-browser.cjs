@@ -90,6 +90,20 @@ export function createClient(url,key,options){
       await page.setViewportSize({width,height:844});
       assert.equal(await page.getByRole('navigation',{name:'주 메뉴'}).getByRole('link').count(),4);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+      const retention = page.locator('#privacy-retention');
+      await retention.waitFor();
+      const layout = await retention.evaluate(heading => {
+        const section = heading.closest('section');
+        const paragraph = heading.nextElementSibling;
+        const line = document.createRange();
+        line.selectNodeContents(paragraph);
+        return {
+          fits: Array.from(section.querySelectorAll('p, li')).every(item => item.scrollWidth <= item.clientWidth),
+          wraps: line.getClientRects().length > 1
+        };
+      });
+      assert.equal(layout.fits,true,`privacy notice overflows at ${width}px`);
+      if (width <= 390) assert.equal(layout.wraps,true,`retention paragraph should wrap at ${width}px`);
     }
     await page.setViewportSize({width:390,height:844});
     await page.getByRole('button',{name:'예시 성적으로 연습'}).click();
