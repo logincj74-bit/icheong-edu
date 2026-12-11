@@ -3,6 +3,7 @@
 #  1) 빈 DB에 기준선 재현 → 운영 조회 결과와 비교 → 재적용 거부 확인
 #  2) 기존 성적이 있는 DB에 이후 마이그레이션 적용 → elective 테스트
 #  3) 빈 DB에 전체 마이그레이션 적용 → 최신 스키마 비교 → RLS 격리 테스트
+#  4) 빈 DB에 전체 마이그레이션 적용 → 회원 탈퇴 테스트, 동시 요청 테스트
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/.."
 db="${EDU_TEST_DB:-edu_baseline_test}"
@@ -30,5 +31,10 @@ inspect > "$out"
 if [ "${UPDATE_EXPECTED:-}" = 1 ]; then cp "$out" "$here/expected_latest_schema.json"; echo "expected_latest_schema.json 갱신"; fi
 python3 "$here/compare_schema.py" "$here/expected_latest_schema.json" "$out"
 psql_q < "$here/rls_isolation_test.sql"
+
+echo "== 4. 회원 탈퇴"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/account_deletion_test.sql"
+bash "$here/concurrent_deletion_test.sh" "$db"
 dropdb "$db"
 echo "== 모든 테스트 통과"

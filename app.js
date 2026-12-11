@@ -1,6 +1,8 @@
 import {setupScores} from './scores.js';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-const db=createClient('https://atgduegsperebglquevq.supabase.co',"sb_publishable_BVuacZ5YlxffqKvInerlbw_iAYWm9tC");
+const supabaseUrl='https://atgduegsperebglquevq.supabase.co';
+const publishableKey="sb_publishable_BVuacZ5YlxffqKvInerlbw_iAYWm9tC";
+const db=createClient(supabaseUrl,publishableKey);
 const el=id=>document.getElementById(id);const msg=s=>el('status').textContent=s;let user=null;let recovery=false;let busy=false;
 const syncScores=setupScores(db,el);
 let refreshVersion=0;
@@ -15,7 +17,26 @@ function markRecovery(id){
   recoveryUser=id;
   try{if(id)sessionStorage.setItem(recoveryKey,id);else sessionStorage.removeItem(recoveryKey);}catch{}
 }
-function showRecovery(){el('recovery').hidden=!recovery;el('auth').hidden=recovery||!!user;el('account').hidden=recovery||!user;el('exams').hidden=recovery||!user;el('scorePanel').hidden=recovery;}
+function showRecovery(){el('recovery').hidden=!recovery;el('auth').hidden=recovery||!!user;el('account').hidden=recovery||!user;el('exams').hidden=recovery||!user;el('scorePanel').hidden=recovery;if(user||recovery)el('deletionComplete').hidden=true;}
+function closeAccountDeletion(){
+  el('accountDeletion').open=false;
+  el('deletionForm').reset();
+  el('deletionStatus').textContent='';
+}
+function clearAccountView(){
+  ++refreshVersion;
+  void syncScores(null);
+  user=null;
+  markRecovery(null);
+  recovery=false;
+  closeAccountDeletion();
+  showRecovery();
+  el('examList').replaceChildren();
+  el('examForm').reset();
+  el('date').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
+  el('who').textContent='';
+  el('displayName').value='';
+}
 async function guarded(fn){if(busy)return;busy=true;try{await fn();}catch(e){msg('요청 처리 오류: '+e.message);}finally{busy=false;}}
 db.auth.onAuthStateChange((event,session)=>{
   if(event==='PASSWORD_RECOVERY'&&session?.user){
@@ -24,20 +45,11 @@ db.auth.onAuthStateChange((event,session)=>{
     user=session.user;
     markRecovery(user.id);
     recovery=true;
+    closeAccountDeletion();
     showRecovery();
     msg('새 비밀번호를 입력하세요.');
   }
-  if(event==='SIGNED_OUT'){
-    ++refreshVersion;
-    void syncScores(null);
-    user=null;
-    markRecovery(null);
-    recovery=false;
-    showRecovery();
-    el('examList').replaceChildren();
-    el('who').textContent='';
-    el('displayName').value='';
-  }
+  if(event==='SIGNED_OUT')clearAccountView();
 });
 async function refresh(){
   const version=++refreshVersion;
@@ -76,6 +88,94 @@ el('forgot').onclick=()=>guarded(async()=>{const email=el('email');if(!email.rep
 el('resetForm').onsubmit=e=>{e.preventDefault();guarded(async()=>{if(!recovery)return;if(el('newPw').value!==el('confirmPw').value){msg('비밀번호가 일치하지 않습니다.');return;}const r=await db.auth.updateUser({password:el('newPw').value});if(r.error){msg(r.error.message);return;}el('resetForm').reset();const out=await db.auth.signOut();if(out.error){msg('비밀번호가 변경되었습니다. 취소 및 로그아웃을 눌러 다시 시도하세요.');return;}recovery=false;await refresh();msg('비밀번호 변경 완료. 새 비밀번호로 로그인하세요.');});};
 el('cancelReset').onclick=()=>guarded(async()=>{const r=await db.auth.signOut();if(r.error){msg(r.error.message);return;}recovery=false;el('resetForm').reset();await refresh();});
 el('profileForm').onsubmit=e=>{e.preventDefault();guarded(async()=>{if(!user||recovery)return;const name=el('displayName').value.trim();if(!name||name.length>80){msg('이름은 1~80자로 입력하세요.');return;}const r=await db.from('edu_profiles').upsert({user_id:user.id,display_name:name},{onConflict:'user_id'});msg(r.error?r.error.message:'프로필 저장 완료');});};
+el('accountDeletion').addEventListener('toggle',()=>{
+  if(!el('accountDeletion').open&&!el('confirmAccountDeletion').disabled)closeAccountDeletion();
+});
+el('accountDeletion').querySelector('summary').onclick=event=>{
+  if(el('confirmAccountDeletion').disabled)event.preventDefault();
+};
+el('cancelAccountDeletion').onclick=()=>{
+  closeAccountDeletion();
+  el('accountDeletion').querySelector('summary').focus();
+};
+el('deletionForm').onsubmit=event=>{
+  event.preventDefault();
+  return guarded(async()=>{
+    const activeUser=user;
+    const confirmation=el('deletionPhrase');
+    const passwordInput=el('deletionPassword');
+    const status=el('deletionStatus');
+    if(!activeUser?.email||recovery){
+      status.textContent='로그인한 뒤 다시 시도해 주세요.';
+      return;
+    }
+    if(confirmation.value!=='탈퇴'){
+      status.textContent='확인 문구에 탈퇴를 정확히 입력해 주세요.';
+      confirmation.focus();
+      return;
+    }
+    const password=passwordInput.value;
+    passwordInput.value='';
+    const fieldset=[passwordInput,confirmation,el('confirmAccountDeletion'),el('cancelAccountDeletion'),el('logout')];
+    fieldset.forEach(control=>control.disabled=true);
+    status.textContent='본인 확인 중입니다.';
+    try{
+      const deletionClient=createClient(supabaseUrl,publishableKey,{
+        auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'icheong-edu:deletion'}
+      });
+      const verification=await deletionClient.auth.signInWithPassword({email:activeUser.email,password});
+      if(verification.error){
+        status.textContent=verification.error.code==='invalid_credentials'
+          ?'비밀번호가 일치하지 않습니다. 다시 입력해 주세요.'
+          :'본인 확인에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+        return;
+      }
+      if(!verification.data?.session||verification.data.user?.id!==activeUser.id||user?.id!==activeUser.id||recovery){
+        status.textContent='로그인 상태가 바뀌었습니다. 다시 로그인해 주세요.';
+        return;
+      }
+      status.textContent='계정 삭제 요청을 처리 중입니다.';
+      const {data,error}=await deletionClient.rpc('delete_my_account',{p_confirm:confirmation.value});
+      if(error){
+        const messages={
+          '28000':'로그인한 뒤 다시 시도해 주세요.',
+          '42501':'로그인 상태를 확인한 뒤 다시 시도해 주세요.',
+          '22023':'확인 문구에 탈퇴를 정확히 입력해 주세요.',
+          'P0001':'계정 삭제가 취소됐습니다. 운영자에게 문의해 주세요.',
+          'PGRST202':'앱에서 바로 탈퇴할 수 없습니다. 계정 삭제 요청 방법을 이용해 주세요.'
+        };
+        status.textContent=error.message==='recent_password_required'
+          ?'현재 비밀번호를 다시 확인한 뒤 탈퇴를 요청해 주세요.'
+          :messages[error.code]||'계정 삭제 결과를 확인할 수 없습니다. 운영자에게 문의해 주세요.';
+        return;
+      }
+      if(data?.status!=='deleted'&&data?.status!=='already_deleted'){
+        status.textContent='계정 삭제 결과를 확인할 수 없습니다. 운영자에게 문의해 주세요.';
+        return;
+      }
+      if(user?.id!==activeUser.id)return;
+      clearAccountView();
+      el('loginForm').reset();
+      let localSignOutFailed=false;
+      try{
+        const result=await db.auth.signOut({scope:'local'});
+        localSignOutFailed=!!result.error;
+      }catch{localSignOutFailed=true;}
+      if(user)return;
+      msg('');
+      el('deletionCompleteMessage').textContent=localSignOutFailed
+        ?'이용 기록은 삭제됐습니다. 기기의 로그인 정리를 마치려면 화면을 닫았다가 다시 열어주세요.'
+        :'계정과 프로필, 모의고사, 성적, 관심 대학 기록이 삭제됐습니다.';
+      el('deletionComplete').hidden=false;
+      el('deletionComplete').focus();
+    }catch{
+      status.textContent='요청을 처리하지 못했습니다. 잠시 후 다시 시도하거나 운영자에게 문의해 주세요.';
+    }finally{
+      fieldset.forEach(control=>control.disabled=false);
+      if(user?.id===activeUser.id&&el('accountDeletion').open)passwordInput.focus();
+    }
+  });
+};
 el('date').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
 try{
   await refresh();
