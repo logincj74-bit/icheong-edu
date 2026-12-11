@@ -19,3 +19,16 @@ grant usage on schema auth, public to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 -- Supabase 기본값: public 의 새 테이블에 세 역할 모두 전체 권한 (기준선이 이를 회수하는지 확인하기 위함)
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+-- Supabase 기본값: public 의 새 함수도 세 역할에 실행 권한 (마이그레이션이 anon 권한을 회수하는지 확인하기 위함)
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+
+-- 세션 존재 및 최근 인증 수단 검증용 테스트 데이터.
+create table auth.sessions (
+  id uuid primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default statement_timestamp()
+);
+create function auth.jwt() returns jsonb language sql stable as $$
+  select nullif(current_setting('request.jwt.claims', true), '')::jsonb
+$$;
+grant execute on function auth.jwt() to anon, authenticated, service_role;
