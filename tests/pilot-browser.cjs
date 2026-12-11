@@ -53,7 +53,7 @@ export function createClient(){
     assert.equal(await page.locator('#trendRows li').count(),3);
     await page.getByLabel('원점수',{exact:true}).fill('0');
     await page.getByRole('button',{name:'성적 저장',exact:true}).click();
-    await page.getByLabel('비교 항목').selectOption('raw_score');
+    await page.locator('#trendMetric').selectOption('raw_score');
     assert.equal(await page.locator('#trendRows strong').last().textContent(),'0');
     await page.locator('#email').fill('pilot@example.invalid');
     await page.locator('#pw').fill('synthetic-test-password');
@@ -61,10 +61,12 @@ export function createClient(){
     await page.locator('#provider').fill('검증 기관');
     await page.getByLabel('시험명').fill('윈터 모의고사');
     await page.getByRole('button',{name:'시험 등록'}).click();
-    await page.getByLabel('과목',{exact:true}).selectOption('영어');
+    await page.locator('#examList').getByText(/윈터 모의고사/).waitFor();
+    await page.locator('#scoreSubject').selectOption('영어');
     await page.getByLabel('등급',{exact:true}).fill('2');
     await page.getByRole('button',{name:'성적 저장',exact:true}).click();
-    await page.getByLabel('비교 항목').selectOption('grade');
+    await page.locator('#scoreStatus').getByText('과목 성적을 저장했습니다.').waitFor();
+    await page.locator('#trendMetric').selectOption('grade');
     assert.equal(await page.locator('#trendRows strong').last().textContent(),'2등급');
     await page.getByRole('button',{name:'로그아웃',exact:true}).click();
     await page.getByRole('button',{name:'예시 성적으로 연습'}).waitFor();
