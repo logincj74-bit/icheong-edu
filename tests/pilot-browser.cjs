@@ -60,6 +60,15 @@ export function createClient(){
     });
     await page.route('https://cdn.jsdelivr.net/**', route => route.fulfill({contentType:'application/javascript',body:sdk}));
     await page.goto('https://pilot.invalid/');
+    await page.getByRole('link',{name:'체험판 개인정보 안내',exact:true}).click();
+    assert.equal(new URL(page.url()).hash,'#privacy-notice');
+    assert.match(await page.getByRole('link',{name:'운영자에게 이메일 보내기'}).getAttribute('href'),/^mailto:/);
+    for (const width of [320,390,768]) {
+      await page.setViewportSize({width,height:844});
+      assert.equal(await page.getByRole('navigation',{name:'주 메뉴'}).getByRole('link').count(),4);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+    }
+    await page.setViewportSize({width:390,height:844});
     await page.getByRole('button',{name:'예시 성적으로 연습'}).click();
     assert.equal(await page.locator('#trendRows li').count(),3);
     await page.getByLabel('원점수',{exact:true}).fill('0');
@@ -71,6 +80,11 @@ export function createClient(){
       await page.locator('#email').fill('pilot@example.invalid');
       await page.locator('#pw').fill('synthetic-test-password');
       await page.getByRole('button',{name:'로그인',exact:true}).click();
+      await page.getByRole('link',{name:'계정 삭제 요청 방법',exact:true}).click();
+      assert.equal(new URL(page.url()).hash,'#privacy-requests');
+      const date = await page.getByLabel('시험일',{exact:true}).boundingBox();
+      const card = await page.locator('#exams').boundingBox();
+      assert.ok(date && card && date.x + date.width <= card.x + card.width);
       await page.locator('#provider').fill('검증 기관');
       await page.getByLabel('시험명').fill('윈터 모의고사');
       await page.getByRole('button',{name:'시험 등록'}).click();
