@@ -1,5 +1,15 @@
 # 이청 Edu 개발 인계서
 
+## 개인정보 처리방침 기술 증빙 (2026-12-12, 한국시간)
+
+- 확인 기준은 main `d3fbd17` (v0.4.2 윈터 파일럿). 이번 변경은 인계 문서만 대상으로 하며 앱·운영 설정·DB에는 변경 없음.
+- Edu Supabase 프로젝트는 관리 API에서 `ap-northeast-2`(서울), `ACTIVE_HEALTHY`로 확인했다. Free 플랜 및 Auth 감사 로그의 DB 저장 비활성화는 기존 운영 확인 기록을 근거로 한다. [FAQ](https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq)는 DB와 Auth를 프로젝트 리전에서 호스팅하고 플랫폼 운영 로그는 EU 데이터센터에서 수집·저장한다고 명시한다. Free API·DB 로그 기준은 1일이며, Auth 감사 로그의 DB 저장 설정과 별개다. [로그 문서](https://supabase.com/docs/guides/observability/logs)
+- Supabase 표준 [이용약관](https://supabase.com/terms)은 AWS Marketplace 외 일반 계약의 상대방을 Supabase Pte. Ltd.(싱가포르)로 지정한다. FAQ는 미국 Supabase, Inc.의 지원·운영 역할과 개인정보 문의처 `privacy@supabase.io`를 명시한다. 계정별 실제 계약, EU 내 세부 저장 국가 및 실제 지원 접근 국가는 확인이 필요하다. [재수탁자 목록(2026-10-12)](https://supabase.com/legal/subprocessor-list/October-12-2026.pdf)은 공급자 전체 목록이며 Edu의 각 데이터 경로에 적용되는 범위는 별도 확인이 필요하다.
+- Resend의 Edu 인증메일 발신 도메인 `mail.icheong.com`은 대시보드에서 Verified, Tokyo (`ap-northeast-1`)로 확인했다. [발송 리전 문서](https://resend.com/docs/dashboard/domains/regions)는 메타데이터·로그·API 기록을 발송 리전과 관계없이 미국에 저장한다고 명시한다. [DPA](https://resend.com/legal/dpa)상 처리자는 Plus Five Five, Inc.이고 개인정보 연락처는 `privacy@resend.com`이다. 메일 발송 기록 30일과 수신거부 목록은 기존 운영 확인을 근거로 한다. [재수탁 목록](https://resend.com/legal/subprocessors)에 TypeSafe가 포함되며 Edu 메일의 적용 범위는 미확인이다.
+- [GitHub Pages 문서](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)는 방문 IP의 보안 목적 보관을 명시한다. [일반 개인정보 정책](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)은 미국을 포함한 여러 처리 지역을 안내한다. Pages 전용 보관 기간과 처리 위치는 미확인이다. jsDelivr는 Supabase 클라이언트 스크립트를 제공한다. [DPA](https://www.jsdelivr.com/documents/data-processing-agreement.pdf)에서 Volentio JSD Limited를 확인했다. 실제 CDN 처리 국가, 기간 및 Edu에 적용될 역할은 확인이 필요하다.
+- [Supabase Free 플랜](https://supabase.com/kb/faqs/platform/free-plan-backups)에는 자동 DB 백업이 제공되지 않는다. 운영자는 Edu DB 수동 백업을 만든 적이 없다고 2026-12-12 확인했다. 공개 전 운영 주체와 적용일, 이전 근거·거부 방법·효과 및 미확인 데이터 경로를 확정한다. 기존 체험판 개인정보 안내는 계속 적용한다.
+- PR [#6](https://github.com/logincj74-bit/icheong-edu/pull/6)은 닫힌 상태이며 선택과목 변경은 main에 반영되어 있다.
+
 ## 현재 운영 상태 (2026-12-11, 한국시간)
 
 - 운영 배포는 **v0.4 윈터 테스트**이며 최신 배포 소스는 main의 `877ff989874ac399785097ace17aaf370e7fe458`이다. 윈터 파일럿 통합 PR [#4](https://github.com/logincj74-bit/icheong-edu/pull/4)와 DB 검토 PR [#5](https://github.com/logincj74-bit/icheong-edu/pull/5), [#6](https://github.com/logincj74-bit/icheong-edu/pull/6)의 이전 진행 상황은 아래 기록을 참고한다.
