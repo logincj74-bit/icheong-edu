@@ -1,0 +1,21 @@
+-- 테스트 전용: 빈 PostgreSQL을 Supabase와 비슷하게 만드는 최소 환경.
+-- 운영 DB에 실행하지 말 것. 운영 스키마 추정이 아니며 Supabase의 auth/역할만 흉내 낸다.
+-- gen_random_uuid() 는 PostgreSQL 13+ 기본 함수라 확장이 필요 없다.
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
+end $$;
+create schema if not exists auth;
+create table if not exists auth.users (id uuid primary key, email text);
+-- Supabase의 auth.uid()와 같은 방식: 요청 JWT의 sub
+create or replace function auth.uid() returns uuid language sql stable as $$
+  select coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')
+  )::uuid
+$$;
+grant usage on schema auth, public to anon, authenticated, service_role;
+grant execute on function auth.uid() to anon, authenticated, service_role;
+-- Supabase 기본값: public 의 새 테이블에 세 역할 모두 전체 권한 (기준선이 이를 회수하는지 확인하기 위함)
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;

@@ -1,0 +1,739 @@
+{
+  "extensions": null,
+  "functions": null,
+  "missing_tables": null,
+  "server_version": "(로컬 테스트 DB에서 생성, 비교 제외)",
+  "tables": {
+    "edu_admission_sources": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": "gen_random_uuid()",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "university",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "admission_year",
+          "not_null": true,
+          "type": "integer"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "title",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "source_url",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "announced_on",
+          "not_null": false,
+          "type": "date"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "verified_at",
+          "not_null": false,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": "false",
+          "generated": null,
+          "identity": null,
+          "name": "published",
+          "not_null": true,
+          "type": "boolean"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "PRIMARY KEY (id)",
+          "name": "edu_admission_sources_pkey",
+          "type": "p"
+        },
+        {
+          "def": "CHECK ((source_url ~~ 'https://%'::text))",
+          "name": "edu_admission_sources_source_url_check",
+          "type": "c"
+        }
+      ],
+      "grants": {
+        "anon": [
+          "SELECT"
+        ],
+        "authenticated": [
+          "SELECT"
+        ],
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_admission_sources_pkey ON public.edu_admission_sources USING btree (id)",
+          "name": "edu_admission_sources_pkey"
+        }
+      ],
+      "owner": "postgres",
+      "policies": [
+        {
+          "cmd": "SELECT",
+          "name": "published_read",
+          "permissive": "PERMISSIVE",
+          "roles": [
+            "anon",
+            "authenticated"
+          ],
+          "using": "published",
+          "with_check": null
+        }
+      ],
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
+    "edu_briefings": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": "gen_random_uuid()",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "week_start",
+          "not_null": true,
+          "type": "date"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "title",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "body",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": "'[]'::jsonb",
+          "generated": null,
+          "identity": null,
+          "name": "source_links",
+          "not_null": true,
+          "type": "jsonb"
+        },
+        {
+          "default": "false",
+          "generated": null,
+          "identity": null,
+          "name": "published",
+          "not_null": true,
+          "type": "boolean"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "PRIMARY KEY (id)",
+          "name": "edu_briefings_pkey",
+          "type": "p"
+        },
+        {
+          "def": "UNIQUE (week_start)",
+          "name": "edu_briefings_week_start_key",
+          "type": "u"
+        }
+      ],
+      "grants": {
+        "anon": [
+          "SELECT"
+        ],
+        "authenticated": [
+          "SELECT"
+        ],
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_briefings_pkey ON public.edu_briefings USING btree (id)",
+          "name": "edu_briefings_pkey"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_briefings_week_start_key ON public.edu_briefings USING btree (week_start)",
+          "name": "edu_briefings_week_start_key"
+        }
+      ],
+      "owner": "postgres",
+      "policies": [
+        {
+          "cmd": "SELECT",
+          "name": "published_read",
+          "permissive": "PERMISSIVE",
+          "roles": [
+            "anon",
+            "authenticated"
+          ],
+          "using": "published",
+          "with_check": null
+        }
+      ],
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
+    "edu_exams": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": "gen_random_uuid()",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "user_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "exam_date",
+          "not_null": true,
+          "type": "date"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "provider",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "title",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "admission_year",
+          "not_null": true,
+          "type": "integer"
+        },
+        {
+          "default": "1",
+          "generated": null,
+          "identity": null,
+          "name": "round_no",
+          "not_null": true,
+          "type": "integer"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "CHECK (((admission_year >= 2027) AND (admission_year <= 2100)))",
+          "name": "edu_exams_admission_year_check",
+          "type": "c"
+        },
+        {
+          "def": "UNIQUE (id, user_id)",
+          "name": "edu_exams_id_user_id_key",
+          "type": "u"
+        },
+        {
+          "def": "PRIMARY KEY (id)",
+          "name": "edu_exams_pkey",
+          "type": "p"
+        },
+        {
+          "def": "CHECK ((round_no > 0))",
+          "name": "edu_exams_round_no_check",
+          "type": "c"
+        },
+        {
+          "def": "UNIQUE (user_id, exam_date, provider, title, round_no)",
+          "name": "edu_exams_user_id_exam_date_provider_title_round_no_key",
+          "type": "u"
+        },
+        {
+          "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+          "name": "edu_exams_user_id_fkey",
+          "type": "f"
+        }
+      ],
+      "grants": {
+        "authenticated": [
+          "DELETE",
+          "INSERT",
+          "SELECT",
+          "UPDATE"
+        ],
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_exams_id_user_id_key ON public.edu_exams USING btree (id, user_id)",
+          "name": "edu_exams_id_user_id_key"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_exams_pkey ON public.edu_exams USING btree (id)",
+          "name": "edu_exams_pkey"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_exams_user_id_exam_date_provider_title_round_no_key ON public.edu_exams USING btree (user_id, exam_date, provider, title, round_no)",
+          "name": "edu_exams_user_id_exam_date_provider_title_round_no_key"
+        },
+        {
+          "def": "CREATE INDEX edu_exams_user_idx ON public.edu_exams USING btree (user_id)",
+          "name": "edu_exams_user_idx"
+        }
+      ],
+      "owner": "postgres",
+      "policies": [
+        {
+          "cmd": "ALL",
+          "name": "own_rows",
+          "permissive": "PERMISSIVE",
+          "roles": [
+            "authenticated"
+          ],
+          "using": "(( SELECT auth.uid() AS uid) = user_id)",
+          "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+        }
+      ],
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
+    "edu_favorites": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": "gen_random_uuid()",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "user_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "university",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "admission_year",
+          "not_null": true,
+          "type": "integer"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "PRIMARY KEY (id)",
+          "name": "edu_favorites_pkey",
+          "type": "p"
+        },
+        {
+          "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+          "name": "edu_favorites_user_id_fkey",
+          "type": "f"
+        },
+        {
+          "def": "UNIQUE (user_id, university, admission_year)",
+          "name": "edu_favorites_user_id_university_admission_year_key",
+          "type": "u"
+        }
+      ],
+      "grants": {
+        "authenticated": [
+          "DELETE",
+          "INSERT",
+          "SELECT",
+          "UPDATE"
+        ],
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_favorites_pkey ON public.edu_favorites USING btree (id)",
+          "name": "edu_favorites_pkey"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_favorites_user_id_university_admission_year_key ON public.edu_favorites USING btree (user_id, university, admission_year)",
+          "name": "edu_favorites_user_id_university_admission_year_key"
+        }
+      ],
+      "owner": "postgres",
+      "policies": [
+        {
+          "cmd": "ALL",
+          "name": "own_rows",
+          "permissive": "PERMISSIVE",
+          "roles": [
+            "authenticated"
+          ],
+          "using": "(( SELECT auth.uid() AS uid) = user_id)",
+          "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+        }
+      ],
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
+    "edu_profiles": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "user_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "display_name",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "CHECK (((char_length(display_name) >= 1) AND (char_length(display_name) <= 80)))",
+          "name": "edu_profiles_display_name_check",
+          "type": "c"
+        },
+        {
+          "def": "PRIMARY KEY (user_id)",
+          "name": "edu_profiles_pkey",
+          "type": "p"
+        },
+        {
+          "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+          "name": "edu_profiles_user_id_fkey",
+          "type": "f"
+        }
+      ],
+      "grants": {
+        "authenticated": [
+          "DELETE",
+          "INSERT",
+          "SELECT",
+          "UPDATE"
+        ],
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_profiles_pkey ON public.edu_profiles USING btree (user_id)",
+          "name": "edu_profiles_pkey"
+        }
+      ],
+      "owner": "postgres",
+      "policies": [
+        {
+          "cmd": "ALL",
+          "name": "own_rows",
+          "permissive": "PERMISSIVE",
+          "roles": [
+            "authenticated"
+          ],
+          "using": "(( SELECT auth.uid() AS uid) = user_id)",
+          "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+        }
+      ],
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
+    "edu_scores": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "exam_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "user_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "subject",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "raw_score",
+          "not_null": false,
+          "type": "numeric"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "standard_score",
+          "not_null": false,
+          "type": "numeric"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "percentile",
+          "not_null": false,
+          "type": "numeric"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "grade",
+          "not_null": false,
+          "type": "integer"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "elective",
+          "not_null": false,
+          "type": "text"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "CHECK (((elective IS NULL) OR (((char_length(elective) >= 1) AND (char_length(elective) <= 40)) AND (elective = btrim(elective)))))",
+          "name": "edu_scores_elective_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((elective IS NULL) OR (subject <> ALL (ARRAY['영어'::text, '한국사'::text]))))",
+          "name": "edu_scores_elective_subject_check",
+          "type": "c"
+        },
+        {
+          "def": "FOREIGN KEY (exam_id, user_id) REFERENCES edu_exams(id, user_id) ON DELETE CASCADE",
+          "name": "edu_scores_exam_id_user_id_fkey",
+          "type": "f"
+        },
+        {
+          "def": "CHECK (((grade >= 1) AND (grade <= 9)))",
+          "name": "edu_scores_grade_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((percentile >= (0)::numeric) AND (percentile <= (100)::numeric)))",
+          "name": "edu_scores_percentile_check",
+          "type": "c"
+        },
+        {
+          "def": "PRIMARY KEY (exam_id, subject)",
+          "name": "edu_scores_pkey",
+          "type": "p"
+        },
+        {
+          "def": "CHECK ((raw_score >= (0)::numeric))",
+          "name": "edu_scores_raw_score_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((standard_score >= (0)::numeric))",
+          "name": "edu_scores_standard_score_check",
+          "type": "c"
+        }
+      ],
+      "grants": {
+        "authenticated": [
+          "DELETE",
+          "INSERT",
+          "SELECT",
+          "UPDATE"
+        ],
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_scores_inquiry_elective_uniq ON public.edu_scores USING btree (exam_id, regexp_replace(elective, '\\s'::text, ''::text, 'g'::text)) WHERE ((subject = ANY (ARRAY['탐구 1'::text, '탐구 2'::text])) AND (elective IS NOT NULL))",
+          "name": "edu_scores_inquiry_elective_uniq"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_scores_pkey ON public.edu_scores USING btree (exam_id, subject)",
+          "name": "edu_scores_pkey"
+        },
+        {
+          "def": "CREATE INDEX edu_scores_user_idx ON public.edu_scores USING btree (user_id)",
+          "name": "edu_scores_user_idx"
+        }
+      ],
+      "owner": "postgres",
+      "policies": [
+        {
+          "cmd": "ALL",
+          "name": "own_rows",
+          "permissive": "PERMISSIVE",
+          "roles": [
+            "authenticated"
+          ],
+          "using": "(( SELECT auth.uid() AS uid) = user_id)",
+          "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+        }
+      ],
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    }
+  },
+  "types": null
+}

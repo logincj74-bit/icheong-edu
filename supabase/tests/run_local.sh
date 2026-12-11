@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# 로컬 테스트 DB 전용 (운영 DB 아님). 사용법: PGUSER=postgres bash supabase/tests/run_local.sh
+#  1) 빈 DB에 기준선 재현 → 운영 조회 결과와 비교 → 재적용 거부 확인
+#  2) 기존 성적이 있는 DB에 이후 마이그레이션 적용 → elective 테스트
+#  3) 빈 DB에 전체 마이그레이션 적용 → 최신 스키마 비교 → RLS 격리 테스트
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; root="$here/.."
+db="${EDU_TEST_DB:-edu_baseline_test}"
+baseline="$root/migrations/20261211000000_edu_baseline.sql"
+psql_q() { psql -X -q -v ON_ERROR_STOP=1 -d "$db" "$@"; }
+fresh() { dropdb --if-exists "$db" 2>/dev/null; createdb "$db"; psql_q < "$here/supabase_stub.sql"; }
+later_migrations() { find "$root/migrations" -name '*.sql' ! -name "$(basename "$baseline")" | sort; }
+inspect() { psql_q -At < "$root/inspect/edu_schema_inspect.sql"; }
+out="$(mktemp)"; trap 'rm -f "$out"' EXIT
+
+echo "== 1. 기준선 재현"
+fresh; psql_q < "$baseline"; inspect > "$out"
+python3 "$here/compare_schema.py" "$here/expected_prod_schema.json" "$out"
+if psql_q < "$baseline" 2>/dev/null; then echo "FAIL: 기준선이 다시 적용됨"; exit 1; fi
+echo "OK: 이미 테이블이 있으면 기준선 적용이 거부됨"
+
+echo "== 2. 기존 성적 위에 이후 마이그레이션 적용"
+psql_q < "$here/seed_legacy_scores.sql"
+for m in $(later_migrations); do echo "적용: $(basename "$m")"; psql_q < "$m"; done
+psql_q < "$here/elective_test.sql"
+
+echo "== 3. 전체 마이그레이션 + 격리 테스트"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+inspect > "$out"
+if [ "${UPDATE_EXPECTED:-}" = 1 ]; then cp "$out" "$here/expected_latest_schema.json"; echo "expected_latest_schema.json 갱신"; fi
+python3 "$here/compare_schema.py" "$here/expected_latest_schema.json" "$out"
+psql_q < "$here/rls_isolation_test.sql"
+dropdb "$db"
+echo "== 모든 테스트 통과"
