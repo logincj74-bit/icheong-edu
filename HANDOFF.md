@@ -60,3 +60,11 @@
 - 복구 중 성적 화면을 숨기고, 로그아웃이나 세션 변경 시 이전 계정의 조회 결과를 폐기한다.
 - tests/pilot-browser.cjs 및 Edu pilot checks 추가. 가상 계정의 연습 성적, 원점수 0, 시험 등록, 영어 등급 저장, 비교 및 로그아웃을 확인하는 검증이다.
 - DB 변경 없음. 실제 메일과 운영 인증 설정은 통합 브라우저 검증과 별도로 확인해야 한다.
+
+## Claude 운영 DB 기준선 검토 (2026-12-11)
+
+- 기준선 초안 PR [#5](https://github.com/logincj74-bit/icheong-edu/pull/5), 커밋 `f2b86081da4546c83412a58143048fbea2c1033a`, 기준 main `10bd71f`. 운영 스키마 6개 테이블과 권한·RLS, 재현 테스트는 Claude 담당 영역인 `supabase/`에 있다.
+- Work 확인: PR #5의 `expected_prod_schema.json`은 Edu 운영 서버에서 읽기 전용으로 추출한 JSON과 구조적으로 완전히 일치한다. PR #4와 #5의 Git 병합 시뮬레이션에서 충돌이 없었다. `edu_scores`의 복합 기본 키, 시험 소유자 복합 외래 키 및 점수 필드의 nullable 설정은 PR #4의 성적 저장 방식과 맞는다.
+- Claude 검증: 로컬 PostgreSQL 16 빈 DB에서 재현, 스키마 비교, 계정 간 조회·수정·삭제·대리 등록 차단, 익명 브리핑 공개 범위 및 기준선 재적용 거부를 확인했다. Work에서는 PostgreSQL을 다시 기동해 테스트하지 않았다. PostgreSQL 17 재현과 실제 Supabase 이메일 인증·브라우저 계정 격리 검증은 남아 있다.
+- 운영에 기준선 SQL을 다시 실행하지 않는다. `run_local.sh`는 지정된 테스트 DB를 삭제하고 다시 만들므로 격리된 로컬 테스트 인스턴스에서만 사용한다.
+- 다음 개발: Claude가 `elective` 컬럼의 별도 마이그레이션을 올린 뒤 Work가 성적 입력 화면에 연결한다. 운영 적용과 main 병합은 승인 및 검증 후 진행한다.
