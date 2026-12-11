@@ -29,5 +29,5 @@ def diff(a, b, path=""):
 
 expected, actual = (norm(json.load(open(p))) for p in sys.argv[1:3])
 d = diff(expected, actual)
-print("\n".join(d) if d else "스키마 일치: 운영 조회 결과와 동일")
+print("\n".join(d) if d else "스키마 일치: 기대 스키마와 동일")
 sys.exit(1 if d else 0)
