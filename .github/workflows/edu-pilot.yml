@@ -7,6 +7,11 @@ permissions:
   contents: read
 jobs:
   pilot:
+    strategy:
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      EDU_BROWSER: ${{ matrix.browser }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -14,7 +19,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.58.2
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: |
           node --input-type=module --check < app.js
           node --input-type=module --check < scores.js

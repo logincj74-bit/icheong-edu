@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
-const {chromium} = require('playwright');
+const {chromium,webkit} = require('playwright');
+const engine = process.env.EDU_BROWSER === 'webkit' ? webkit : chromium;
 
 // Exercise the real UI with synthetic accounts and a simulated data service.
 const sdk = `
@@ -51,7 +52,8 @@ export function createClient(url,key,options){
         eq(key,value){rows=rows.filter(row=>row[key]===value);return this},
         order(){return this},limit(){return this},
         async maybeSingle(){return {data:rows[0]||null}},
-        async insert(row){tables[name].push({...row,id:'exam-a'});return {}},
+        insert(row){const saved={...row,id:'exam-'+(tables[name].length+1)};tables[name].push(saved);rows=[saved];return this},
+        async single(){return {data:rows[0],error}},
         async upsert(row){
           if(legacy && 'elective' in row)return {error:{code:'PGRST204'}};
           tables[name]=tables[name].filter(existing=>existing.exam_id!==row.exam_id||existing.subject!==row.subject);
@@ -67,11 +69,19 @@ export function createClient(url,key,options){
 `;
 
 (async () => {
-  const browser = await chromium.launch({
+  const browser = await engine.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined
   });
   try {
     const page = await browser.newPage({viewport:{width:390,height:844}});
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        async writeText(text) {
+          if (window.rejectPrivacyCopy) throw new Error('clipboard unavailable');
+          window.copiedPrivacyAddress=text;
+        }
+      }});
+    });
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     await page.route('https://pilot.invalid/**', route => {
@@ -86,10 +96,31 @@ export function createClient(url,key,options){
     await page.getByRole('link',{name:'체험판 개인정보 안내',exact:true}).click();
     assert.equal(new URL(page.url()).hash,'#privacy-notice');
     assert.match(await page.getByRole('link',{name:'운영자에게 이메일 보내기'}).getAttribute('href'),/^mailto:/);
+    const copyContact=page.getByRole('button',{name:'문의 이메일 주소 복사'});
+    await copyContact.click();
+    await page.getByText('문의 이메일 주소를 복사했습니다.',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.copiedPrivacyAddress),'logincj74@gmail.com');
+    await page.evaluate(()=>{window.rejectPrivacyCopy=true;});
+    await copyContact.click();
+    await page.getByText(/위 주소를 길게 눌러 복사/).waitFor();
     for (const width of [320,390,768]) {
       await page.setViewportSize({width,height:844});
       assert.equal(await page.getByRole('navigation',{name:'주 메뉴'}).getByRole('link').count(),4);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+      const retention = page.locator('#privacy-retention');
+      await retention.waitFor();
+      const layout = await retention.evaluate(heading => {
+        const section = heading.closest('section');
+        const paragraph = heading.nextElementSibling;
+        const line = document.createRange();
+        line.selectNodeContents(paragraph);
+        return {
+          fits: Array.from(section.querySelectorAll('p, li')).every(item => item.scrollWidth <= item.clientWidth),
+          wraps: line.getClientRects().length > 1
+        };
+      });
+      assert.equal(layout.fits,true,`privacy notice overflows at ${width}px`);
+      if (width <= 390) assert.equal(layout.wraps,true,`retention paragraph should wrap at ${width}px`);
     }
     await page.setViewportSize({width:390,height:844});
     await page.getByRole('button',{name:'예시 성적으로 연습'}).click();
@@ -112,12 +143,24 @@ export function createClient(url,key,options){
       await page.getByLabel('시험명').fill('윈터 모의고사');
       await page.getByRole('button',{name:'시험 등록'}).click();
       await page.locator('#examList').getByText(/윈터 모의고사/).waitFor();
+      await page.getByText('등록한 시험의 과목별 성적을 입력하세요.').waitFor();
+      assert.equal(await page.locator('#scoreExam').inputValue(),'exam-1');
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'scoreHeading');
       await page.locator('#scoreSubject').selectOption('영어');
       await page.getByLabel('등급',{exact:true}).fill('2');
       await page.getByRole('button',{name:'성적 저장',exact:true}).click();
       await page.locator('#scoreStatus').getByText('과목 성적을 저장했습니다.').waitFor();
       await page.locator('#trendMetric').selectOption('grade');
       assert.equal(await page.locator('#trendRows strong').last().textContent(),'2등급');
+      await page.getByLabel('등급',{exact:true}).fill('3');
+      await page.getByRole('button',{name:'성적 저장',exact:true}).click();
+      await page.locator('#trendRows strong').filter({hasText:/^3등급$/}).waitFor();
+      await page.getByRole('link',{name:'최근 3회 비교로 이동'}).click();
+      assert.equal(new URL(page.url()).hash,'#trendHeading');
+      await page.locator('#title').fill('두 번째 모의고사');
+      await page.getByRole('button',{name:'시험 등록'}).click();
+      await page.getByText('등록한 시험의 과목별 성적을 입력하세요.').waitFor();
+      assert.equal(await page.locator('#scoreExam').inputValue(),'exam-2');
       assert.equal(await page.locator('#scoreElective').isVisible(),false);
       await page.locator('#scoreSubject').selectOption('탐구 1');
       assert.equal(await page.locator('#scoreElective').isVisible(),!legacy);
