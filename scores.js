@@ -1,4 +1,4 @@
-const subjects = ['국어', '수학', '영어', '한국사', '탐구 1', '탐구 2', '제2외국어·한문'];
+import {curricula, curriculumOf, curriculumLabel, subjectsFor, allowsElective, metricsFor} from './curriculum.js?v=2028';
 const metrics = [
   ['raw_score', '원점수'],
   ['standard_score', '표준점수'],
@@ -7,12 +7,11 @@ const metrics = [
 ];
 
 const scoreColumns = 'exam_id,subject,raw_score,standard_score,percentile,grade';
-const allowsElective = subject => subject !== '영어' && subject !== '한국사';
 const inquiry = subject => subject === '탐구 1' || subject === '탐구 2';
 const normalizeElective = value => value.replace(/\s/g, '');
 
-export function trendRows(exams, scores, subject, metric, provider = '') {
-  return exams.filter(exam => !provider || exam.provider === provider)
+export function trendRows(exams, scores, subject, metric, provider = '', curriculum = 'selective') {
+  return exams.filter(exam => curriculumOf(exam) === curriculum && (!provider || exam.provider === provider))
     .slice(0, 3).reverse().map(exam => {
       const score = scores.find(item => item.exam_id === exam.id && item.subject === subject);
       return {...exam, value: score?.[metric] ?? null, elective: score?.elective ?? null};
@@ -21,7 +20,7 @@ export function trendRows(exams, scores, subject, metric, provider = '') {
 
 const sampleExams = [26, 19, 12].map((day, index) => ({
   id: String(day), exam_date: '2026-12-' + day, provider: '예시 시행기관',
-  title: '윈터 연습 모의고사', round_no: 3 - index
+  title: '윈터 연습 모의고사', curriculum: 'integrated', round_no: 3 - index
 }));
 const sampleScores = sampleExams.map((exam, i) => ({
   exam_id: exam.id, subject: '국어', raw_score: 82 - i * 7,
@@ -33,6 +32,8 @@ export function setupScores(db, el) {
   const examSelect = el('scoreExam'), subjectSelect = el('scoreSubject');
   const trendSubject = el('trendSubject'), trendMetric = el('trendMetric');
   const providerSelect = el('trendProvider'), form = el('scoreForm');
+  const trendCurriculum = el('trendCurriculum');
+  const selectedCurriculum = () => curriculumOf(exams.find(e => e.id === examSelect.value));
   const electiveInput = el('scoreElective');
   const electiveField = el('scoreElectiveField');
   const goals = new Map();
@@ -48,9 +49,9 @@ export function setupScores(db, el) {
     if (entries.some(([key]) => key === value)) select.value = value;
   }
 
-  const subjectOptions = subjects.map(name => [name, name]);
-  options(subjectSelect, subjectOptions);
-  options(trendSubject, subjectOptions);
+  options(trendCurriculum, curricula);
+  options(subjectSelect, subjectsFor('selective').map(name => [name, name]));
+  options(trendSubject, subjectsFor('selective').map(name => [name, name]));
   options(trendMetric, metrics.map(([key, label]) => [key, label]), 'percentile');
 
   function renderGoal(rows, metric) {
@@ -66,7 +67,7 @@ export function setupScores(db, el) {
 
     const label = metrics.find(([key]) => key === metric)[1];
     const grade = metric === 'grade';
-    const key = JSON.stringify([trendSubject.value, metric, providerSelect.value]);
+    const key = JSON.stringify([trendCurriculum.value, trendSubject.value, metric, providerSelect.value]);
     if (key !== goalKey) {
       goalKey = key;
       goalStatus.textContent = '';
@@ -98,8 +99,13 @@ export function setupScores(db, el) {
   }
 
   function renderTrend() {
+    options(trendSubject, subjectsFor(trendCurriculum.value).map(name => [name, name]));
+    const allowed = metricsFor(trendSubject.value, trendCurriculum.value);
+    options(trendMetric, metrics.filter(([key]) => allowed.includes(key)));
+    const filtered = exams.filter(e => curriculumOf(e) === trendCurriculum.value);
+    options(providerSelect, [['', '전체 기관'], ...[...new Set(filtered.map(e => e.provider))].map(name => [name, name])]);
     const metric = trendMetric.value;
-    const rows = trendRows(exams, scores, trendSubject.value, metric, providerSelect.value);
+    const rows = trendRows(exams, scores, trendSubject.value, metric, providerSelect.value, trendCurriculum.value);
     renderGoal([...rows].reverse(), metric);
     const container = el('trendRows');
     container.replaceChildren();
@@ -112,7 +118,7 @@ export function setupScores(db, el) {
     for (const row of rows) {
       const item = document.createElement('li');
       const label = document.createElement('span');
-      label.textContent = [row.exam_date, row.provider, row.title, row.round_no + '회', row.elective].filter(Boolean).join(' · ');
+      label.textContent = [row.exam_date, row.provider, row.title, row.round_no + '회', curriculumLabel(curriculumOf(row)), row.elective].filter(Boolean).join(' · ');
       const value = document.createElement('strong');
       value.textContent = row.value === null ? '미입력' : String(row.value) + (metric === 'grade' ? '등급' : '');
       item.append(label, value);
@@ -130,9 +136,17 @@ export function setupScores(db, el) {
   }
 
   function fillScore() {
+    const curriculum = selectedCurriculum();
+    options(subjectSelect, subjectsFor(curriculum).map(name => [name, name]));
+    const allowed = metricsFor(subjectSelect.value, curriculum);
     const row = scores.find(score => score.exam_id === examSelect.value && score.subject === subjectSelect.value);
-    for (const [key] of metrics) form.elements[key].value = row?.[key] ?? '';
-    electiveField.hidden = !(demo || electiveAvailable) || !allowsElective(subjectSelect.value);
+    for (const [key] of metrics) {
+      const input = form.elements[key];
+      input.closest('label').hidden = !allowed.includes(key);
+      input.disabled = !allowed.includes(key);
+      input.value = allowed.includes(key) ? row?.[key] ?? '' : '';
+    }
+    electiveField.hidden = !(demo || electiveAvailable) || !allowsElective(subjectSelect.value, curriculum);
     electiveInput.disabled = electiveField.hidden;
     electiveInput.value = electiveField.hidden ? '' : row?.elective ?? '';
     el('deleteScore').disabled = !row || pending;
@@ -144,13 +158,19 @@ export function setupScores(db, el) {
     el('scoreDemo').hidden = !!owner || demo;
     el('scoreHint').textContent = demo ? '연습용 예시입니다. 입력값은 이 화면에서만 유지됩니다.' :
       owner ? '시험을 선택해 성적표에 표시된 항목만 입력하세요.' : '로그인하면 내 기록을 저장할 수 있습니다.';
-    options(examSelect, exams.map(e => [e.id, [e.exam_date, e.provider, e.title, e.round_no + '회'].join(' · ')]));
+    options(examSelect, exams.map(e => [e.id, [e.exam_date, e.provider, e.title, e.round_no + '회', curriculumLabel(curriculumOf(e))].join(' · ')]));
     options(providerSelect, [['', '전체 기관'], ...[...new Set(exams.map(e => e.provider))].map(name => [name, name])]);
     fillScore();
     renderTrend();
   }
 
-  examSelect.onchange = subjectSelect.onchange = fillScore;
+  examSelect.onchange = () => {
+    fillScore();
+    trendCurriculum.value = selectedCurriculum();
+    renderTrend();
+  };
+  subjectSelect.onchange = fillScore;
+  trendCurriculum.onchange = () => {goalKey = undefined; renderTrend();};
   trendSubject.onchange = trendMetric.onchange = providerSelect.onchange = renderTrend;
   goalInput.oninput = () => {
     goalStatus.textContent = '';
@@ -160,7 +180,7 @@ export function setupScores(db, el) {
     event.preventDefault();
     if (!goalAvailable || !owner || goalWrite || !goalInput.reportValidity()) return;
     const key = goalKey;
-    const [subject, metric, provider] = JSON.parse(key);
+    const [curriculum, subject, metric, provider] = JSON.parse(key);
     const target = goalInput.value === '' ? null : goalInput.valueAsNumber;
     const account = owner;
     const write = {};
@@ -169,9 +189,9 @@ export function setupScores(db, el) {
     goalStatus.textContent = '목표를 저장하는 중입니다.';
     try {
       const table = db.from('edu_score_goals');
-      const fields = {user_id: account, subject, metric, provider};
+      const fields = {user_id: account, curriculum, subject, metric, provider};
       const response = target === null ? await table.delete().match(fields) :
-        await table.upsert({...fields, target}, {onConflict: 'user_id,subject,metric,provider'});
+        await table.upsert({...fields, target}, {onConflict: 'user_id,curriculum,subject,metric,provider'});
       if (response.error) throw response.error;
       if (goalWrite !== write || owner !== account) return;
       if (target === null) goals.delete(key);
@@ -191,6 +211,7 @@ export function setupScores(db, el) {
   el('scoreDemo').onclick = () => {
     demo = true;
     exams = sampleExams;
+    trendCurriculum.value = 'integrated';
     scores = sampleScores.map(row => ({...row}));
     render();
   };
@@ -201,14 +222,14 @@ export function setupScores(db, el) {
     const row = {exam_id: examSelect.value, user_id: owner, subject: subjectSelect.value};
     for (const [key] of metrics) {
       const value = form.elements[key].value;
-      row[key] = value === '' ? null : Number(value);
+      row[key] = form.elements[key].disabled || value === '' ? null : Number(value);
     }
     if (!remove && metrics.every(([key]) => row[key] === null)) {
       msg('점수나 등급을 하나 이상 입력하세요. 등록한 성적을 지우려면 삭제를 선택하세요.');
       return;
     }
     if (!remove && (demo || electiveAvailable)) {
-      row.elective = allowsElective(row.subject) ? electiveInput.value.trim() || null : null;
+      row.elective = allowsElective(row.subject, selectedCurriculum()) ? electiveInput.value.trim() || null : null;
       if (row.elective && [...row.elective].length > 40) {
         msg('선택과목명은 40자 이내로 입력하세요.');
         return;
@@ -234,6 +255,8 @@ export function setupScores(db, el) {
       if (version !== revision) return;
       scores = scores.filter(score => score.exam_id !== row.exam_id || score.subject !== row.subject);
       if (!remove) scores.push(row);
+      trendCurriculum.value = selectedCurriculum();
+      options(trendSubject, subjectsFor(trendCurriculum.value).map(name => [name, name]));
       trendSubject.value = row.subject;
       msg(remove ? '과목 성적을 삭제했습니다.' : demo ? '연습 성적을 반영했습니다.' : '과목 성적을 저장했습니다.');
     } catch (error) {
@@ -241,7 +264,7 @@ export function setupScores(db, el) {
         if (error.code === '23505' && inquiry(row.subject) && row.elective) {
           msg('탐구 1과 탐구 2에 같은 과목을 저장할 수 없습니다. 과목을 맞바꾸려면 한쪽 과목명을 비워 먼저 저장하세요.');
         } else if (error.code === '23514') {
-          msg('선택과목명과 점수 범위를 확인하세요.');
+          msg('이 시험 체제의 과목·점수 항목과 입력 범위를 확인하세요.');
         } else {
           msg('성적을 처리하지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.');
         }
@@ -265,6 +288,7 @@ export function setupScores(db, el) {
     const version = ++revision;
     const nextOwner = user?.id ?? null;
     if (nextOwner !== owner || demo) {
+      trendCurriculum.value = 'selective';
       goals.clear();
       goalAvailable = false;
       goalWrite = undefined;
@@ -284,13 +308,13 @@ export function setupScores(db, el) {
     let [result, goalResult] = await Promise.all([
       db.from('edu_scores').select(scoreColumns + ',elective').eq('user_id', account),
       goalAvailable ? Promise.resolve(null) :
-        db.from('edu_score_goals').select('subject,metric,provider,target').eq('user_id', account)
+        db.from('edu_score_goals').select('curriculum,subject,metric,provider,target').eq('user_id', account)
     ]);
     if (version !== revision) return;
     if (goalResult && !goalResult.error) {
       goals.clear();
-      for (const {subject, metric, provider, target} of goalResult.data) {
-        goals.set(JSON.stringify([subject, metric, provider]), target);
+      for (const {curriculum = 'selective', subject, metric, provider, target} of goalResult.data) {
+        goals.set(JSON.stringify([curriculum, subject, metric, provider]), target);
       }
       goalKey = undefined;
       goalAvailable = true;
@@ -309,7 +333,9 @@ export function setupScores(db, el) {
       return;
     }
     electiveAvailable = !missingElective;
+    const hadExams = exams.length > 0;
     exams = records;
+    if (!hadExams && !records.some(e => curriculumOf(e) === trendCurriculum.value)) trendCurriculum.value = curriculumOf(records[0]);
     scores = result.data;
     render();
   };
