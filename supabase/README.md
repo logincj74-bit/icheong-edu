@@ -8,6 +8,7 @@
 | `migrations/20261211000000_edu_baseline.sql` | 2026-12-11 운영 조회 결과를 그대로 옮긴 기준선. **운영에 다시 실행하지 않는다.** |
 | `migrations/20261211120000_edu_scores_elective.sql` | `edu_scores.elective` 선택과목명. 승인 후 운영 적용 |
 | `migrations/20261211180000_edu_delete_my_account.sql` | 회원 탈퇴 함수 `delete_my_account`. 설명은 `ACCOUNT_DELETION.md` |
+| `migrations/20261212090000_edu_score_goals.sql` | 다음 시험 목표 `edu_score_goals` (과목·지표·시행기관별 본인 목표). 승인 후 운영 적용 |
 | `inspect/delete_account_prod_check.sql` | 탈퇴 마이그레이션 적용 전 운영 확인 (읽기 전용) |
 | `tests/expected_prod_schema.json` | 기준선의 근거가 된 운영 조회 결과 (개인정보 없음) |
 | `tests/expected_latest_schema.json` | 모든 마이그레이션 적용 후 기대 스키마. 운영 적용 뒤 조회 결과와 비교한다 |
@@ -15,7 +16,8 @@
 | `tests/supabase_stub.sql` | 테스트 전용 Supabase 흉내(auth.users, auth.uid(), 역할) |
 | `tests/rls_isolation_test.sql` | 가상 계정 A·B와 익명 사용자의 격리 검증 |
 | `tests/account_deletion_test.sql`, `tests/concurrent_deletion_test.sh` | 회원 탈퇴: 본인만, 다른 회원·공개 자료 보존, 중간 실패·재요청·동시 요청 일관성 |
-| `tests/run_local.sh` | 기준선 재현·비교 → 기존 성적 위에 이후 마이그레이션 적용·검증 → 전체 적용 후 격리 테스트 → 회원 탈퇴 테스트 |
+| `tests/goals_test.sql` | 목표 저장·수정·삭제, 전체/기관별 분리, 0과 미입력 구분, 범위, 계정 간 격리, 탈퇴 시 삭제 |
+| `tests/run_local.sh` | 기준선 재현·비교 → 기존 성적 위에 이후 마이그레이션 적용·검증 → 전체 적용 후 격리 테스트 → 회원 탈퇴 테스트 → 목표 테스트 |
 
 ## 로컬 검증
 
