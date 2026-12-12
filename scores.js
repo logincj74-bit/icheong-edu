@@ -35,6 +35,9 @@ export function setupScores(db, el) {
   const providerSelect = el('trendProvider'), form = el('scoreForm');
   const electiveInput = el('scoreElective');
   const electiveField = el('scoreElectiveField');
+  const goals = new Map();
+  const goalInput = el('goalValue');
+  let goalKey;
   let electiveAvailable = false;
   let owner = null, exams = [], scores = [], demo = false, pending = false, revision = 0;
 
@@ -48,9 +51,50 @@ export function setupScores(db, el) {
   options(trendSubject, subjectOptions);
   options(trendMetric, metrics.map(([key, label]) => [key, label]), 'percentile');
 
+  function renderGoal(rows, metric) {
+    const latest = rows.find(row => row.value !== null);
+    const section = el('scoreGoal');
+    const result = el('goalResult');
+    section.hidden = !latest;
+    result.textContent = '';
+    if (!latest) return;
+
+    const label = metrics.find(([key]) => key === metric)[1];
+    const grade = metric === 'grade';
+    const key = JSON.stringify([trendSubject.value, metric, providerSelect.value]);
+    if (key !== goalKey) {
+      goalKey = key;
+      goalInput.value = goals.get(key) ?? '';
+    }
+    el('goalLabel').textContent = `${trendSubject.value} 목표 ${label}`;
+    goalInput.min = grade ? '1' : '0';
+    goalInput.step = grade ? '1' : '0.01';
+    goalInput.inputMode = grade ? 'numeric' : 'decimal';
+    if (grade || metric === 'percentile') goalInput.max = grade ? '9' : '100';
+    else goalInput.removeAttribute('max');
+
+    if (!goalInput.validity.valid) {
+      result.textContent = `목표 ${label}의 입력 범위를 확인하세요.`;
+      return;
+    }
+    const baseline = `최근 입력 기록 ${latest.exam_date} · ${latest.provider} · ${label} ${latest.value}`;
+    if (goalInput.value === '') {
+      goals.delete(key);
+      result.textContent = baseline;
+      return;
+    }
+
+    const target = goalInput.valueAsNumber;
+    goals.set(key, target);
+    const gap = Number((grade ? latest.value - target : target - latest.value).toFixed(2));
+    const unit = grade ? '등급' : '점';
+    result.textContent = `${baseline} · ${gap > 0 ? `${gap}${unit} 향상 필요` : '목표 도달'}`;
+  }
+
   function renderTrend() {
     const metric = trendMetric.value;
     const rows = trendRows(exams, scores, trendSubject.value, metric, providerSelect.value);
+    renderGoal([...rows].reverse(), metric);
     const container = el('trendRows');
     container.replaceChildren();
     if (!rows.length) {
@@ -102,6 +146,7 @@ export function setupScores(db, el) {
 
   examSelect.onchange = subjectSelect.onchange = fillScore;
   trendSubject.onchange = trendMetric.onchange = providerSelect.onchange = renderTrend;
+  goalInput.oninput = renderTrend;
   el('scoreDemo').onclick = () => {
     demo = true;
     exams = sampleExams;
@@ -177,7 +222,13 @@ export function setupScores(db, el) {
   render();
   return async (user, records = []) => {
     const version = ++revision;
-    owner = user?.id ?? null;
+    const nextOwner = user?.id ?? null;
+    if (nextOwner !== owner || demo) {
+      goals.clear();
+      goalKey = undefined;
+      goalInput.value = '';
+    }
+    owner = nextOwner;
     demo = false;
     electiveAvailable = false;
     exams = [];
