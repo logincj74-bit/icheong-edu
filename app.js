@@ -62,11 +62,55 @@ db.auth.onAuthStateChange((event,session)=>{
   }
   if(event==='SIGNED_OUT')clearAccountView();
 });
+const examFields = ['date', 'provider', 'title', 'year', 'round'];
+let examEdit = null;
+
+function closeExamEdit() {
+  if (!examEdit) return;
+  for (const [index, id] of examFields.entries()) el(id).value = examEdit.draft[index];
+  examEdit = null;
+  el('saveExam').textContent = '시험 등록';
+  el('cancelExamEdit').hidden = true;
+  el('examEditHint').hidden = true;
+}
+
+function startExamEdit(exam) {
+  if (el('saveExam').disabled) return;
+  const draft = examEdit?.draft ?? examFields.map(id => el(id).value);
+  examEdit = {id: exam.id, draft};
+  const values = [exam.exam_date, exam.provider, exam.title, exam.admission_year, exam.round_no];
+  for (const [index, id] of examFields.entries()) el(id).value = values[index];
+  el('saveExam').textContent = '시험 정보 저장';
+  el('cancelExamEdit').hidden = false;
+  el('examEditHint').hidden = false;
+  el('examStatus').textContent = '';
+  el('examEditHint').focus();
+}
+
+el('cancelExamEdit').onclick = () => {
+  if (el('saveExam').disabled) return;
+  closeExamEdit();
+  el('examStatus').textContent = '시험 정보 수정을 취소했습니다.';
+  el('saveExam').focus();
+};
+
+function openExamScore(examId) {
+  const selector = el('scoreExam');
+  if (!Array.from(selector.options).some(option => option.value === examId)) return false;
+  selector.value = examId;
+  selector.dispatchEvent(new Event('change'));
+  el('scoreStatus').textContent = '등록한 시험의 과목별 성적을 입력하세요.';
+  el('scoreHeading').focus();
+  return true;
+}
+
 async function refresh(){
   const version=++refreshVersion;
   const {data}=await db.auth.getUser();
   if(version!==refreshVersion)return;
-  user=data?.user||null;
+  const nextUser = data?.user || null;
+  if (nextUser?.id !== user?.id) closeExamEdit();
+  user=nextUser;
   recovery=!!user&&recoveryUser===user.id;
   showRecovery();
   el('who').textContent=user?.email||'';
@@ -77,18 +121,36 @@ async function refresh(){
   const activeUser=user;
   const [profile,exams]=await Promise.all([
     db.from('edu_profiles').select('display_name').eq('user_id',activeUser.id).maybeSingle(),
-    db.from('edu_exams').select('id,exam_date,provider,title,round_no').eq('user_id',activeUser.id)
+    db.from('edu_exams').select('id,exam_date,provider,title,admission_year,round_no').eq('user_id',activeUser.id)
       .order('exam_date',{ascending:false}).order('created_at',{ascending:false}).order('id')
   ]);
   if(version!==refreshVersion)return;
   if(!profile.error)el('displayName').value=profile.data?.display_name||'';
   if(exams.error){msg('시험 기록을 불러오지 못했습니다.');return;}
+  await syncScores(activeUser,exams.data);
+  if(version!==refreshVersion)return;
   for(const exam of exams.data){
     const li=document.createElement('li');
     li.textContent=[exam.exam_date,exam.provider,exam.title,exam.round_no+'회'].join(' · ');
+    const editScore = document.createElement('button');
+    editScore.type = 'button';
+    editScore.textContent = '성적 입력';
+    editScore.setAttribute('aria-label', exam.title + ' 성적 입력');
+    editScore.onclick = () => {
+      if (!openExamScore(exam.id)) el('examStatus').textContent = '성적을 불러오지 못했습니다. 새로고침해 다시 시도하세요.';
+    };
+    const actions = document.createElement('div');
+    actions.className = 'exam-actions';
+    const editDetails = document.createElement('button');
+    editDetails.type = 'button';
+    editDetails.className = 'alt';
+    editDetails.textContent = '시험 정보 수정';
+    editDetails.setAttribute('aria-label', exam.title + ' 시험 정보 수정');
+    editDetails.onclick = () => startExamEdit(exam);
+    actions.append(editScore, editDetails);
+    li.append(actions);
     el('examList').append(li);
   }
-  await syncScores(activeUser,exams.data);
 }
 el('loginForm').onsubmit=e=>{e.preventDefault();return guarded(async()=>{const r=await db.auth.signInWithPassword({email:el('email').value,password:el('pw').value});msg(r.error?r.error.message:'로그인 완료');if(!r.error){el('pw').value='';await refresh();}});};
 el('signup').onclick=()=>guarded(async()=>{if(!el('loginForm').reportValidity())return;const r=await db.auth.signUp({email:el('email').value,password:el('pw').value,options:{emailRedirectTo:redirect}});msg(r.error?r.error.message:'가입 요청 완료. 이메일 인증이 필요한 경우 확인 메일을 열어주세요.');if(!r.error){el('pw').value='';await refresh();}});
@@ -105,31 +167,42 @@ el('examForm').onsubmit=async event=>{
     status.textContent='시행기관과 시험명을 입력하세요.';
     return;
   }
+  const editing = examEdit;
   button.disabled=true;
   status.textContent='시험을 저장 중입니다.';
   try{
-    const result=await db.from('edu_exams').insert({
-      user_id:account.id,exam_date:el('date').value,provider,title,
-      admission_year:Number(el('year').value),round_no:Number(el('round').value)
-    }).select('id').single();
+    const table = db.from('edu_exams');
+    const fields = {
+      exam_date:el('date').value, provider, title,
+      admission_year:Number(el('year').value), round_no:Number(el('round').value)
+    };
+    const result = editing
+      ? await table.update(fields).eq('id',editing.id).eq('user_id',account.id).select('id').maybeSingle()
+      : await table.insert({user_id:account.id,...fields}).select('id').single();
     if(user?.id!==account.id||recovery)return;
     if(result.error){
-      status.textContent='시험을 저장하지 못했습니다. 잠시 후 다시 시도하세요.';
+      const errors = {
+        '23505': '같은 날짜·시행기관·시험명·회차로 등록한 시험이 이미 있습니다.',
+        '23514': '지원 학년도는 2027~2100, 회차는 1 이상으로 입력하세요.',
+        '42501': '이 시험을 변경할 권한이 없습니다.'
+      };
+      status.textContent=errors[result.error.code] ?? '시험을 저장하지 못했습니다. 잠시 후 다시 시도하세요.';
       return;
     }
-    status.textContent='시험을 등록했습니다.';
-    el('title').value='';
+    if (editing && !result.data) {
+      closeExamEdit();
+      status.textContent = '시험을 찾을 수 없습니다. 목록을 다시 불러왔습니다.';
+      await refresh();
+      return;
+    }
+    if (editing) closeExamEdit();
+    else el('title').value='';
+    status.textContent = editing ? '시험 정보를 수정했습니다.' : '시험을 등록했습니다.';
     await refresh().catch(()=>{});
     if(user?.id!==account.id||recovery)return;
-    const selector=el('scoreExam');
-    if(!Array.from(selector.options).some(option=>option.value===result.data?.id)){
+    if(!editing&&!openExamScore(result.data?.id)){
       status.textContent='시험은 등록됐습니다. 화면을 새로고침한 뒤 성적을 입력하세요.';
-      return;
     }
-    selector.value=result.data.id;
-    selector.dispatchEvent(new Event('change'));
-    el('scoreStatus').textContent='등록한 시험의 과목별 성적을 입력하세요.';
-    el('scoreHeading').focus();
   }catch{
     if(user?.id===account.id&&!recovery)status.textContent='저장 결과를 확인하지 못했습니다. 시험 목록을 확인한 뒤 다시 시도하세요.';
   }finally{button.disabled=false;}

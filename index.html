@@ -5,6 +5,9 @@ section{scroll-margin:18px}
 label,input,select{min-width:0;max-width:100%}
 input[type=date]{display:block;inline-size:100%;min-inline-size:0}
 #who,#examList,#trendRows{overflow-wrap:anywhere}
+#examList li{margin-block:8px}
+#examList button{min-height:44px;margin-top:4px}
+.exam-actions{display:flex;flex-wrap:wrap;gap:6px}
 #examStatus:empty,#scoreStatus:empty{margin:0}
 #trendHeading,#scoreHeading{scroll-margin-top:18px}
 .account-links{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;margin-top:8px}
@@ -43,7 +46,7 @@ button:disabled{opacity:.55;cursor:default}
 <button id="cancelAccountDeletion" type="button" class="alt">취소</button>
 </form>
 <p id="deletionStatus" role="status"></p>
-</details></section><div id="scores"></div><section id="exams" hidden><h2>나의 모의고사</h2><form id="examForm"><label>시험일<input id="date" type="date" required></label><label>시행기관<input id="provider" required></label><label>시험명<input id="title" required></label><label>지원 학년도<input id="year" type="number" min="2027" max="2100" value="2028" required></label><label>회차<input id="round" type="number" min="1" value="1" required></label><button id="saveExam" type="submit">시험 등록</button><p id="examStatus" role="status"></p></form><ul id="examList"></ul></section><section id="scorePanel" aria-labelledby="scoreHeading"><h2 id="scoreHeading" tabindex="-1">과목별 성적과 변화</h2>
+</details></section><div id="scores"></div><section id="exams" hidden><h2>나의 모의고사</h2><form id="examForm"><p id="examEditHint" tabindex="-1" hidden>시험 정보를 바꿔도 입력한 과목 성적은 유지됩니다.</p><label>시험일<input id="date" type="date" required></label><label>시행기관<input id="provider" required></label><label>시험명<input id="title" required></label><label>지원 학년도<input id="year" type="number" min="2027" max="2100" value="2028" required></label><label>회차<input id="round" type="number" min="1" value="1" required></label><button id="saveExam" type="submit">시험 등록</button><button id="cancelExamEdit" class="alt" type="button" hidden>수정 취소</button><p id="examStatus" role="status"></p></form><ul id="examList"></ul></section><section id="scorePanel" aria-labelledby="scoreHeading"><h2 id="scoreHeading" tabindex="-1">과목별 성적과 변화</h2>
 <p id="scoreHint"></p><button type="button" id="scoreDemo">예시 성적으로 연습</button>
 <form id="scoreForm" hidden>
 <label>모의고사<select id="scoreExam" required></select></label>
@@ -95,4 +98,4 @@ button:disabled{opacity:.55;cursor:default}
 <button type="button" class="alt" id="copyPrivacyEmail">문의 이메일 주소 복사</button>
 <p id="privacyCopyStatus" role="status"></p>
 </section>
-</main><nav class="edu-nav" aria-label="주 메뉴"><a href="#home">홈</a><a href="#admissions">입시정보</a><a href="#scores">성적관리</a><a href="#my-page">마이페이지</a></nav><script type="module" src="app.js?v=goal-persist"></script></body></html>
+</main><nav class="edu-nav" aria-label="주 메뉴"><a href="#home">홈</a><a href="#admissions">입시정보</a><a href="#scores">성적관리</a><a href="#my-page">마이페이지</a></nav><script type="module" src="app.js?v=exam-details"></script></body></html>
