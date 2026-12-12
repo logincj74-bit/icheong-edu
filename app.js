@@ -62,6 +62,16 @@ db.auth.onAuthStateChange((event,session)=>{
   }
   if(event==='SIGNED_OUT')clearAccountView();
 });
+function openExamScore(examId) {
+  const selector = el('scoreExam');
+  if (!Array.from(selector.options).some(option => option.value === examId)) return false;
+  selector.value = examId;
+  selector.dispatchEvent(new Event('change'));
+  el('scoreStatus').textContent = '등록한 시험의 과목별 성적을 입력하세요.';
+  el('scoreHeading').focus();
+  return true;
+}
+
 async function refresh(){
   const version=++refreshVersion;
   const {data}=await db.auth.getUser();
@@ -83,12 +93,21 @@ async function refresh(){
   if(version!==refreshVersion)return;
   if(!profile.error)el('displayName').value=profile.data?.display_name||'';
   if(exams.error){msg('시험 기록을 불러오지 못했습니다.');return;}
+  await syncScores(activeUser,exams.data);
+  if(version!==refreshVersion)return;
   for(const exam of exams.data){
     const li=document.createElement('li');
     li.textContent=[exam.exam_date,exam.provider,exam.title,exam.round_no+'회'].join(' · ');
+    const editScore = document.createElement('button');
+    editScore.type = 'button';
+    editScore.textContent = '성적 입력';
+    editScore.setAttribute('aria-label', exam.title + ' 성적 입력');
+    editScore.onclick = () => {
+      if (!openExamScore(exam.id)) el('examStatus').textContent = '성적을 불러오지 못했습니다. 새로고침해 다시 시도하세요.';
+    };
+    li.append(editScore);
     el('examList').append(li);
   }
-  await syncScores(activeUser,exams.data);
 }
 el('loginForm').onsubmit=e=>{e.preventDefault();return guarded(async()=>{const r=await db.auth.signInWithPassword({email:el('email').value,password:el('pw').value});msg(r.error?r.error.message:'로그인 완료');if(!r.error){el('pw').value='';await refresh();}});};
 el('signup').onclick=()=>guarded(async()=>{if(!el('loginForm').reportValidity())return;const r=await db.auth.signUp({email:el('email').value,password:el('pw').value,options:{emailRedirectTo:redirect}});msg(r.error?r.error.message:'가입 요청 완료. 이메일 인증이 필요한 경우 확인 메일을 열어주세요.');if(!r.error){el('pw').value='';await refresh();}});
@@ -121,15 +140,9 @@ el('examForm').onsubmit=async event=>{
     el('title').value='';
     await refresh().catch(()=>{});
     if(user?.id!==account.id||recovery)return;
-    const selector=el('scoreExam');
-    if(!Array.from(selector.options).some(option=>option.value===result.data?.id)){
+    if(!openExamScore(result.data?.id)){
       status.textContent='시험은 등록됐습니다. 화면을 새로고침한 뒤 성적을 입력하세요.';
-      return;
     }
-    selector.value=result.data.id;
-    selector.dispatchEvent(new Event('change'));
-    el('scoreStatus').textContent='등록한 시험의 과목별 성적을 입력하세요.';
-    el('scoreHeading').focus();
   }catch{
     if(user?.id===account.id&&!recovery)status.textContent='저장 결과를 확인하지 못했습니다. 시험 목록을 확인한 뒤 다시 시도하세요.';
   }finally{button.disabled=false;}
