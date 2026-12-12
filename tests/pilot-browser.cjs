@@ -30,6 +30,12 @@ export function createClient(url,key,options){
   const adminMode = new URLSearchParams(location.search).get('admin');
   window.adminFixture = {key:{id:'admin-fixture'},label:'가상 시험',summary:'가상 사용자 시험',
     deleted_at:null,values:{exam_date:'2026-12-12',provider:'검증 기관',title:'가상 시험',admission_year:2028,round_no:1}};
+  const recordMode = new URLSearchParams(location.search).get('record');
+  if(recordMode){
+    const values = recordMode==='goal' ? {curriculum:'integrated',subject:'영어',metric:'grade',provider:'검증 기관',target:2} :
+      {curriculum:recordMode==='selective'?'selective':'integrated',subject:recordMode==='foreign'?'제2외국어·한문':recordMode==='selective'?'국어':'영어',raw_score:0,standard_score:null,percentile:null,grade:2,elective:recordMode==='foreign'?'일본어Ⅰ':null};
+    window.adminFixture={key:recordMode==='goal'?{id:'goal-fixture'}:{exam_id:'score-fixture',subject:values.subject},label:'관리자 체제 검증',summary:'가상 검증',deleted_at:null,values};
+  }
   window.adminCalls = [];
   const curriculumFixture=new URLSearchParams(location.search).has('curriculum');
   const goalFixture=new URLSearchParams(location.search).has('goals');
@@ -469,6 +475,47 @@ export function createClient(url,key,options){
     assert.equal(await admin.isVisible(),false);
     assert.equal(await page.locator('#adminRecords li').count(),0);
 
+
+    for(const mode of ['english','foreign','selective','goal']){
+      await page.goto('https://pilot.invalid/?admin=owner&record='+mode);
+      const adminPanel=page.locator('#adminPanel');
+      await adminPanel.getByText('관리자 체제 검증',{exact:true}).waitFor();
+      await page.locator('#adminKind').selectOption(mode==='goal'?'goals':'scores');
+      await adminPanel.getByRole('button',{name:'수정',exact:true}).click();
+      const edit=page.locator('#adminEditForm');
+      await edit.getByText(/읽기 전용/).waitFor();
+      assert.equal(await edit.locator('[name="curriculum"],[name="subject"],[name="metric"],[name="provider"]').count(),0);
+      if(mode==='goal'){
+        const target=edit.getByLabel('목표값',{exact:true});
+        assert.equal(await target.getAttribute('min'),'1');
+        assert.equal(await target.getAttribute('max'),'9');
+        assert.equal(await target.getAttribute('step'),'1');
+        await target.fill('3');
+      }else{
+        assert.equal(await edit.getByLabel('표준점수',{exact:true}).count(),mode==='selective'?1:0);
+        assert.equal(await edit.getByLabel('백분위',{exact:true}).count(),mode==='selective'?1:0);
+        assert.equal(await edit.getByLabel('선택과목명',{exact:true}).count(),mode==='english'?0:1);
+        assert.equal(await edit.getByLabel('원점수',{exact:true}).inputValue(),'0');
+        await edit.getByLabel('등급',{exact:true}).fill('3');
+      }
+      await page.evaluate(()=>{window.rejectAdminCode='22023';window.rejectAdminMessage='readonly_field';});
+      await edit.getByRole('button',{name:'변경 저장',exact:true}).click();
+      await page.getByText('체제·과목·지표·기관은 수정할 수 없습니다.',{exact:true}).waitFor();
+      await page.evaluate(()=>{window.rejectAdminCode=null;});
+      await edit.getByRole('button',{name:'변경 저장',exact:true}).click();
+      await page.locator('#adminStatus').getByText('수정했습니다.',{exact:true}).waitFor();
+      const patch=await page.evaluate(()=>window.adminCalls.at(-1).p_values);
+      for(const key of ['curriculum','subject','metric','provider'])assert.equal(key in patch,false);
+      if(mode==='english'){
+        assert.equal('standard_score' in patch,false);
+        assert.equal('percentile' in patch,false);
+        assert.equal('elective' in patch,false);
+      }
+      if(mode==='goal')assert.deepEqual(patch,{target:3});
+      else assert.equal(patch.raw_score,0);
+      await page.setViewportSize({width:320,height:740});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    }
     assert.deepEqual(errors,[]);
     console.log('Mobile browser mock: practice, zero, sign-in, exam, grade-only score, trend and sign-out passed.');
   } finally {

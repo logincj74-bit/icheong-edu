@@ -1,4 +1,4 @@
-import {curricula} from './curriculum.js?v=2028';
+import {curricula, curriculumLabel, allowsElective, metricsFor} from './curriculum.js?v=2028';
 const kinds = [['exams', '모의고사'], ['scores', '과목 성적'], ['goals', '시험 목표']];
 const scoreFields = [
   ['raw_score', '원점수'], ['standard_score', '표준점수'],
@@ -19,6 +19,14 @@ const fields = {
   ],
   goals: [['target', '목표값', 'number', true]]
 };
+
+function editableFields(kind, values) {
+  if (kind !== 'scores') return fields[kind];
+  return fields.scores.filter(([key]) => key === 'elective'
+    ? allowsElective(values.subject, values.curriculum)
+    : metricsFor(values.subject, values.curriculum).includes(key));
+}
+const metricLabels = {raw_score:'원점수', standard_score:'표준점수', percentile:'백분위', grade:'등급'};
 
 export function setupAdmin(db, el, refreshRecords) {
   const panel = el('adminPanel'), list = el('adminRecords');
@@ -48,6 +56,7 @@ export function setupAdmin(db, el, refreshRecords) {
       '42501': '관리 권한을 확인해 주세요.',
       'P0002': '기록을 찾을 수 없습니다. 목록을 다시 조회해 주세요.'
     };
+    if (error.code === '22023' && error.message === 'readonly_field') return '체제·과목·지표·기관은 수정할 수 없습니다.';
     if (error.code === 'P0002' && error.message === 'parent_exam_missing') return '성적을 복원하려면 시험을 먼저 복원해 주세요.';
     return messages[error.code] ?? '처리하지 못했습니다. 목록을 다시 조회한 뒤 시도해 주세요.';
   }
@@ -57,7 +66,15 @@ export function setupAdmin(db, el, refreshRecords) {
     closeEditor();
     activeEdit = {record, recordKind, account: owner};
     el('adminEditTitle').textContent = record.label + ' 수정';
-    for (const [key, labelText, type, required] of fields[recordKind]) {
+    if (recordKind !== 'exams') {
+      const context = document.createElement('p');
+      const values = record.values;
+      context.textContent = [curriculumLabel(values.curriculum), values.subject,
+        recordKind === 'goals' ? metricLabels[values.metric] : '',
+        recordKind === 'goals' ? values.provider || '전체 기관' : ''].filter(Boolean).join(' · ') + ' (읽기 전용)';
+      editFields.append(context);
+    }
+    for (const [key, labelText, type, required] of editableFields(recordKind, record.values)) {
       const label = document.createElement('label');
       label.textContent = labelText;
       const input = document.createElement(type === 'select' ? 'select' : 'input');
@@ -174,7 +191,7 @@ export function setupAdmin(db, el, refreshRecords) {
     event.preventDefault();
     if (operation || !activeEdit || activeEdit.account !== owner || !editor.reportValidity()) return;
     const {record, recordKind} = activeEdit, patch = {};
-    for (const [key, , type, required] of fields[recordKind]) {
+    for (const [key, , type, required] of editableFields(recordKind, record.values)) {
       const value = editor.elements[key].value.trim();
       if (required && !value) {
         el('adminEditStatus').textContent = '필수 항목을 입력하세요.';
