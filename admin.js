@@ -56,6 +56,7 @@ export function setupAdmin(db, el, refreshRecords) {
       '42501': '관리 권한을 확인해 주세요.',
       'P0002': '기록을 찾을 수 없습니다. 목록을 다시 조회해 주세요.'
     };
+    if (error.code === '23514' && error.message === 'vocational_inquiry_conflict') return error.hint || '직업탐구 응시자는 같은 시험에 통합사회·통합과학을 함께 저장할 수 없습니다.';
     if (error.code === '22023' && error.message === 'readonly_field') return '체제·과목·지표·기관은 수정할 수 없습니다.';
     if (error.code === 'P0002' && error.message === 'parent_exam_missing') return '성적을 복원하려면 시험을 먼저 복원해 주세요.';
     return messages[error.code] ?? '처리하지 못했습니다. 목록을 다시 조회한 뒤 시도해 주세요.';
