@@ -11,7 +11,7 @@ insert into public.edu_admins(user_id) values ('99999999-9999-9999-9999-99999999
 set role authenticated;
 set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
 do $$
-declare s uuid; i uuid;
+declare s uuid; i uuid; v uuid;
 begin
   -- curriculum 을 보내지 않으면 선택형 (현재 화면 호환)
   insert into public.edu_exams(user_id, exam_date, provider, title, admission_year)
@@ -47,9 +47,11 @@ begin
   assert (select count(*) from public.edu_scores where exam_id = i and curriculum = 'integrated') = 7, '통합형 성적 7';
   assert (select raw_score from public.edu_scores where exam_id = i and subject = '국어') = 0, '원점수 0 보존';
   assert (select raw_score from public.edu_scores where exam_id = i and subject = '수학') is null, '원점수 미입력 null';
-  -- 직업탐구
+  -- 직업탐구 (같은 시험의 통합사회·통합과학과 동시 저장 불가 → 별도 시험. 차단 검증은 vocational_test.sql)
+  insert into public.edu_exams(user_id, curriculum, exam_date, provider, title, admission_year)
+    values (auth.uid(), 'integrated', '2027-06-04', '한국교육과정평가원', '6월 모의평가', 2028) returning id into v;
   insert into public.edu_scores(exam_id, user_id, subject, standard_score, percentile, grade)
-    values (i, auth.uid(), '성공적인 직업생활', 62, 88, 2);
+    values (v, auth.uid(), '성공적인 직업생활', 62, 88, 2);
 
   -- 통합형 검증
   begin insert into public.edu_scores(exam_id, user_id, subject, grade) values (i, auth.uid(), '탐구 1', 2);
@@ -97,7 +99,7 @@ begin
   update public.edu_exams set curriculum = 'selective' where id = s;
   -- 시험 정보 수정(체제 외)은 성적 유지
   update public.edu_exams set title = '3월 학력평가(수정)' where id = i;
-  assert (select count(*) from public.edu_scores where exam_id = i) = 8, '시험 수정 후 성적 유지';
+  assert (select count(*) from public.edu_scores where exam_id = i) = 7, '시험 수정 후 성적 유지';
 end $$;
 
 -- 2. 목표: 체제별 분리 --------------------------------------------------------------
@@ -148,7 +150,7 @@ begin
 end $$;
 reset role;
 do $$
-declare v_exam uuid := (select id from public.edu_exams where curriculum = 'integrated');
+declare v_exam uuid := (select id from public.edu_exams where curriculum = 'integrated' and title like '3월%');
 begin
   -- B 가 A 시험 id 로 성적 대리 저장 시도
   set local role authenticated;
@@ -164,26 +166,26 @@ begin
 end $$;
 do $$ begin
   assert (select count(*) from public.edu_scores) = 10 and (select count(*) from public.edu_score_goals) = 4
-     and (select count(*) from public.edu_exams where curriculum = 'integrated') = 1, 'A 기록 그대로';
+     and (select count(*) from public.edu_exams where curriculum = 'integrated') = 2, 'A 기록 그대로';
 end $$;
 
 -- 4. 관리자: 휴지통·복원 시 체제 보존, 수정 RPC -----------------------------------------
 set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
-declare i uuid := (select id from public.edu_exams where curriculum = 'integrated');
+declare i uuid := (select id from public.edu_exams where curriculum = 'integrated' and title like '3월%');
         s uuid := (select id from public.edu_exams where curriculum = 'selective');
         g uuid := (select id from public.edu_score_goals where curriculum = 'integrated' and subject = '통합사회');
         t uuid; r jsonb;
 begin
   r := public.edu_admin_list_records('exams', false, 20, 0);
-  assert (select count(*) from jsonb_array_elements(r->'records') x where x->'values'->>'curriculum' = 'integrated') = 1,
+  assert (select count(*) from jsonb_array_elements(r->'records') x where x->'values'->>'curriculum' = 'integrated') = 2,
     '목록 values 에 curriculum';
   perform public.edu_admin_record_action('exams', jsonb_build_object('id', i), 'trash');
   select trash_id into t from public.edu_exams_trash where id = i;
   assert (select curriculum from public.edu_exams_trash where trash_id = t) = 'integrated', '휴지통 체제 보존';
   perform public.edu_admin_record_action('exams', jsonb_build_object('trash_id', t), 'restore');
   assert (select curriculum from public.edu_exams where id = i) = 'integrated'
-     and (select count(*) from public.edu_scores where exam_id = i and curriculum = 'integrated') = 8, '복원 후 체제·성적';
+     and (select count(*) from public.edu_scores where exam_id = i and curriculum = 'integrated') = 7, '복원 후 체제·성적';
   perform public.edu_admin_record_action('goals', jsonb_build_object('id', g), 'trash');
   select trash_id into t from public.edu_score_goals_trash;
   perform public.edu_admin_record_action('goals', jsonb_build_object('trash_id', t), 'restore');
