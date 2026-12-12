@@ -7,11 +7,14 @@ Claude는 supabase/를 맡고 Work는 app.js, index.html, admin.js와 HANDOFF.md
 
 - edu_admin_context() → {"is_admin":true|false}
 - edu_admin_list_records(p_kind text, p_deleted boolean, p_limit integer, p_offset integer)
-  → {"records":[{"key":json object,"label":text,"summary":text,"deleted_at":text|null}],"has_more":boolean}
-- edu_admin_record_action(p_kind text, p_key jsonb, p_action text)
+  → {"records":[{"key":json object,"label":text,"summary":text,"deleted_at":text|null,"values":json object}],"has_more":boolean}
+- edu_admin_record_action(p_kind text, p_key jsonb, p_action text, p_patch jsonb default '{}'::jsonb)
   → {"status":"ok"}
 - kind는 exams, scores, goals. key는 실제 PK 객체.
-- action은 trash, restore, purge. purge는 휴지통 행에만 허용.
+- action은 update, trash, restore, purge. purge는 휴지통 행에만 허용.
+- values는 수정 화면의 현재 값이다. exams는 exam_date/provider/title/admission_year/round_no, scores는 subject/elective/raw_score/standard_score/percentile/grade, goals는 target/metric만 제공한다.
+- update 시 p_patch는 exams 또는 scores의 위 허용 필드, goals는 target만 허용한다. user_id/id/exam_id 등 소유자·연결 키 변경은 거부한다.
+- p_patch 기본값은 빈 JSON 객체로 두고 삭제/복원 호출에도 빈 객체를 허용한다.
 - 모든 함수는 서버의 권한 테이블로 요청자를 검증. 역할은 사용자 수정 가능한 메타데이터에서 읽지 않는다.
 - 목록은 개인정보 최소 표시. 페이지당 최대 20개. SELECT 권한을 다른 회원에게 넓히지 않는다.
 - 중복 복원 23505, 권한 42501, 이미 삭제되거나 없는 대상 P0002를 UI에서 안내한다.
