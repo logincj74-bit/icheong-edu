@@ -205,6 +205,13 @@ export function createClient(url,key,options){
         await page.getByRole('button',{name:'성적 저장',exact:true}).click();
         await page.locator('#scoreStatus').getByText(/같은 과목/).waitFor();
       }
+      await page.setViewportSize({width:320,height:740});
+      const scoreShortcut = page.getByRole('button',{name:'윈터 모의고사 성적 입력',exact:true});
+      await scoreShortcut.click();
+      assert.equal(await page.locator('#scoreExam').inputValue(),'exam-1');
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'scoreHeading');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+      await page.setViewportSize({width:390,height:844});
       await page.getByRole('button',{name:'로그아웃',exact:true}).click();
       await page.getByRole('button',{name:'예시 성적으로 연습'}).waitFor();
       assert.equal(await page.locator('#trendRows li').count(),0);
