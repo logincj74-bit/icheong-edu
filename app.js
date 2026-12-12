@@ -1,6 +1,6 @@
 import {curriculumOf, curriculumLabel} from './curriculum.js?v=2028';
-import {setupAdmin} from './admin.js?v=admin-values2028';
-import {setupScores} from './scores.js?v=curriculum2028';
+import {setupAdmin} from './admin.js?v=vocational2028';
+import {setupScores} from './scores.js?v=vocational2028';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const supabaseUrl='https://atgduegsperebglquevq.supabase.co';
 const publishableKey="sb_publishable_BVuacZ5YlxffqKvInerlbw_iAYWm9tC";
