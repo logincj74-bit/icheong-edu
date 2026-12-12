@@ -27,7 +27,8 @@ export function createClient(url,key,options){
     };
   }
   window.deletionChecks=[];
-  const adminMode = new URLSearchParams(location.search).get('admin');
+  const noticeMode = new URLSearchParams(location.search).get('notices');
+  const adminMode = new URLSearchParams(location.search).get('admin') || (noticeMode==='owner'?'owner':null);
   window.adminFixture = {key:{id:'admin-fixture'},label:'가상 시험',summary:'가상 사용자 시험',
     deleted_at:null,values:{exam_date:'2026-12-12',provider:'검증 기관',title:'가상 시험',admission_year:2028,round_no:1}};
   const recordMode = new URLSearchParams(location.search).get('record');
@@ -40,7 +41,7 @@ export function createClient(url,key,options){
   const vocationalFixture=new URLSearchParams(location.search).get('voc');
   const curriculumFixture=new URLSearchParams(location.search).has('curriculum');
   const goalFixture=new URLSearchParams(location.search).has('goals');
-  let user=(goalFixture || adminMode || curriculumFixture || vocationalFixture) ? {id:'a',email:'pilot@example.invalid'} : null, callback;
+  let user=(goalFixture || adminMode || curriculumFixture || vocationalFixture || (noticeMode && noticeMode!=='guest')) ? {id:'a',email:'pilot@example.invalid'} : null, callback;
   const legacy=new URLSearchParams(location.search).has('legacy');
   const tables={edu_briefings:[],edu_exams:[],edu_scores:[],edu_profiles:[]};
   if(goalFixture){
@@ -63,10 +64,46 @@ export function createClient(url,key,options){
   }
   const readGoals=()=>JSON.parse(localStorage.getItem('mock-goals') || '[]');
   const writeGoals=rows=>localStorage.setItem('mock-goals',JSON.stringify(rows));
+  const noticeKey='mock-notices';
+  const readNotices=()=>JSON.parse(localStorage.getItem(noticeKey)||'null')||[
+    ...[1,2,3,4].map(n=>({id:'public-'+n,title:'공개 공지 '+n,body:'공개 본문 '+n,state:'published',is_pinned:n===1,version:1,created_at:'2026-12-01T00:00:00Z',updated_at:'2026-12-01T00:00:00Z',published_at:'2026-12-01T00:00:00Z'})),
+    {id:'draft-fixture',title:'비공개 초안',body:'초안 비밀 내용',state:'draft',is_pinned:false,version:1,updated_at:'2026-12-01T00:00:00Z'},
+    {id:'trash-fixture',title:'휴지통 비공개',body:'휴지통 비밀 내용',state:'trashed',is_pinned:false,version:1,updated_at:'2026-12-01T00:00:00Z'}
+  ];
+  const noticeCalls=[];window.noticeCalls=noticeCalls;
+  function noticeRpc(name,args){
+    if(!noticeMode)return {error:{code:'PGRST202'}};
+    const rows=readNotices();
+    if(name==='edu_public_list_notices'){
+      const published=rows.filter(row=>row.state==='published').sort((a,b)=>Number(b.is_pinned)-Number(a.is_pinned)||b.id.localeCompare(a.id));
+      return {data:{records:published.slice(args.p_offset,args.p_offset+args.p_limit).map(({id,title,body,is_pinned,published_at,updated_at})=>({id,title,body,is_pinned,published_at,updated_at})),has_more:published.length>args.p_offset+args.p_limit}};
+    }
+    if(!user||noticeMode!=='owner')return {error:{code:'42501'}};
+    if(name==='edu_admin_list_notices'){
+      const selected=rows.filter(row=>row.state===args.p_state);
+      return {data:{records:selected.slice(args.p_offset,args.p_offset+args.p_limit),has_more:selected.length>args.p_offset+args.p_limit}};
+    }
+    noticeCalls.push({rpc:name,...args});
+    if(window.noticeConflict)return {error:{code:'40001'}};
+    let row=rows.find(row=>row.id===args.p_id);
+    if(args.p_id&&!row)return {error:{code:'P0002'}};
+    if(row&&row.version!==args.p_expected_version)return {error:{code:'40001'}};
+    if(name==='edu_admin_save_notice'){
+      if(!row){row={id:'created-'+rows.length,version:0};rows.unshift(row);}
+      Object.assign(row,{title:args.p_title,body:args.p_body,is_pinned:args.p_is_pinned,state:'draft',published_at:null});
+    }else{
+      row.state={publish:'published',unpublish:'draft',trash:'trashed',restore:'draft'}[args.p_action];
+      row.published_at=row.state==='published'?'2026-12-13T01:00:00Z':null;
+    }
+    row.version++;row.updated_at='2026-12-13T01:00:00Z';
+    localStorage.setItem(noticeKey,JSON.stringify(rows));
+    return {data:{status:'ok',record:row}};
+  }
   return {
 
     async rpc(name, args = {}) {
-      const mode = new URLSearchParams(location.search).get('admin');
+      if(['edu_public_list_notices','edu_admin_list_notices','edu_admin_save_notice','edu_admin_notice_action'].includes(name))return noticeRpc(name,args);
+      const mode = new URLSearchParams(location.search).get('admin') || (noticeMode==='owner'?'owner':null);
       if (name === 'edu_admin_context') {
         if (mode === 'missing') return {error:{code:'PGRST202'}};
         return {data:{is_admin:mode === 'owner'}};
@@ -176,7 +213,7 @@ export function createClient(url,key,options){
     await page.route('https://pilot.invalid/**', route => {
       const requested = new URL(route.request().url()).pathname.split('/').pop();
       const file = requested || 'index.html';
-      if (!['index.html','app.js','scores.js','admin.js','curriculum.js'].includes(file)) return route.abort();
+      if (!['index.html','app.js','scores.js','admin.js','curriculum.js','notices.js'].includes(file)) return route.abort();
       return route.fulfill({contentType:file.endsWith('.js')?'application/javascript':'text/html',
         body:readFileSync(join(__dirname,'..',file))});
     });
@@ -557,6 +594,69 @@ export function createClient(url,key,options){
     await page.evaluate(()=>{window.rejectVocational=true;});
     await page.getByRole('button',{name:'성적 저장',exact:true}).click();
     await page.getByText('서버 확인: 직업탐구와 사회·과학탐구를 함께 저장할 수 없습니다.',{exact:true}).waitFor();
+
+    for(const mode of ['guest','member']){
+      await page.goto('https://pilot.invalid/?notices='+mode);
+      await page.locator('#noticeList').getByText('중요 · 공개 공지 1',{exact:true}).waitFor();
+      assert.equal(await page.locator('#noticeAdmin').isVisible(),false);
+      assert.equal(await page.locator('#noticeList details').count(),3);
+      assert.doesNotMatch(await page.locator('#notices').innerText(),/초안 비밀|휴지통 비밀/);
+      await page.getByRole('button',{name:'공지 더보기',exact:true}).click();
+      assert.equal(await page.locator('#noticeList details').count(),4);
+    }
+    await page.goto('https://pilot.invalid/?notices=owner');
+    const noticeAdmin=page.locator('#noticeAdmin');
+    await noticeAdmin.waitFor();
+    await page.getByRole('button',{name:'새 공지',exact:true}).click();
+    await page.getByLabel('공지 제목',{exact:true}).fill('개강 안내 가상 원고');
+    const draftBody='<b>가상 공지</b>\n두 번째 줄';
+    await page.getByLabel('공지 본문',{exact:true}).fill(draftBody);
+    await page.getByLabel('중요 공지로 고정',{exact:true}).check();
+    await page.getByRole('button',{name:'초안 저장',exact:true}).click();
+    await page.getByText('초안을 저장했습니다. 아직 공개되지 않았습니다.',{exact:true}).waitFor();
+    assert.doesNotMatch(await page.locator('#noticeList').innerText(),/개강 안내 가상 원고/);
+    let noticeRow=page.locator('#noticeAdminList li').filter({hasText:'개강 안내 가상 원고'});
+    page.once('dialog',d=>d.dismiss());
+    await noticeRow.getByRole('button',{name:'게시',exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.noticeCalls.length),1);
+    page.once('dialog',d=>d.accept());
+    await noticeRow.getByRole('button',{name:'게시',exact:true}).click();
+    await page.getByText('공지를 게시했습니다.',{exact:true}).waitFor();
+    const published=page.locator('#noticeList details').filter({hasText:'개강 안내 가상 원고'});
+    await published.locator('summary').click();
+    assert.equal(await published.locator('.notice-body').innerText(),draftBody);
+    assert.equal(await published.locator('b,script,img').count(),0);
+    await noticeRow.getByRole('button',{name:'공지 수정',exact:true}).click();
+    await page.getByText('게시 중인 공지를 수정·저장하면 공개가 취소됩니다. 검토 후 다시 게시하세요.',{exact:true}).waitFor();
+    await page.getByLabel('공지 본문',{exact:true}).fill('수정한 가상 본문');
+    await page.getByRole('button',{name:'초안 저장',exact:true}).click();
+    await page.getByText('초안을 저장했습니다. 아직 공개되지 않았습니다.',{exact:true}).waitFor();
+    await page.locator('#noticeList details').filter({hasText:'개강 안내 가상 원고'}).waitFor({state:'detached'});
+    await noticeRow.getByRole('button',{name:'공지 수정',exact:true}).click();
+    await page.getByLabel('공지 본문',{exact:true}).fill('충돌 시 유지할 본문');
+    await page.evaluate(()=>{window.noticeConflict=true;});
+    await page.getByRole('button',{name:'초안 저장',exact:true}).click();
+    await page.getByText(/다른 기기에서 공지가 변경됐습니다/).waitFor();
+    assert.equal(await page.getByLabel('공지 본문',{exact:true}).inputValue(),'충돌 시 유지할 본문');
+    await page.evaluate(()=>{window.noticeConflict=false;});
+    await page.getByRole('button',{name:'공지 수정 취소',exact:true}).click();
+    page.once('dialog',d=>d.accept());
+    await noticeRow.getByRole('button',{name:'공지 휴지통으로 이동',exact:true}).click();
+    await page.getByText('공지 휴지통으로 이동했습니다.',{exact:true}).waitFor();
+    await page.getByLabel('공지 상태',{exact:true}).selectOption('trashed');
+    page.once('dialog',d=>d.accept());
+    await noticeRow.getByRole('button',{name:'초안으로 복원',exact:true}).click();
+    await page.getByText('초안으로 복원했습니다. 아직 공개되지 않았습니다.',{exact:true}).waitFor();
+    assert.doesNotMatch(await page.locator('#noticeList').innerText(),/개강 안내 가상 원고/);
+    for(const width of [320,390,768]){
+      await page.setViewportSize({width,height:844});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    }
+    await page.getByRole('button',{name:'로그아웃',exact:true}).click();
+    await page.getByRole('button',{name:'로그인',exact:true}).waitFor();
+    assert.equal(await noticeAdmin.isVisible(),false);
+    assert.equal(await page.locator('#noticeAdminList li').count(),0);
+    assert.equal(await page.getByLabel('공지 본문',{exact:true}).inputValue(),'');
     assert.deepEqual(errors,[]);
     console.log('Mobile browser mock: practice, zero, sign-in, exam, grade-only score, trend and sign-out passed.');
   } finally {
