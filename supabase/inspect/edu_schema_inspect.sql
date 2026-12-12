@@ -1,12 +1,11 @@
 -- 이청 Edu 운영 스키마 확인용 조회 (읽기 전용, 변경 없음)
--- 대상: public.edu_profiles, edu_exams, edu_scores, edu_favorites, edu_admission_sources, edu_briefings
+-- 대상: public 스키마의 edu_ 로 시작하는 모든 테이블 (missing_tables 는 기준선 6개 테이블 기준)
 -- Supabase SQL Editor에서 실행하면 결과 1행(jsonb)이 나온다. 결과 전체를 그대로 전달하면 된다.
 with t as (
   select c.oid, c.relname
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'r'
-    and c.relname in ('edu_profiles','edu_exams','edu_scores','edu_favorites',
-                      'edu_admission_sources','edu_briefings')
+    and c.relname like 'edu\_%'
 )
 select jsonb_pretty(jsonb_build_object(
   'server_version', current_setting('server_version'),

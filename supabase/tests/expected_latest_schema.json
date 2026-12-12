@@ -8,6 +8,14 @@
       "def": "CREATE OR REPLACE FUNCTION public.delete_my_account(p_confirm text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_uid     uuid := auth.uid();\n  v_claims  jsonb := auth.jwt();\n  v_now     timestamptz := statement_timestamp();\n  v_counts  jsonb;\n  v_deleted integer;\n  v_table   record;\n  v_left    bigint;\nbegin\n  if v_uid is null then\n    raise exception using errcode = '28000', message = 'not_authenticated',\n      hint = '로그인한 뒤 다시 시도해 주세요.';\n  end if;\n  if p_confirm is distinct from '탈퇴' then\n    raise exception using errcode = '22023', message = 'confirmation_required',\n      hint = '확인 문구로 탈퇴 를 보내야 합니다.';\n  end if;\n\n  -- 같은 회원의 동시 요청은 여기서 순서대로 처리된다.\n  perform 1 from auth.users where id = v_uid for update;\n  if not found then\n    return jsonb_build_object('status', 'already_deleted');\n  end if;\n\n  -- Refreshing an access token does not substitute for signing in with a password.\n  if not exists (\n    select 1 from auth.sessions\n    where id::text = v_claims->>'session_id' and user_id = v_uid\n      and created_at between v_now - interval '5 minutes' and v_now\n  ) or not coalesce(jsonb_path_exists(\n    v_claims,\n    '$.amr[*] ? (@.method == \"password\" && @.timestamp >= $earliest && @.timestamp <= $latest)',\n    jsonb_build_object(\n      'earliest', floor(extract(epoch from v_now - interval '5 minutes')),\n      'latest', floor(extract(epoch from v_now))\n    )\n  ), false) then\n    raise exception using errcode = '28000', message = 'recent_password_required',\n      hint = '현재 비밀번호를 다시 확인한 뒤 탈퇴를 요청해 주세요.';\n  end if;\n\n  v_counts := jsonb_build_object(\n    'profiles',  (select count(*) from public.edu_profiles  where user_id = v_uid),\n    'exams',     (select count(*) from public.edu_exams     where user_id = v_uid),\n    'scores',    (select count(*) from public.edu_scores    where user_id = v_uid),\n    'favorites', (select count(*) from public.edu_favorites where user_id = v_uid));\n\n  delete from auth.users where id = v_uid;\n  get diagnostics v_deleted = row_count;\n  if v_deleted = 0 then\n    return jsonb_build_object('status', 'already_deleted');\n  end if;\n\n  -- 남은 개인 기록 확인: 하나라도 있으면 전체 취소\n  for v_table in\n    select c.table_name from information_schema.columns c\n    join information_schema.tables t\n      on t.table_schema = c.table_schema and t.table_name = c.table_name\n    where c.table_schema = 'public' and c.column_name = 'user_id' and t.table_type = 'BASE TABLE'\n  loop\n    execute format('select count(*) from public.%I where user_id = $1', v_table.table_name)\n      into v_left using v_uid;\n    if v_left > 0 then\n      raise exception using errcode = 'P0001', message = 'residual_rows',\n        detail = format('%s 테이블에 %s행이 남아 탈퇴를 취소했습니다.', v_table.table_name, v_left),\n        hint = '관리자에게 문의해 주세요.';\n    end if;\n  end loop;\n\n  return jsonb_build_object('status', 'deleted', 'deleted', v_counts);\nend;\n$function$\n",
       "name": "delete_my_account",
       "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_score_goals_touch()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nbegin\n  new.updated_at := now();\n  return new;\nend;\n$function$\n",
+      "name": "edu_score_goals_touch",
+      "security_definer": false
     }
   ],
   "missing_tables": null,
@@ -584,6 +592,170 @@
       "rls_enabled": true,
       "rls_forced": false,
       "triggers": null
+    },
+    "edu_score_goals": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": "gen_random_uuid()",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "user_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "subject",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "metric",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": "''::text",
+          "generated": null,
+          "identity": null,
+          "name": "provider",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "target",
+          "not_null": true,
+          "type": "numeric"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "updated_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "CHECK (((metric <> 'grade'::text) OR (((target >= (1)::numeric) AND (target <= (9)::numeric)) AND (target = trunc(target)))))",
+          "name": "edu_score_goals_grade_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((metric = ANY (ARRAY['raw_score'::text, 'standard_score'::text, 'percentile'::text, 'grade'::text])))",
+          "name": "edu_score_goals_metric_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((metric <> 'percentile'::text) OR (target <= (100)::numeric)))",
+          "name": "edu_score_goals_percentile_check",
+          "type": "c"
+        },
+        {
+          "def": "PRIMARY KEY (id)",
+          "name": "edu_score_goals_pkey",
+          "type": "p"
+        },
+        {
+          "def": "CHECK (((char_length(provider) <= 80) AND (provider = btrim(provider))))",
+          "name": "edu_score_goals_provider_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((((char_length(subject) >= 1) AND (char_length(subject) <= 40)) AND (subject = btrim(subject))))",
+          "name": "edu_score_goals_subject_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((target >= (0)::numeric))",
+          "name": "edu_score_goals_target_check",
+          "type": "c"
+        },
+        {
+          "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+          "name": "edu_score_goals_user_id_fkey",
+          "type": "f"
+        },
+        {
+          "def": "UNIQUE (user_id, subject, metric, provider)",
+          "name": "edu_score_goals_user_subject_metric_provider_key",
+          "type": "u"
+        }
+      ],
+      "grants": {
+        "authenticated": [
+          "DELETE",
+          "INSERT",
+          "SELECT",
+          "UPDATE"
+        ],
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_score_goals_pkey ON public.edu_score_goals USING btree (id)",
+          "name": "edu_score_goals_pkey"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_score_goals_user_subject_metric_provider_key ON public.edu_score_goals USING btree (user_id, subject, metric, provider)",
+          "name": "edu_score_goals_user_subject_metric_provider_key"
+        }
+      ],
+      "owner": "postgres",
+      "policies": [
+        {
+          "cmd": "ALL",
+          "name": "own_rows",
+          "permissive": "PERMISSIVE",
+          "roles": [
+            "authenticated"
+          ],
+          "using": "(( SELECT auth.uid() AS uid) = user_id)",
+          "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+        }
+      ],
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": [
+        {
+          "def": "CREATE TRIGGER edu_score_goals_touch BEFORE UPDATE ON public.edu_score_goals FOR EACH ROW EXECUTE FUNCTION edu_score_goals_touch()",
+          "name": "edu_score_goals_touch"
+        }
+      ]
     },
     "edu_scores": {
       "column_grants": null,
