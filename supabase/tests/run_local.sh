@@ -6,7 +6,7 @@
 #  4) 빈 DB에 전체 마이그레이션 적용 → 회원 탈퇴 테스트, 동시 요청 테스트
 #  5) 빈 DB에 전체 마이그레이션 적용 → 다음 시험 목표 테스트
 #  6) 빈 DB에 전체 마이그레이션 적용 → 관리자·휴지통 테스트, 동시 요청 테스트
-#  7) 빈 DB에 전체 마이그레이션 적용 → 2028 통합형 수능 체제 테스트
+#  7) 빈 DB에 전체 마이그레이션 적용 → 2028 통합형 수능 체제 테스트, 관리자 목록 values 테스트
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/.."
 db="${EDU_TEST_DB:-edu_baseline_test}"
@@ -55,5 +55,7 @@ bash "$here/concurrent_admin_test.sh" "$db"
 echo "== 7. 2028 통합형 수능 체제"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/curriculum_test.sql"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/admin_values_test.sql"
 dropdb "$db"
 echo "== 모든 테스트 통과"
