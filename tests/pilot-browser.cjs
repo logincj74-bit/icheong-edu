@@ -32,7 +32,7 @@ export function createClient(url,key,options){
   const legacy=new URLSearchParams(location.search).has('legacy');
   const tables={edu_briefings:[],edu_exams:[],edu_scores:[],edu_profiles:[]};
   if(goalFixture){
-    tables.edu_exams.push({id:'fixture',user_id:'a',provider:'검증 기관',title:'목표 검증 시험',exam_date:'2026-12-12',round_no:1});
+    tables.edu_exams.push({id:'fixture',user_id:'a',provider:'검증 기관',title:'목표 검증 시험',admission_year:2028,exam_date:'2026-12-12',round_no:1});
     tables.edu_scores.push({exam_id:'fixture',user_id:'a',subject:'국어',percentile:88});
   }
   const readGoals=()=>JSON.parse(localStorage.getItem('mock-goals') || '[]');
@@ -62,7 +62,7 @@ export function createClient(url,key,options){
           async match(fields){writeGoals(readGoals().filter(row=>!matches(row,fields)));return {}}
         };
       }
-      let rows=tables[name], error;
+      let rows=tables[name], error, patch;
       const query={
         select(columns){
           if(legacy && name==='edu_scores' && columns.includes('elective')){
@@ -72,7 +72,19 @@ export function createClient(url,key,options){
         },
         eq(key,value){rows=rows.filter(row=>row[key]===value);return this},
         order(){return this},limit(){return this},
-        async maybeSingle(){return {data:rows[0]||null}},
+        update(fields){patch=fields;return this},
+        async maybeSingle(){
+          const row=rows[0];
+          if(patch && row){
+            const candidate={...row,...patch};
+            if(tables[name].some(other=>other.id!==row.id &&
+              ['user_id','exam_date','provider','title','round_no'].every(key=>other[key]===candidate[key]))){
+              return {data:null,error:{code:'23505'}};
+            }
+            Object.assign(row,patch);
+          }
+          return {data:row||null};
+        },
         insert(row){const saved={...row,id:'exam-'+(tables[name].length+1)};tables[name].push(saved);rows=[saved];return this},
         async single(){return {data:rows[0],error}},
         async upsert(row){
@@ -191,6 +203,11 @@ export function createClient(url,key,options){
       await page.getByRole('button',{name:'시험 등록'}).click();
       await page.getByText('등록한 시험의 과목별 성적을 입력하세요.').waitFor();
       assert.equal(await page.locator('#scoreExam').inputValue(),'exam-2');
+      await page.getByRole('button',{name:'두 번째 모의고사 시험 정보 수정',exact:true}).click();
+      await page.locator('#title').fill('윈터 모의고사');
+      await page.getByRole('button',{name:'시험 정보 저장',exact:true}).click();
+      await page.locator('#examStatus').getByText(/시험이 이미 있습니다/).waitFor();
+      await page.getByRole('button',{name:'수정 취소'}).click();
       assert.equal(await page.locator('#scoreElective').isVisible(),false);
       await page.locator('#scoreSubject').selectOption('탐구 1');
       assert.equal(await page.locator('#scoreElective').isVisible(),!legacy);
@@ -268,6 +285,22 @@ export function createClient(url,key,options){
     await page.reload();
     await saveGoal.waitFor();
     assert.equal(await goal.inputValue(),'0');
+    await provider.selectOption('검증 기관');
+    assert.equal(await goal.inputValue(),'92');
+    await page.getByRole('button',{name:'목표 검증 시험 시험 정보 수정',exact:true}).click();
+    assert.equal(await page.locator('#year').inputValue(),'2028');
+    await page.locator('#provider').fill('  다른 기관  ');
+    await page.getByRole('button',{name:'시험 정보 저장',exact:true}).click();
+    await page.locator('#examList').getByText(/다른 기관/).waitFor();
+    assert.equal(await page.locator('#scoreExam').inputValue(),'fixture');
+    await page.locator('#trendRows strong').filter({hasText:/^88$/}).waitFor();
+    assert.equal(await goal.inputValue(),'0');
+    assert.equal(await provider.locator('option[value="검증 기관"]').count(),0);
+    // Restore the fixture institution before checking removal of its goal.
+    await page.getByRole('button',{name:'목표 검증 시험 시험 정보 수정',exact:true}).click();
+    await page.locator('#provider').fill('검증 기관');
+    await page.getByRole('button',{name:'시험 정보 저장',exact:true}).click();
+    await page.locator('#examList').getByText(/검증 기관/).waitFor();
     await provider.selectOption('검증 기관');
     assert.equal(await goal.inputValue(),'92');
     await goal.fill('');
