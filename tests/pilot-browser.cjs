@@ -55,10 +55,12 @@ export function createClient(url,key,options){
         if (window.rejectAdminList) return {error:{code:'42501'}};
         return {data:{records:record && !!record.deleted_at === args.p_deleted ? [record] : [],has_more:false}};
       }
-      window.adminCalls.push(args);
+      window.adminCalls.push({rpc:name,...args});
+      if (name === 'edu_admin_record_action' && 'p_patch' in args) throw new Error('unexpected p_patch');
+      if (window.rejectAdminCode) return {error:{code:window.rejectAdminCode,message:window.rejectAdminMessage}};
       if (window.rejectAdminAction) return {error:{code:'23505'}};
-      if (args.p_action === 'update') {
-        Object.assign(record.values,args.p_patch);
+      if (name === 'edu_admin_update_record') {
+        Object.assign(record.values,args.p_values);
         record.label = record.values.title ?? record.label;
       }
       if (args.p_action === 'trash') record.deleted_at = '2026-12-12T00:00:00Z';
@@ -353,20 +355,30 @@ export function createClient(url,key,options){
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
     await admin.getByRole('button',{name:'수정',exact:true}).click();
     await page.locator('#adminEditForm').getByLabel('시험명',{exact:true}).fill('수정한 가상 시험');
+    await page.evaluate(()=>{window.rejectAdminCode='22023';});
+    await page.getByRole('button',{name:'변경 저장',exact:true}).click();
+    await page.locator('#adminEditStatus').getByText('입력 형식을 확인하세요.',{exact:true}).waitFor();
+    await page.evaluate(()=>{window.rejectAdminCode=null;});
     await page.getByRole('button',{name:'변경 저장',exact:true}).click();
     await admin.getByText('수정한 가상 시험',{exact:true}).waitFor();
-    const patch = await page.evaluate(()=>window.adminCalls[0].p_patch);
+    const patch = await page.evaluate(()=>window.adminCalls[0].p_values);
     assert.equal(patch.title,'수정한 가상 시험');
     assert.equal('user_id' in patch,false);
     assert.equal('id' in patch,false);
     page.once('dialog',dialog=>dialog.dismiss());
     await admin.getByRole('button',{name:'휴지통으로 이동'}).click();
-    assert.equal(await page.evaluate(()=>window.adminCalls.length),1);
+    assert.equal(await page.evaluate(()=>window.adminCalls.length),2);
     page.once('dialog',dialog=>dialog.accept());
     await admin.getByRole('button',{name:'휴지통으로 이동'}).click();
     await admin.getByText('휴지통으로 이동했습니다.',{exact:true}).waitFor();
     await page.getByLabel('휴지통 보기').check();
     await admin.getByText('수정한 가상 시험',{exact:true}).waitFor();
+    assert.equal(await admin.getByRole('button',{name:'수정',exact:true}).count(),0);
+    await page.evaluate(()=>{window.rejectAdminCode='P0002';window.rejectAdminMessage='parent_exam_missing';});
+    page.once('dialog',dialog=>dialog.accept());
+    await admin.getByRole('button',{name:'복원',exact:true}).click();
+    await admin.getByText('성적을 복원하려면 시험을 먼저 복원해 주세요.',{exact:true}).waitFor();
+    await page.evaluate(()=>{window.rejectAdminCode=null;});
     await page.evaluate(()=>{window.rejectAdminAction=true;});
     page.once('dialog',dialog=>dialog.accept());
     await admin.getByRole('button',{name:'복원',exact:true}).click();
