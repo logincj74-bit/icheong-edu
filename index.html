@@ -38,7 +38,15 @@ button:disabled{opacity:.55;cursor:default}
 .password-toggle:focus-visible{outline:2px solid #247457;outline-offset:-2px}
 .password-toggle .eye-slash{display:none}
 .password-toggle[aria-pressed=true] .eye-slash{display:block}
-</style></head><body><header id="home"><img alt="청라 앱 아이콘" src="https://logincj74-bit.github.io/cheongla-coaching/assets/cheongla-icon-192-v2.png"><div><h1>이청(以聽) Edu</h1><small>배움의 기록, 미래의 설계 · v0.4.3 윈터 테스트</small></div></header><main><section id="admissions"><h2>입시정보센터</h2><p>공식 자료 기반 진학정보</p><ul><li><a href="https://www.adiga.kr/">대입정보포털 어디가</a></li><li><a href="https://www.kcue.or.kr/">한국대학교육협의회</a></li><li><a href="https://www.moe.go.kr/">교육부</a></li></ul><div id="brief"></div></section><div id="my-page"></div>
+</style></head><body><header id="home"><img alt="청라 앱 아이콘" src="https://logincj74-bit.github.io/cheongla-coaching/assets/cheongla-icon-192-v2.png"><div><h1>이청(以聽) Edu</h1><small>배움의 기록, 미래의 설계 · v0.4.4 윈터 테스트</small></div></header><main><section id="admissions"><h2>입시정보센터</h2><p>공식 자료 기반 진학정보</p><ul><li><a href="https://www.adiga.kr/">대입정보포털 어디가</a></li><li><a href="https://www.kcue.or.kr/">한국대학교육협의회</a></li><li><a href="https://www.moe.go.kr/">교육부</a></li></ul><div id="brief"></div>
+<details id="examCalendar"><summary>수능 일정과 시험 체제 안내</summary>
+<label>일정 학년도<select id="calendarYear"><option value="2028">2028학년도</option><option value="2027">2027학년도</option></select></label>
+<p id="calendarDates" role="status"></p>
+<p>2028학년도부터 국어·수학·사회·과학탐구 선택과목이 없습니다. 사회·과학탐구는 통합사회와 통합과학을 각각 기록합니다. 직업탐구는 성공적인 직업생활로 기록합니다.</p>
+<p>통합형의 영어·한국사·제2외국어·한문은 성적통지표의 등급을 입력하고, 원점수는 제공되는 경우에만 입력하세요.</p>
+<p><small>체험판에서는 가상 시험과 예시 점수로 연습하세요.</small></p>
+<p><a href="https://www.korea.kr/news/policyNewsView.do?newsId=148943916">교육부 수능 일정·성적 안내 (2025.6.2.)</a><br><a href="https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=340&amp;boardSeq=103207&amp;m=020501&amp;s=moe">교육부 8월 모의평가 변경 안내 (2025.4.24.)</a><br><small>최종 확인: 2026.12.12. 모의평가의 정확한 날짜는 공식 시행계획 확인 후 추가합니다.</small></p>
+</details></section><div id="my-page"></div>
 <section id="deletionComplete" hidden tabindex="-1" aria-labelledby="deletionCompleteTitle">
 <h2 id="deletionCompleteTitle">회원 탈퇴가 완료됐습니다</h2>
 <p id="deletionCompleteMessage" role="status"></p>
@@ -55,7 +63,7 @@ button:disabled{opacity:.55;cursor:default}
 <button id="cancelAccountDeletion" type="button" class="alt">취소</button>
 </form>
 <p id="deletionStatus" role="status"></p>
-</details></section><div id="scores"></div><section id="exams" hidden><h2>나의 모의고사</h2><form id="examForm"><p id="examEditHint" tabindex="-1" hidden>시험 정보를 바꿔도 입력한 과목 성적은 유지됩니다.</p><label>시험일<input id="date" type="date" required></label><label>시행기관<input id="provider" required></label><label>시험명<input id="title" required></label><label>지원 학년도<input id="year" type="number" min="2027" max="2100" value="2028" required></label><label>회차<input id="round" type="number" min="1" value="1" required></label><button id="saveExam" type="submit">시험 등록</button><button id="cancelExamEdit" class="alt" type="button" hidden>수정 취소</button><p id="examStatus" role="status"></p></form><ul id="examList"></ul></section><section id="scorePanel" aria-labelledby="scoreHeading"><h2 id="scoreHeading" tabindex="-1">과목별 성적과 변화</h2>
+</details></section><div id="scores"></div><section id="exams" hidden><h2>나의 모의고사</h2><form id="examForm"><p id="examEditHint" tabindex="-1" hidden>시험 정보를 바꿔도 입력한 과목 성적은 유지됩니다.</p><label>시험일<input id="date" type="date" required></label><label>시행기관<input id="provider" required></label><label>시험명<input id="title" required></label><label>지원 학년도<input id="year" type="number" min="2027" max="2100" value="2028" required></label><label>시험 체제<select id="curriculum"><option value="integrated" selected>통합형 수능 (2028학년도부터)</option><option value="selective">선택형 수능 (2027학년도까지)</option></select></label><p><small>지원 학년도와 실제 응시한 시험 체제는 다를 수 있습니다. 기존 기록은 선택형으로 보존됩니다.</small></p><label>회차<input id="round" type="number" min="1" value="1" required></label><button id="saveExam" type="submit">시험 등록</button><button id="cancelExamEdit" class="alt" type="button" hidden>수정 취소</button><p id="examStatus" role="status"></p></form><ul id="examList"></ul></section><section id="scorePanel" aria-labelledby="scoreHeading"><h2 id="scoreHeading" tabindex="-1">과목별 성적과 변화</h2>
 <p id="scoreHint"></p><button type="button" id="scoreDemo">예시 성적으로 연습</button>
 <form id="scoreForm" hidden>
 <label>모의고사<select id="scoreExam" required></select></label>
@@ -69,7 +77,7 @@ button:disabled{opacity:.55;cursor:default}
 </div><button id="saveScore" type="submit">성적 저장</button><button id="deleteScore" type="button" class="alt">과목 성적 삭제</button>
 </form><p id="scoreStatus" role="status"></p>
 <div class="account-links"><a href="#trendHeading">최근 3회 비교로 이동</a></div>
-<h3 id="trendHeading" tabindex="-1">최근 3회 비교</h3><div class="score-grid">
+<h3 id="trendHeading" tabindex="-1">최근 3회 비교</h3><label>비교 시험 체제<select id="trendCurriculum"></select></label><p><small>같은 시험 체제끼리 비교합니다. 기관별 난도와 점수 산출 기준이 다를 수 있습니다.</small></p><div class="score-grid">
 <label>비교 과목<select id="trendSubject"></select></label>
 <label>비교 항목<select id="trendMetric"></select></label>
 </div><label>시행기관<select id="trendProvider"></select></label><ul id="trendRows"></ul>
@@ -124,4 +132,4 @@ button:disabled{opacity:.55;cursor:default}
 <button id="adminPrevious" type="button" hidden>이전</button>
 <button id="adminNext" type="button" hidden>다음</button>
 </section>
-</main><nav class="edu-nav" aria-label="주 메뉴"><a href="#home">홈</a><a href="#admissions">입시정보</a><a href="#scores">성적관리</a><a href="#my-page">마이페이지</a></nav><script type="module" src="app.js?v=password-change1"></script></body></html>
+</main><nav class="edu-nav" aria-label="주 메뉴"><a href="#home">홈</a><a href="#admissions">입시정보</a><a href="#scores">성적관리</a><a href="#my-page">마이페이지</a></nav><script type="module" src="app.js?v=curriculum2028"></script></body></html>
