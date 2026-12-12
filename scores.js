@@ -135,22 +135,40 @@ export function setupScores(db, el) {
     }
   }
 
+  const vocationalMessage = '직업탐구 응시자는 직업탐구 영역만 응시합니다. 같은 시험에 통합사회·통합과학과 함께 저장할 수 없습니다.';
+  function vocationalBlocked(subject = subjectSelect.value) {
+    if (selectedCurriculum() !== 'integrated') return false;
+    const rows = scores.filter(score => score.exam_id === examSelect.value);
+    if (rows.some(score => score.subject === subject)) return false;
+    return subject === '성공적인 직업생활'
+      ? rows.some(score => ['통합사회', '통합과학'].includes(score.subject))
+      : ['통합사회', '통합과학'].includes(subject) && rows.some(score => score.subject === '성공적인 직업생활');
+  }
+
   function fillScore() {
     const curriculum = selectedCurriculum();
     options(subjectSelect, subjectsFor(curriculum).map(name => [name, name]));
     const allowed = metricsFor(subjectSelect.value, curriculum);
+    const blocked = vocationalBlocked();
     const row = scores.find(score => score.exam_id === examSelect.value && score.subject === subjectSelect.value);
     for (const [key] of metrics) {
       const input = form.elements[key];
       input.closest('label').hidden = !allowed.includes(key);
-      input.disabled = !allowed.includes(key);
+      input.disabled = !allowed.includes(key) || blocked;
       input.value = allowed.includes(key) ? row?.[key] ?? '' : '';
     }
     electiveField.hidden = !(demo || electiveAvailable) || !allowsElective(subjectSelect.value, curriculum);
-    electiveInput.disabled = electiveField.hidden;
+    electiveInput.disabled = electiveField.hidden || blocked;
     electiveInput.value = electiveField.hidden ? '' : row?.elective ?? '';
     el('deleteScore').disabled = !row || pending;
-    el('saveScore').disabled = !examSelect.value || pending;
+    el('saveScore').disabled = !examSelect.value || pending || blocked;
+    const rows = scores.filter(score => score.exam_id === examSelect.value);
+    const mixed = rows.some(score => score.subject === '성공적인 직업생활') && rows.some(score => ['통합사회', '통합과학'].includes(score.subject));
+    el('scoreInquiryHint').textContent = curriculum !== 'integrated' ? '' : mixed
+      ? '기존 동시 기록입니다. 저장된 과목의 점수는 수정할 수 있습니다. 원장 확인 후 필요한 기록만 직접 정리해 주세요.'
+      : blocked ? vocationalMessage : rows.some(score => ['성공적인 직업생활', '통합사회', '통합과학'].includes(score.subject))
+        ? vocationalMessage : '';
+
   }
 
   function render() {
@@ -218,6 +236,7 @@ export function setupScores(db, el) {
 
   async function save(remove = false) {
     if (pending || (!owner && !demo) || !examSelect.value) return;
+    if (!remove && vocationalBlocked()) {msg(vocationalMessage); return;}
     const version = revision;
     const row = {exam_id: examSelect.value, user_id: owner, subject: subjectSelect.value};
     for (const [key] of metrics) {
@@ -263,6 +282,8 @@ export function setupScores(db, el) {
       if (version === revision) {
         if (error.code === '23505' && inquiry(row.subject) && row.elective) {
           msg('탐구 1과 탐구 2에 같은 과목을 저장할 수 없습니다. 과목을 맞바꾸려면 한쪽 과목명을 비워 먼저 저장하세요.');
+        } else if (error.code === '23514' && error.message === 'vocational_inquiry_conflict') {
+          msg(error.hint || vocationalMessage);
         } else if (error.code === '23514') {
           msg('이 시험 체제의 과목·점수 항목과 입력 범위를 확인하세요.');
         } else {
@@ -272,7 +293,7 @@ export function setupScores(db, el) {
       }
     } finally {
       pending = false;
-      el('saveScore').disabled = !examSelect.value;
+      el('saveScore').disabled = !examSelect.value || vocationalBlocked();
       el('deleteScore').disabled = !scores.some(score => score.exam_id === examSelect.value && score.subject === subjectSelect.value);
     }
     if (version === revision) render();
