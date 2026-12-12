@@ -31,13 +31,23 @@ export function createClient(url,key,options){
   window.adminFixture = {key:{id:'admin-fixture'},label:'가상 시험',summary:'가상 사용자 시험',
     deleted_at:null,values:{exam_date:'2026-12-12',provider:'검증 기관',title:'가상 시험',admission_year:2028,round_no:1}};
   window.adminCalls = [];
+  const curriculumFixture=new URLSearchParams(location.search).has('curriculum');
   const goalFixture=new URLSearchParams(location.search).has('goals');
-  let user=(goalFixture || adminMode) ? {id:'a',email:'pilot@example.invalid'} : null, callback;
+  let user=(goalFixture || adminMode || curriculumFixture) ? {id:'a',email:'pilot@example.invalid'} : null, callback;
   const legacy=new URLSearchParams(location.search).has('legacy');
   const tables={edu_briefings:[],edu_exams:[],edu_scores:[],edu_profiles:[]};
   if(goalFixture){
     tables.edu_exams.push({id:'fixture',user_id:'a',provider:'검증 기관',title:'목표 검증 시험',admission_year:2028,exam_date:'2026-12-12',round_no:1});
     tables.edu_scores.push({exam_id:'fixture',user_id:'a',subject:'국어',percentile:88});
+  }
+  if(curriculumFixture){
+    for(const [curriculum,mark] of [['integrated',70],['selective',90]]){
+      for(let i=0;i<3;i++){
+        const id=curriculum+i;
+        tables.edu_exams.push({id,user_id:'a',curriculum,provider:'체제 검증',title:id,admission_year:2028,exam_date:'2026-12-'+(20-i),round_no:1});
+        tables.edu_scores.push({exam_id:id,user_id:'a',subject:'국어',percentile:mark+i});
+      }
+    }
   }
   const readGoals=()=>JSON.parse(localStorage.getItem('mock-goals') || '[]');
   const writeGoals=rows=>localStorage.setItem('mock-goals',JSON.stringify(rows));
@@ -83,9 +93,10 @@ export function createClient(url,key,options){
         return {
           select(){return this},
           eq(key,value){return Promise.resolve({data:readGoals().filter(row=>row[key]===value)})},
-          async upsert(row){
-            const {user_id,subject,metric,provider}=row;
-            writeGoals([...readGoals().filter(existing=>!matches(existing,{user_id,subject,metric,provider})),row]);
+          async upsert(row,options){
+            if(options.onConflict!=='user_id,curriculum,subject,metric,provider')throw new Error('old goal conflict target');
+            const {user_id,curriculum,subject,metric,provider}=row;
+            writeGoals([...readGoals().filter(existing=>!matches(existing,{user_id,curriculum,subject,metric,provider})),row]);
             return {};
           },
           delete(){return this},
@@ -150,7 +161,7 @@ export function createClient(url,key,options){
     await page.route('https://pilot.invalid/**', route => {
       const requested = new URL(route.request().url()).pathname.split('/').pop();
       const file = requested || 'index.html';
-      if (!['index.html','app.js','scores.js','admin.js'].includes(file)) return route.abort();
+      if (!['index.html','app.js','scores.js','admin.js','curriculum.js'].includes(file)) return route.abort();
       return route.fulfill({contentType:file.endsWith('.js')?'application/javascript':'text/html',
         body:readFileSync(join(__dirname,'..',file))});
     });
@@ -211,6 +222,7 @@ export function createClient(url,key,options){
       const date = await page.getByLabel('시험일',{exact:true}).boundingBox();
       const card = await page.locator('#exams').boundingBox();
       assert.ok(date && card && date.x + date.width <= card.x + card.width);
+      await page.locator('#curriculum').selectOption('selective');
       await page.locator('#provider').fill('검증 기관');
       await page.getByLabel('시험명').fill('윈터 모의고사');
       await page.getByRole('button',{name:'시험 등록'}).click();
@@ -341,6 +353,68 @@ export function createClient(url,key,options){
     assert.equal(await goal.inputValue(),'0');
     await provider.selectOption('검증 기관');
     assert.equal(await goal.inputValue(),'');
+
+
+    await page.goto('https://pilot.invalid/?curriculum');
+    await page.getByRole('button',{name:'로그아웃',exact:true}).waitFor();
+    // Existing 2028-admission records still belong to the old exam system.
+    await page.locator('#trendCurriculum').selectOption('selective');
+    assert.deepEqual(await page.locator('#trendRows strong').allTextContents(),['92','91','90']);
+    await page.locator('#trendCurriculum').selectOption('integrated');
+    assert.deepEqual(await page.locator('#trendRows strong').allTextContents(),['72','71','70']);
+    assert.equal(await page.locator('#scoreExam').inputValue(),'integrated0');
+    await page.locator('#scoreSubject').selectOption('통합사회');
+    assert.equal(await page.locator('#scoreElective').isVisible(),false);
+    await page.getByLabel('원점수',{exact:true}).fill('0');
+    await page.getByRole('button',{name:'성적 저장',exact:true}).click();
+    await page.locator('#scoreStatus').getByText('과목 성적을 저장했습니다.').waitFor();
+    await page.locator('#trendMetric').selectOption('raw_score');
+    assert.equal(await page.locator('#trendRows strong').last().textContent(),'0');
+    await page.locator('#goalValue').fill('0');
+    await page.getByRole('button',{name:'목표 저장',exact:true}).click();
+    await page.locator('#goalStatus').getByText('목표를 저장했습니다.').waitFor();
+    await page.locator('#scoreSubject').selectOption('영어');
+    assert.equal(await page.getByLabel('표준점수',{exact:true}).isVisible(),false);
+    assert.equal(await page.getByLabel('백분위',{exact:true}).isVisible(),false);
+    await page.getByLabel('등급',{exact:true}).fill('2');
+    await page.getByRole('button',{name:'성적 저장',exact:true}).click();
+    await page.locator('#scoreStatus').getByText('과목 성적을 저장했습니다.').waitFor();
+    assert.equal(await page.locator('#trendMetric option[value="percentile"]').count(),0);
+    await page.locator('#scoreSubject').selectOption('제2외국어·한문');
+    assert.equal(await page.locator('#scoreElective').isVisible(),true);
+    await page.locator('#scoreExam').selectOption('selective0');
+    assert.equal(await page.locator('#scoreSubject option[value="탐구 1"]').count(),1);
+    await page.getByRole('button',{name:'selective0 시험 정보 수정',exact:true}).click();
+    assert.equal(await page.locator('#curriculum').inputValue(),'selective');
+    await page.getByRole('button',{name:'수정 취소',exact:true}).click();
+    await page.locator('#year').fill('2027');
+    await page.locator('#year').dispatchEvent('change');
+    assert.equal(await page.locator('#curriculum').inputValue(),'selective');
+    await page.locator('#year').fill('2028');
+    await page.locator('#year').dispatchEvent('change');
+    assert.equal(await page.locator('#curriculum').inputValue(),'integrated');
+    // Same subject / institution goals must be isolated by curriculum.
+    for(const [system,target] of [['selective','91'],['integrated','81']]){
+      await page.locator('#trendCurriculum').selectOption(system);
+      await page.locator('#trendSubject').selectOption('국어');
+      await page.locator('#trendMetric').selectOption('percentile');
+      await page.locator('#goalValue').fill(target);
+      await page.getByRole('button',{name:'목표 저장',exact:true}).click();
+      await page.locator('#goalStatus').getByText('목표를 저장했습니다.').waitFor();
+    }
+    await page.reload();
+    await page.locator('#trendCurriculum').selectOption('selective');
+    assert.equal(await page.locator('#goalValue').inputValue(),'91');
+    await page.locator('#trendCurriculum').selectOption('integrated');
+    assert.equal(await page.locator('#goalValue').inputValue(),'81');
+    for(const width of [320,390,768]){
+      await page.setViewportSize({width,height:844});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    }
+    await page.locator('#examCalendar summary').click();
+    await page.getByText(/수능 2027.11.18/).waitFor();
+    await page.locator('#calendarYear').selectOption('2027');
+    await page.getByText('이 학년도의 확정 일정은 아직 등록하지 않았습니다.').waitFor();
 
     for (const mode of ['member','missing']) {
       await page.goto('https://pilot.invalid/?admin='+mode);

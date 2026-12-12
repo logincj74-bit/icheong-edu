@@ -33,7 +33,7 @@ begin
   exception when unique_violation then null; end;
   insert into public.edu_score_goals(user_id, subject, metric, provider, target)
     values (auth.uid(), '국어', 'percentile', '', 95)
-    on conflict (user_id, subject, metric, provider) do update set target = excluded.target;
+    on conflict (user_id, curriculum, subject, metric, provider) do update set target = excluded.target;
   select * into r from public.edu_score_goals where subject = '국어' and provider = '';
   assert r.target = 95, 'upsert 수정';
   -- 수정 시각은 서버가 정한다 (화면이 보낸 값은 무시)
