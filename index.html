@@ -38,7 +38,25 @@ button:disabled{opacity:.55;cursor:default}
 .password-toggle:focus-visible{outline:2px solid #247457;outline-offset:-2px}
 .password-toggle .eye-slash{display:none}
 .password-toggle[aria-pressed=true] .eye-slash{display:block}
-</style></head><body><header id="home"><img alt="청라 앱 아이콘" src="https://logincj74-bit.github.io/cheongla-coaching/assets/cheongla-icon-192-v2.png"><div><h1>이청(以聽) Edu</h1><small>배움의 기록, 미래의 설계 · v0.4.6 윈터 테스트</small></div></header><main><section id="admissions"><h2>입시정보센터</h2><p>공식 자료 기반 진학정보</p><ul><li><a href="https://www.adiga.kr/">대입정보포털 어디가</a></li><li><a href="https://www.kcue.or.kr/">한국대학교육협의회</a></li><li><a href="https://www.moe.go.kr/">교육부</a></li></ul><div id="brief"></div>
+#noticeList details{padding:12px 0;border-bottom:1px solid #dbe6df}
+#noticeList summary,#noticePreview summary{cursor:pointer;font-weight:700;min-height:44px;overflow-wrap:anywhere}
+.notice-body{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px}
+.notice-date{font-size:.85rem;color:#53685f;margin-top:8px}
+#noticeAdminList{padding-left:20px}#noticeAdminList li{padding:12px 0;border-bottom:1px solid #dbe6df;overflow-wrap:anywhere}
+#noticeAdmin button,#notices button{min-height:44px}
+#noticeForm{margin-top:16px}#noticeBody{width:100%;box-sizing:border-box;font:inherit;padding:12px;border:1px solid #c9d7cd;border-radius:10px;margin:6px 0 12px;resize:vertical}
+#noticePinned{width:auto;min-width:20px;min-height:20px;vertical-align:middle;margin-right:8px}
+#noticeFormStatus{overflow-wrap:anywhere}
+</style></head><body><header id="home"><img alt="청라 앱 아이콘" src="https://logincj74-bit.github.io/cheongla-coaching/assets/cheongla-icon-192-v2.png"><div><h1>이청(以聽) Edu</h1><small>배움의 기록, 미래의 설계 · v0.4.7 윈터 테스트</small></div></header><main>
+<section id="notices" aria-labelledby="noticeHeading">
+<h2 id="noticeHeading">이청 Edu 공지</h2>
+<p><small>제목을 누르면 전체 내용을 읽을 수 있습니다.</small></p>
+<div id="noticeList"></div>
+<p id="noticePublicStatus" role="status"></p>
+<button type="button" class="alt" id="noticePublicReload">공지 다시 조회</button>
+<button type="button" class="alt" id="noticeMore" hidden>공지 더보기</button>
+</section>
+<section id="admissions"><h2>입시정보센터</h2><p>공식 자료 기반 진학정보</p><ul><li><a href="https://www.adiga.kr/">대입정보포털 어디가</a></li><li><a href="https://www.kcue.or.kr/">한국대학교육협의회</a></li><li><a href="https://www.moe.go.kr/">교육부</a></li></ul><div id="brief"></div>
 <details id="examCalendar"><summary>수능 일정과 시험 체제 안내</summary>
 <label>일정 학년도<select id="calendarYear"><option value="2028">2028학년도</option><option value="2027">2027학년도</option></select></label>
 <p id="calendarDates" role="status"></p>
@@ -132,4 +150,27 @@ button:disabled{opacity:.55;cursor:default}
 <button id="adminPrevious" type="button" hidden>이전</button>
 <button id="adminNext" type="button" hidden>다음</button>
 </section>
-</main><nav class="edu-nav" aria-label="주 메뉴"><a href="#home">홈</a><a href="#admissions">입시정보</a><a href="#scores">성적관리</a><a href="#my-page">마이페이지</a></nav><script type="module" src="app.js?v=vocational2028"></script></body></html>
+
+<section id="noticeAdmin" hidden aria-labelledby="noticeAdminHeading">
+<h2 id="noticeAdminHeading">원장 공지 관리</h2>
+<p>게시한 공지는 로그인하지 않은 방문자도 볼 수 있습니다. 학생 개인정보는 포함하지 마세요.</p>
+<button type="button" id="noticeNew">새 공지</button>
+<label for="noticeState">공지 상태</label><select id="noticeState"><option value="draft">초안</option><option value="published">게시 중</option><option value="trashed">휴지통</option></select>
+<button type="button" class="alt" id="noticeAdminReload">관리 공지 다시 조회</button>
+<p id="noticeAdminStatus" role="status"></p>
+<ul id="noticeAdminList"></ul>
+<button type="button" class="alt" id="noticePrevious" hidden>이전 공지 목록</button>
+<button type="button" class="alt" id="noticeNext" hidden>다음 공지 목록</button>
+<form id="noticeForm" hidden aria-labelledby="noticeFormHeading">
+<h3 id="noticeFormHeading">새 공지</h3>
+<p id="noticeEditWarning"></p>
+<label>공지 제목<input id="noticeTitle" maxlength="120" required></label>
+<label>공지 본문<textarea id="noticeBody" rows="9" maxlength="10000" required></textarea></label>
+<label><input id="noticePinned" type="checkbox"> 중요 공지로 고정</label>
+<details id="noticePreview"><summary>게시 전 미리보기</summary><h3 id="noticePreviewTitle"></h3><p class="notice-body" id="noticePreviewBody"></p></details>
+<button type="submit">초안 저장</button>
+<button type="button" class="alt" id="noticeCancel">공지 수정 취소</button>
+<p id="noticeFormStatus" role="status"></p>
+</form>
+</section>
+</main><nav class="edu-nav" aria-label="주 메뉴"><a href="#home">홈</a><a href="#admissions">입시정보</a><a href="#scores">성적관리</a><a href="#my-page">마이페이지</a></nav><script type="module" src="app.js?v=notices1"></script></body></html>
