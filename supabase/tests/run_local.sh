@@ -6,6 +6,7 @@
 #  4) 빈 DB에 전체 마이그레이션 적용 → 회원 탈퇴 테스트, 동시 요청 테스트
 #  5) 빈 DB에 전체 마이그레이션 적용 → 다음 시험 목표 테스트
 #  6) 빈 DB에 전체 마이그레이션 적용 → 관리자·휴지통 테스트, 동시 요청 테스트
+#  7) 빈 DB에 전체 마이그레이션 적용 → 2028 통합형 수능 체제 테스트
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/.."
 db="${EDU_TEST_DB:-edu_baseline_test}"
@@ -26,6 +27,9 @@ echo "== 2. 기존 성적 위에 이후 마이그레이션 적용"
 psql_q < "$here/seed_legacy_scores.sql"
 for m in $(later_migrations); do echo "적용: $(basename "$m")"; psql_q < "$m"; done
 psql_q < "$here/elective_test.sql"
+legacy="$(psql_q -At -c "select (select count(*) from public.edu_scores where curriculum is distinct from 'selective')
+  + (select count(*) from public.edu_exams where curriculum <> 'selective')")"
+[ "$legacy" = 0 ] && echo "OK: 기존 시험·성적은 모두 선택형으로 보존" || { echo "FAIL: 기존 기록 체제"; exit 1; }
 
 echo "== 3. 전체 마이그레이션 + 격리 테스트"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
@@ -47,5 +51,9 @@ echo "== 6. 관리자·휴지통"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/admin_trash_test.sql"
 bash "$here/concurrent_admin_test.sh" "$db"
+
+echo "== 7. 2028 통합형 수능 체제"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/curriculum_test.sql"
 dropdb "$db"
 echo "== 모든 테스트 통과"
