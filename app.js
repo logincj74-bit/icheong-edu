@@ -1,5 +1,6 @@
-import {setupAdmin} from './admin.js?v=admin2';
-import {setupScores} from './scores.js?v=goal-persist';
+import {curriculumOf, curriculumLabel} from './curriculum.js?v=2028';
+import {setupAdmin} from './admin.js?v=curriculum2028';
+import {setupScores} from './scores.js?v=curriculum2028';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const supabaseUrl='https://atgduegsperebglquevq.supabase.co';
 const publishableKey="sb_publishable_BVuacZ5YlxffqKvInerlbw_iAYWm9tC";
@@ -23,6 +24,21 @@ for (const button of document.querySelectorAll('[data-password-toggle]')) {
   input.form.addEventListener('reset', hide);
   input.form.addEventListener('submit', hide);
 }
+
+
+function renderCalendar(){
+  const output=el('calendarDates');
+  if(el('calendarYear').value!=='2028'){
+    output.textContent='이 학년도의 확정 일정은 아직 등록하지 않았습니다.';
+    return;
+  }
+  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
+  const days=Math.round((Date.parse('2027-11-18T00:00:00+09:00')-Date.parse(today+'T00:00:00+09:00'))/86400000);
+  const countdown=days>0?'D−'+days:days===0?'D-Day':'시행일 지남';
+  output.textContent='수능 2027.11.18.(목) · '+countdown+' / 성적통지 2027.12.10.(금). 하반기 모의평가는 9월에서 8월로 변경됩니다.';
+}
+el('calendarYear').onchange=renderCalendar;
+renderCalendar();
 
 const syncScores=setupScores(db,el);
 const syncAdmin=setupAdmin(db,el,refresh);
@@ -98,7 +114,7 @@ db.auth.onAuthStateChange((event,session)=>{
   }
   if(event==='SIGNED_OUT')clearAccountView();
 });
-const examFields = ['date', 'provider', 'title', 'year', 'round'];
+const examFields = ['date', 'provider', 'title', 'year', 'round', 'curriculum'];
 let examEdit = null;
 
 function closeExamEdit() {
@@ -114,7 +130,7 @@ function startExamEdit(exam) {
   if (el('saveExam').disabled) return;
   const draft = examEdit?.draft ?? examFields.map(id => el(id).value);
   examEdit = {id: exam.id, draft};
-  const values = [exam.exam_date, exam.provider, exam.title, exam.admission_year, exam.round_no];
+  const values = [exam.exam_date, exam.provider, exam.title, exam.admission_year, exam.round_no, curriculumOf(exam)];
   for (const [index, id] of examFields.entries()) el(id).value = values[index];
   el('saveExam').textContent = '시험 정보 저장';
   el('cancelExamEdit').hidden = false;
@@ -123,6 +139,9 @@ function startExamEdit(exam) {
   el('examEditHint').focus();
 }
 
+el('year').onchange = () => {
+  if (!examEdit) el('curriculum').value = Number(el('year').value) >= 2028 ? 'integrated' : 'selective';
+};
 el('cancelExamEdit').onclick = () => {
   if (el('saveExam').disabled) return;
   closeExamEdit();
@@ -158,7 +177,7 @@ async function refresh(){
   const activeUser=user;
   const [profile,exams]=await Promise.all([
     db.from('edu_profiles').select('display_name').eq('user_id',activeUser.id).maybeSingle(),
-    db.from('edu_exams').select('id,exam_date,provider,title,admission_year,round_no').eq('user_id',activeUser.id)
+    db.from('edu_exams').select('id,exam_date,provider,title,admission_year,round_no,curriculum').eq('user_id',activeUser.id)
       .order('exam_date',{ascending:false}).order('created_at',{ascending:false}).order('id')
   ]);
   if(version!==refreshVersion)return;
@@ -168,7 +187,7 @@ async function refresh(){
   if(version!==refreshVersion)return;
   for(const exam of exams.data){
     const li=document.createElement('li');
-    li.textContent=[exam.exam_date,exam.provider,exam.title,exam.round_no+'회'].join(' · ');
+    li.textContent=[exam.exam_date,exam.provider,exam.title,exam.round_no+'회',curriculumLabel(curriculumOf(exam))].join(' · ');
     const editScore = document.createElement('button');
     editScore.type = 'button';
     editScore.textContent = '성적 입력';
@@ -211,7 +230,7 @@ el('examForm').onsubmit=async event=>{
     const table = db.from('edu_exams');
     const fields = {
       exam_date:el('date').value, provider, title,
-      admission_year:Number(el('year').value), round_no:Number(el('round').value)
+      admission_year:Number(el('year').value), round_no:Number(el('round').value), curriculum:el('curriculum').value
     };
     const result = editing
       ? await table.update(fields).eq('id',editing.id).eq('user_id',account.id).select('id').maybeSingle()
@@ -220,7 +239,8 @@ el('examForm').onsubmit=async event=>{
     if(result.error){
       const errors = {
         '23505': '같은 날짜·시행기관·시험명·회차로 등록한 시험이 이미 있습니다.',
-        '23514': '지원 학년도는 2027~2100, 회차는 1 이상으로 입력하세요.',
+        '23514': '학년도·회차를 확인하세요. 체제를 바꿀 때는 기존 성적이 새 체제의 과목·점수 규칙에 맞아야 합니다.',
+        '23503': '시험과 성적의 연결을 확인한 뒤 다시 시도하세요.',
         '42501': '이 시험을 변경할 권한이 없습니다.'
       };
       status.textContent=errors[result.error.code] ?? '시험을 저장하지 못했습니다. 잠시 후 다시 시도하세요.';
