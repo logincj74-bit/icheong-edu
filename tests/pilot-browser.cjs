@@ -27,8 +27,12 @@ export function createClient(url,key,options){
     };
   }
   window.deletionChecks=[];
+  const adminMode = new URLSearchParams(location.search).get('admin');
+  window.adminFixture = {key:{id:'admin-fixture'},label:'가상 시험',summary:'가상 사용자 시험',
+    deleted_at:null,values:{exam_date:'2026-12-12',provider:'검증 기관',title:'가상 시험',admission_year:2028,round_no:1}};
+  window.adminCalls = [];
   const goalFixture=new URLSearchParams(location.search).has('goals');
-  let user=goalFixture ? {id:'a',email:'pilot@example.invalid'} : null, callback;
+  let user=(goalFixture || adminMode) ? {id:'a',email:'pilot@example.invalid'} : null, callback;
   const legacy=new URLSearchParams(location.search).has('legacy');
   const tables={edu_briefings:[],edu_exams:[],edu_scores:[],edu_profiles:[]};
   if(goalFixture){
@@ -38,6 +42,30 @@ export function createClient(url,key,options){
   const readGoals=()=>JSON.parse(localStorage.getItem('mock-goals') || '[]');
   const writeGoals=rows=>localStorage.setItem('mock-goals',JSON.stringify(rows));
   return {
+
+    async rpc(name, args = {}) {
+      const mode = new URLSearchParams(location.search).get('admin');
+      if (name === 'edu_admin_context') {
+        if (mode === 'missing') return {error:{code:'PGRST202'}};
+        return {data:{is_admin:mode === 'owner'}};
+      }
+      if (mode !== 'owner') return {error:{code:'42501'}};
+      const record = window.adminFixture;
+      if (name === 'edu_admin_list_records') {
+        if (window.rejectAdminList) return {error:{code:'42501'}};
+        return {data:{records:record && !!record.deleted_at === args.p_deleted ? [record] : [],has_more:false}};
+      }
+      window.adminCalls.push(args);
+      if (window.rejectAdminAction) return {error:{code:'23505'}};
+      if (args.p_action === 'update') {
+        Object.assign(record.values,args.p_patch);
+        record.label = record.values.title ?? record.label;
+      }
+      if (args.p_action === 'trash') record.deleted_at = '2026-12-12T00:00:00Z';
+      if (args.p_action === 'restore') record.deleted_at = null;
+      if (args.p_action === 'purge') window.adminFixture = null;
+      return {data:{status:'ok'}};
+    },
     auth:{
       onAuthStateChange(fn){callback=fn},
       async getUser(){return {data:{user}}},
@@ -311,6 +339,50 @@ export function createClient(url,key,options){
     assert.equal(await goal.inputValue(),'0');
     await provider.selectOption('검증 기관');
     assert.equal(await goal.inputValue(),'');
+
+    for (const mode of ['member','missing']) {
+      await page.goto('https://pilot.invalid/?admin='+mode);
+      await page.getByRole('button',{name:'로그아웃',exact:true}).waitFor();
+      assert.equal(await page.locator('#adminPanel').isVisible(),false);
+      assert.deepEqual(await page.evaluate(()=>window.adminCalls),[]);
+    }
+    await page.goto('https://pilot.invalid/?admin=owner');
+    const admin = page.locator('#adminPanel');
+    await admin.getByText('가상 시험',{exact:true}).waitFor();
+    await page.setViewportSize({width:320,height:740});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+    await admin.getByRole('button',{name:'수정',exact:true}).click();
+    await page.locator('#adminEditForm').getByLabel('시험명',{exact:true}).fill('수정한 가상 시험');
+    await page.getByRole('button',{name:'변경 저장',exact:true}).click();
+    await admin.getByText('수정한 가상 시험',{exact:true}).waitFor();
+    const patch = await page.evaluate(()=>window.adminCalls[0].p_patch);
+    assert.equal(patch.title,'수정한 가상 시험');
+    assert.equal('user_id' in patch,false);
+    assert.equal('id' in patch,false);
+    page.once('dialog',dialog=>dialog.dismiss());
+    await admin.getByRole('button',{name:'휴지통으로 이동'}).click();
+    assert.equal(await page.evaluate(()=>window.adminCalls.length),1);
+    page.once('dialog',dialog=>dialog.accept());
+    await admin.getByRole('button',{name:'휴지통으로 이동'}).click();
+    await admin.getByText('휴지통으로 이동했습니다.',{exact:true}).waitFor();
+    await page.getByLabel('휴지통 보기').check();
+    await admin.getByText('수정한 가상 시험',{exact:true}).waitFor();
+    await page.evaluate(()=>{window.rejectAdminAction=true;});
+    page.once('dialog',dialog=>dialog.accept());
+    await admin.getByRole('button',{name:'복원',exact:true}).click();
+    await admin.getByText(/같은 기록이 이미 있습니다/).waitFor();
+    assert.equal(await admin.getByRole('button',{name:'복원',exact:true}).isEnabled(),true);
+    await page.evaluate(()=>{window.rejectAdminAction=false;});
+    page.once('dialog',dialog=>dialog.accept());
+    await admin.getByRole('button',{name:'복원',exact:true}).click();
+    await admin.getByText('복원했습니다.',{exact:true}).waitFor();
+    await page.getByLabel('휴지통 보기').uncheck();
+    await admin.getByText('수정한 가상 시험',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'로그아웃',exact:true}).click();
+    await page.getByRole('button',{name:'로그인',exact:true}).waitFor();
+    assert.equal(await admin.isVisible(),false);
+    assert.equal(await page.locator('#adminRecords li').count(),0);
+
     assert.deepEqual(errors,[]);
     console.log('Mobile browser mock: practice, zero, sign-in, exam, grade-only score, trend and sign-out passed.');
   } finally {
