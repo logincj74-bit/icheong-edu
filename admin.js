@@ -1,3 +1,4 @@
+import {curricula} from './curriculum.js?v=2028';
 const kinds = [['exams', '모의고사'], ['scores', '과목 성적'], ['goals', '시험 목표']];
 const scoreFields = [
   ['raw_score', '원점수'], ['standard_score', '표준점수'],
@@ -5,6 +6,7 @@ const scoreFields = [
 ];
 const fields = {
   exams: [
+    ['curriculum', '시험 체제', 'select', true],
     ['exam_date', '시험일', 'date', true],
     ['provider', '시행기관', 'text', true],
     ['title', '시험명', 'text', true],
@@ -41,7 +43,7 @@ export function setupAdmin(db, el, refreshRecords) {
   function errorMessage(error) {
     const messages = {
       '23505': '같은 기록이 이미 있습니다. 입력값을 확인하세요.',
-      '23514': '입력 범위와 형식을 확인하세요.',
+      '23514': '입력 범위와 시험 체제를 확인하세요. 체제를 바꿀 때는 기존 성적도 새 체제 규칙에 맞아야 합니다.',
       '22023': '입력 형식을 확인하세요.',
       '42501': '관리 권한을 확인해 주세요.',
       'P0002': '기록을 찾을 수 없습니다. 목록을 다시 조회해 주세요.'
@@ -58,11 +60,12 @@ export function setupAdmin(db, el, refreshRecords) {
     for (const [key, labelText, type, required] of fields[recordKind]) {
       const label = document.createElement('label');
       label.textContent = labelText;
-      const input = document.createElement('input');
-      input.type = type;
+      const input = document.createElement(type === 'select' ? 'select' : 'input');
+      if (type === 'select') input.replaceChildren(...curricula.map(([value, text]) => new Option(text, value)));
+      else input.type = type;
       input.name = key;
       input.required = required;
-      input.value = record.values[key] ?? '';
+      input.value = record.values[key] ?? (key === 'curriculum' ? 'selective' : '');
       if (type === 'number') {
         input.min = key === 'admission_year' ? '2027' : ['round_no', 'grade'].includes(key) ? '1' : '0';
         input.step = ['admission_year', 'round_no', 'grade'].includes(key) ? '1' : '0.01';
