@@ -1,5 +1,4 @@
 const kinds = [['exams', '모의고사'], ['scores', '과목 성적'], ['goals', '시험 목표']];
-const subjects = ['국어', '수학', '영어', '한국사', '탐구 1', '탐구 2', '제2외국어·한문'];
 const scoreFields = [
   ['raw_score', '원점수'], ['standard_score', '표준점수'],
   ['percentile', '백분위'], ['grade', '등급']
@@ -13,7 +12,6 @@ const fields = {
     ['round_no', '회차', 'number', true]
   ],
   scores: [
-    ['subject', '과목', 'subject', true],
     ['elective', '선택과목명', 'text', false],
     ...scoreFields.map(([key, label]) => [key, label, 'number', false])
   ],
@@ -44,9 +42,11 @@ export function setupAdmin(db, el, refreshRecords) {
     const messages = {
       '23505': '같은 기록이 이미 있습니다. 입력값을 확인하세요.',
       '23514': '입력 범위와 형식을 확인하세요.',
+      '22023': '입력 형식을 확인하세요.',
       '42501': '관리 권한을 확인해 주세요.',
       'P0002': '기록을 찾을 수 없습니다. 목록을 다시 조회해 주세요.'
     };
+    if (error.code === 'P0002' && error.message === 'parent_exam_missing') return '성적을 복원하려면 시험을 먼저 복원해 주세요.';
     return messages[error.code] ?? '처리하지 못했습니다. 목록을 다시 조회한 뒤 시도해 주세요.';
   }
 
@@ -58,9 +58,8 @@ export function setupAdmin(db, el, refreshRecords) {
     for (const [key, labelText, type, required] of fields[recordKind]) {
       const label = document.createElement('label');
       label.textContent = labelText;
-      const input = document.createElement(type === 'subject' ? 'select' : 'input');
-      if (type === 'subject') input.replaceChildren(...subjects.map(name => new Option(name, name)));
-      else input.type = type;
+      const input = document.createElement('input');
+      input.type = type;
       input.name = key;
       input.required = required;
       input.value = record.values[key] ?? '';
@@ -89,9 +88,9 @@ export function setupAdmin(db, el, refreshRecords) {
     const output = action === 'update' ? el('adminEditStatus') : status;
     output.textContent = '처리 중입니다.';
     try {
-      const response = await db.rpc('edu_admin_record_action', {
-        p_kind: recordKind, p_key: record.key, p_action: action, p_patch: patch
-      });
+      const response = action === 'update'
+        ? await db.rpc('edu_admin_update_record', {p_kind: recordKind, p_key: record.key, p_values: patch})
+        : await db.rpc('edu_admin_record_action', {p_kind: recordKind, p_key: record.key, p_action: action});
       if (response.error) throw response.error;
       if (operation !== token || account !== owner || current !== version) return;
       closeEditor();
