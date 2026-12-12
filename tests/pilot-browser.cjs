@@ -125,6 +125,15 @@ export function createClient(url,key,options){
     await page.setViewportSize({width:390,height:844});
     await page.getByRole('button',{name:'예시 성적으로 연습'}).click();
     assert.equal(await page.locator('#trendRows li').count(),3);
+    await page.getByLabel('국어 목표 백분위').fill('90');
+    await page.locator('#goalResult').getByText(/2점 향상 필요/).waitFor();
+    await page.getByLabel('국어 목표 백분위').fill('101');
+    await page.locator('#goalResult').getByText(/입력 범위/).waitFor();
+    await page.locator('#trendMetric').selectOption('grade');
+    await page.getByLabel('국어 목표 등급').fill('1');
+    await page.locator('#goalResult').getByText(/1등급 향상 필요/).waitFor();
+    await page.getByLabel('국어 목표 등급').fill('2');
+    await page.locator('#goalResult').getByText(/목표 도달/).waitFor();
     await page.getByLabel('원점수',{exact:true}).fill('0');
     await page.getByRole('button',{name:'성적 저장',exact:true}).click();
     await page.locator('#trendMetric').selectOption('raw_score');

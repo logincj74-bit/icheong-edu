@@ -61,6 +61,12 @@ button:disabled{opacity:.55;cursor:default}
 <label>비교 과목<select id="trendSubject"></select></label>
 <label>비교 항목<select id="trendMetric"></select></label>
 </div><label>시행기관<select id="trendProvider"></select></label><ul id="trendRows"></ul>
+<div id="scoreGoal" hidden>
+<h3>다음 시험 목표</h3>
+<label><span id="goalLabel">목표 점수</span><input id="goalValue" type="number" aria-describedby="goalHint goalResult"></label>
+<small id="goalHint">현재 화면에서만 비교합니다.</small>
+<p id="goalResult" role="status"></p>
+</div>
 </section><section><p id="status" role="status">서버 연결 준비 중</p><small>개발 검증용입니다. 실제 학생 개인정보 및 성적을 입력하지 마세요.</small></section>
 <section id="privacy-notice" aria-labelledby="privacy-title" tabindex="-1">
 <h2 id="privacy-title">체험판 개인정보 안내</h2>
