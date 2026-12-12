@@ -37,9 +37,10 @@ export function createClient(url,key,options){
     window.adminFixture={key:recordMode==='goal'?{id:'goal-fixture'}:{exam_id:'score-fixture',subject:values.subject},label:'관리자 체제 검증',summary:'가상 검증',deleted_at:null,values};
   }
   window.adminCalls = [];
+  const vocationalFixture=new URLSearchParams(location.search).get('voc');
   const curriculumFixture=new URLSearchParams(location.search).has('curriculum');
   const goalFixture=new URLSearchParams(location.search).has('goals');
-  let user=(goalFixture || adminMode || curriculumFixture) ? {id:'a',email:'pilot@example.invalid'} : null, callback;
+  let user=(goalFixture || adminMode || curriculumFixture || vocationalFixture) ? {id:'a',email:'pilot@example.invalid'} : null, callback;
   const legacy=new URLSearchParams(location.search).has('legacy');
   const tables={edu_briefings:[],edu_exams:[],edu_scores:[],edu_profiles:[]};
   if(goalFixture){
@@ -54,6 +55,11 @@ export function createClient(url,key,options){
         tables.edu_scores.push({exam_id:id,user_id:'a',subject:'국어',percentile:mark+i});
       }
     }
+  }
+  if(vocationalFixture){
+    tables.edu_exams.push({id:'voc-fixture',user_id:'a',curriculum:'integrated',provider:'가상기관',title:'탐구 규칙 가상시험',admission_year:2028,exam_date:'2026-12-13',round_no:1});
+    const subjects=vocationalFixture==='empty'?[]:vocationalFixture==='both'?['성공적인 직업생활','통합사회']:vocationalFixture==='job'?['성공적인 직업생활']:['통합사회'];
+    for(const subject of subjects)tables.edu_scores.push({exam_id:'voc-fixture',user_id:'a',subject,raw_score:0,grade:2});
   }
   const readGoals=()=>JSON.parse(localStorage.getItem('mock-goals') || '[]');
   const writeGoals=rows=>localStorage.setItem('mock-goals',JSON.stringify(rows));
@@ -134,7 +140,10 @@ export function createClient(url,key,options){
         },
         insert(row){const saved={...row,id:'exam-'+(tables[name].length+1)};tables[name].push(saved);rows=[saved];return this},
         async single(){return {data:rows[0],error}},
+        delete(){return this},
+        async match(fields){tables[name]=tables[name].filter(row=>!Object.entries(fields).every(([k,v])=>row[k]===v));return {}},
         async upsert(row){
+          if(window.rejectVocational)return {error:{code:'23514',message:'vocational_inquiry_conflict',hint:'서버 확인: 직업탐구와 사회·과학탐구를 함께 저장할 수 없습니다.'}};
           if(legacy && 'elective' in row)return {error:{code:'PGRST204'}};
           tables[name]=tables[name].filter(existing=>existing.exam_id!==row.exam_id||existing.subject!==row.subject);
           tables[name].push(row);
@@ -516,6 +525,38 @@ export function createClient(url,key,options){
       await page.setViewportSize({width:320,height:740});
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     }
+
+    for(const mode of ['science','job','both']){
+      await page.goto('https://pilot.invalid/?voc='+mode);
+      await page.getByRole('button',{name:'로그아웃',exact:true}).waitFor();
+      const subject=page.locator('#scoreSubject'), grade=page.locator('#scoreForm input[name="grade"]');
+      await subject.selectOption(mode==='science'?'성공적인 직업생활':'통합과학');
+      assert.equal(await grade.isEnabled(),false);
+      assert.equal(await page.getByRole('button',{name:'성적 저장',exact:true}).isEnabled(),false);
+      await page.locator('#scoreInquiryHint').getByText(mode==='both'?/기존 동시 기록/:/직업탐구 응시자/).waitFor();
+      await subject.selectOption(mode==='science'?'통합과학':'성공적인 직업생활');
+      assert.equal(await grade.isEnabled(),true);
+      await grade.fill('3');
+      await page.getByRole('button',{name:'성적 저장',exact:true}).click();
+      await page.getByText('과목 성적을 저장했습니다.',{exact:true}).waitFor();
+      if(mode==='both'){
+        await subject.selectOption('통합사회');
+        await grade.fill('4');
+        await page.getByRole('button',{name:'성적 저장',exact:true}).click();
+        await page.getByText('과목 성적을 저장했습니다.',{exact:true}).waitFor();
+        assert.equal(await page.locator('#scoreForm input[name="raw_score"]').inputValue(),'0');
+      }
+      await page.setViewportSize({width:320,height:740});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    }
+    // Another device saved the opposite inquiry after an empty page was loaded.
+    await page.goto('https://pilot.invalid/?voc=empty');
+    await page.getByRole('button',{name:'로그아웃',exact:true}).waitFor();
+    await page.locator('#scoreSubject').selectOption('성공적인 직업생활');
+    await page.locator('#scoreForm input[name="grade"]').fill('2');
+    await page.evaluate(()=>{window.rejectVocational=true;});
+    await page.getByRole('button',{name:'성적 저장',exact:true}).click();
+    await page.getByText('서버 확인: 직업탐구와 사회·과학탐구를 함께 저장할 수 없습니다.',{exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('Mobile browser mock: practice, zero, sign-in, exam, grade-only score, trend and sign-out passed.');
   } finally {
