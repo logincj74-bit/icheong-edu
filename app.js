@@ -1,3 +1,4 @@
+import {setupNotices} from './notices.js?v=notices1';
 import {curriculumOf, curriculumLabel} from './curriculum.js?v=2028';
 import {setupAdmin} from './admin.js?v=vocational2028';
 import {setupScores} from './scores.js?v=vocational2028';
@@ -42,6 +43,7 @@ renderCalendar();
 
 const syncScores=setupScores(db,el);
 const syncAdmin=setupAdmin(db,el,refresh);
+const syncNotices=setupNotices(db,el);
 el('changePassword').onclick=()=>guarded(async()=>{
   if(!user?.email||recovery)return;
   const account=user.id, button=el('changePassword'), status=el('changePasswordStatus');
@@ -87,6 +89,7 @@ function clearAccountView(){
   ++refreshVersion;
   void syncScores(null);
   void syncAdmin(null);
+  void syncNotices(null);
   user=null;
   markRecovery(null);
   recovery=false;
@@ -105,6 +108,7 @@ db.auth.onAuthStateChange((event,session)=>{
   if(event==='PASSWORD_RECOVERY'&&session?.user){
     ++refreshVersion;
     void syncScores(null);
+    void syncNotices(null);
     user=session.user;
     markRecovery(user.id);
     recovery=true;
@@ -173,6 +177,7 @@ async function refresh(){
   el('examList').replaceChildren();
   await syncScores(user&&!recovery?user:null);
   void syncAdmin(user&&!recovery?user:null);
+  void syncNotices(user&&!recovery?user:null);
   if(version!==refreshVersion||!user||recovery)return;
   const activeUser=user;
   const [profile,exams]=await Promise.all([
