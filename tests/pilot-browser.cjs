@@ -27,9 +27,16 @@ export function createClient(url,key,options){
     };
   }
   window.deletionChecks=[];
-  let user=null, callback;
+  const goalFixture=new URLSearchParams(location.search).has('goals');
+  let user=goalFixture ? {id:'a',email:'pilot@example.invalid'} : null, callback;
   const legacy=new URLSearchParams(location.search).has('legacy');
   const tables={edu_briefings:[],edu_exams:[],edu_scores:[],edu_profiles:[]};
+  if(goalFixture){
+    tables.edu_exams.push({id:'fixture',user_id:'a',provider:'검증 기관',title:'목표 검증 시험',exam_date:'2026-12-12',round_no:1});
+    tables.edu_scores.push({exam_id:'fixture',user_id:'a',subject:'국어',percentile:88});
+  }
+  const readGoals=()=>JSON.parse(localStorage.getItem('mock-goals') || '[]');
+  const writeGoals=rows=>localStorage.setItem('mock-goals',JSON.stringify(rows));
   return {
     auth:{
       onAuthStateChange(fn){callback=fn},
@@ -41,6 +48,20 @@ export function createClient(url,key,options){
       }
     },
     from(name){
+      if(name==='edu_score_goals'){
+        const matches=(row,fields)=>Object.entries(fields).every(([key,value])=>row[key]===value);
+        return {
+          select(){return this},
+          eq(key,value){return Promise.resolve({data:readGoals().filter(row=>row[key]===value)})},
+          async upsert(row){
+            const {user_id,subject,metric,provider}=row;
+            writeGoals([...readGoals().filter(existing=>!matches(existing,{user_id,subject,metric,provider})),row]);
+            return {};
+          },
+          delete(){return this},
+          async match(fields){writeGoals(readGoals().filter(row=>!matches(row,fields)));return {}}
+        };
+      }
       let rows=tables[name], error;
       const query={
         select(columns){
@@ -225,6 +246,31 @@ export function createClient(url,key,options){
       assert.deepEqual(calls.filter(([call])=>call==='rpc'),Array(3).fill(['rpc','delete_my_account','탈퇴',true]));
       assert.deepEqual(calls.at(-1),['signOut','local']);
     }
+    await page.goto('https://pilot.invalid/?goals');
+    const goal = page.getByLabel('국어 목표 백분위');
+    const saveGoal = page.getByRole('button',{name:'목표 저장',exact:true});
+    const provider = page.locator('#trendProvider');
+    await goal.fill('0');
+    await saveGoal.click();
+    await page.locator('#goalStatus').getByText('목표를 저장했습니다.').waitFor();
+    await provider.selectOption('검증 기관');
+    assert.equal(await goal.inputValue(),'');
+    await goal.fill('92');
+    await saveGoal.click();
+    await page.locator('#goalStatus').getByText('목표를 저장했습니다.').waitFor();
+    await page.reload();
+    await saveGoal.waitFor();
+    assert.equal(await goal.inputValue(),'0');
+    await provider.selectOption('검증 기관');
+    assert.equal(await goal.inputValue(),'92');
+    await goal.fill('');
+    await saveGoal.click();
+    await page.locator('#goalStatus').getByText('저장한 목표를 삭제했습니다.').waitFor();
+    await page.reload();
+    await saveGoal.waitFor();
+    assert.equal(await goal.inputValue(),'0');
+    await provider.selectOption('검증 기관');
+    assert.equal(await goal.inputValue(),'');
     assert.deepEqual(errors,[]);
     console.log('Mobile browser mock: practice, zero, sign-in, exam, grade-only score, trend and sign-out passed.');
   } finally {

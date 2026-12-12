@@ -37,7 +37,9 @@ export function setupScores(db, el) {
   const electiveField = el('scoreElectiveField');
   const goals = new Map();
   const goalInput = el('goalValue');
-  let goalKey;
+  let goalKey, goalAvailable = false, goalWrite;
+  const goalForm = el('goalForm'), goalStatus = el('goalStatus');
+  const goalSave = el('goalSave');
   let electiveAvailable = false;
   let owner = null, exams = [], scores = [], demo = false, pending = false, revision = 0;
 
@@ -56,6 +58,9 @@ export function setupScores(db, el) {
     const section = el('scoreGoal');
     const result = el('goalResult');
     section.hidden = !latest;
+    goalSave.hidden = !goalAvailable;
+    goalSave.disabled = !!goalWrite;
+    el('goalHint').textContent = goalAvailable ? '비운 뒤 저장하면 목표를 삭제합니다.' : '현재 화면에서만 비교합니다.';
     result.textContent = '';
     if (!latest) return;
 
@@ -64,6 +69,7 @@ export function setupScores(db, el) {
     const key = JSON.stringify([trendSubject.value, metric, providerSelect.value]);
     if (key !== goalKey) {
       goalKey = key;
+      goalStatus.textContent = '';
       goalInput.value = goals.get(key) ?? '';
     }
     el('goalLabel').textContent = `${trendSubject.value} 목표 ${label}`;
@@ -79,13 +85,13 @@ export function setupScores(db, el) {
     }
     const baseline = `최근 입력 기록 ${latest.exam_date} · ${latest.provider} · ${label} ${latest.value}`;
     if (goalInput.value === '') {
-      goals.delete(key);
+      if (!goalAvailable) goals.delete(key);
       result.textContent = baseline;
       return;
     }
 
     const target = goalInput.valueAsNumber;
-    goals.set(key, target);
+    if (!goalAvailable) goals.set(key, target);
     const gap = Number((grade ? latest.value - target : target - latest.value).toFixed(2));
     const unit = grade ? '등급' : '점';
     result.textContent = `${baseline} · ${gap > 0 ? `${gap}${unit} 향상 필요` : '목표 도달'}`;
@@ -146,7 +152,42 @@ export function setupScores(db, el) {
 
   examSelect.onchange = subjectSelect.onchange = fillScore;
   trendSubject.onchange = trendMetric.onchange = providerSelect.onchange = renderTrend;
-  goalInput.oninput = renderTrend;
+  goalInput.oninput = () => {
+    goalStatus.textContent = '';
+    renderTrend();
+  };
+  goalForm.onsubmit = async event => {
+    event.preventDefault();
+    if (!goalAvailable || !owner || goalWrite || !goalInput.reportValidity()) return;
+    const key = goalKey;
+    const [subject, metric, provider] = JSON.parse(key);
+    const target = goalInput.value === '' ? null : goalInput.valueAsNumber;
+    const account = owner;
+    const write = {};
+    goalWrite = write;
+    goalSave.disabled = true;
+    goalStatus.textContent = '목표를 저장하는 중입니다.';
+    try {
+      const table = db.from('edu_score_goals');
+      const fields = {user_id: account, subject, metric, provider};
+      const response = target === null ? await table.delete().match(fields) :
+        await table.upsert({...fields, target}, {onConflict: 'user_id,subject,metric,provider'});
+      if (response.error) throw response.error;
+      if (goalWrite !== write || owner !== account) return;
+      if (target === null) goals.delete(key);
+      else goals.set(key, target);
+      if (goalKey === key) goalStatus.textContent = target === null ?
+        '저장한 목표를 삭제했습니다.' : '목표를 저장했습니다.';
+    } catch (error) {
+      if (goalWrite === write && owner === account && goalKey === key) goalStatus.textContent =
+        error.code === '23514' ? '목표의 입력 범위를 확인하세요.' : '목표를 저장하지 못했습니다. 다시 시도하세요.';
+    } finally {
+      if (goalWrite === write) {
+        goalWrite = undefined;
+        goalSave.disabled = false;
+      }
+    }
+  };
   el('scoreDemo').onclick = () => {
     demo = true;
     exams = sampleExams;
@@ -225,6 +266,9 @@ export function setupScores(db, el) {
     const nextOwner = user?.id ?? null;
     if (nextOwner !== owner || demo) {
       goals.clear();
+      goalAvailable = false;
+      goalWrite = undefined;
+      goalStatus.textContent = '';
       goalKey = undefined;
       goalInput.value = '';
     }
@@ -237,7 +281,20 @@ export function setupScores(db, el) {
     render();
     if (!owner || !records.length) return;
     const account = owner;
-    let result = await db.from('edu_scores').select(scoreColumns + ',elective').eq('user_id', account);
+    let [result, goalResult] = await Promise.all([
+      db.from('edu_scores').select(scoreColumns + ',elective').eq('user_id', account),
+      goalAvailable ? Promise.resolve(null) :
+        db.from('edu_score_goals').select('subject,metric,provider,target').eq('user_id', account)
+    ]);
+    if (version !== revision) return;
+    if (goalResult && !goalResult.error) {
+      goals.clear();
+      for (const {subject, metric, provider, target} of goalResult.data) {
+        goals.set(JSON.stringify([subject, metric, provider]), target);
+      }
+      goalKey = undefined;
+      goalAvailable = true;
+    }
     const missingElective = ['42703', 'PGRST204'].includes(result.error?.code) &&
       /\belective\b/i.test(result.error?.message ?? '');
     if (version !== revision) return;
