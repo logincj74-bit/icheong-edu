@@ -1,3 +1,4 @@
+import {setupAdmin} from './admin.js?v=admin1';
 import {setupScores} from './scores.js?v=goal-persist';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const supabaseUrl='https://atgduegsperebglquevq.supabase.co';
@@ -5,6 +6,7 @@ const publishableKey="sb_publishable_BVuacZ5YlxffqKvInerlbw_iAYWm9tC";
 const db=createClient(supabaseUrl,publishableKey);
 const el=id=>document.getElementById(id);const msg=s=>el('status').textContent=s;let user=null;let recovery=false;let busy=false;
 const syncScores=setupScores(db,el);
+const syncAdmin=setupAdmin(db,el,refresh);
 el('copyPrivacyEmail').onclick=async()=>{
   const address=el('privacyEmail').textContent.trim();
   const status=el('privacyCopyStatus');
@@ -36,6 +38,7 @@ function closeAccountDeletion(){
 function clearAccountView(){
   ++refreshVersion;
   void syncScores(null);
+  void syncAdmin(null);
   user=null;
   markRecovery(null);
   recovery=false;
@@ -117,6 +120,7 @@ async function refresh(){
   el('displayName').value='';
   el('examList').replaceChildren();
   await syncScores(user&&!recovery?user:null);
+  void syncAdmin(user&&!recovery?user:null);
   if(version!==refreshVersion||!user||recovery)return;
   const activeUser=user;
   const [profile,exams]=await Promise.all([
