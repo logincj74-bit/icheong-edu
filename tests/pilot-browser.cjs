@@ -120,7 +120,7 @@ export function createClient(url,key,options){
     await page.route('https://pilot.invalid/**', route => {
       const requested = new URL(route.request().url()).pathname.split('/').pop();
       const file = requested || 'index.html';
-      if (!['index.html','app.js','scores.js'].includes(file)) return route.abort();
+      if (!['index.html','app.js','scores.js','admin.js'].includes(file)) return route.abort();
       return route.fulfill({contentType:file.endsWith('.js')?'application/javascript':'text/html',
         body:readFileSync(join(__dirname,'..',file))});
     });
