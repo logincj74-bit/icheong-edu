@@ -13,6 +13,78 @@
       "config": [
         "search_path=\"\""
       ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_context()\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select jsonb_build_object('is_admin', public.edu_is_admin())\n$function$\n",
+      "name": "edu_admin_context",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_key_uuid(p_key jsonb, p_field text)\n RETURNS uuid\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\nbegin\n  return (p_key ->> p_field)::uuid;\nexception when others then\n  raise exception using errcode = '22023', message = 'invalid_key';\nend;\n$function$\n",
+      "name": "edu_admin_key_uuid",
+      "security_definer": false
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_records(p_kind text, p_deleted boolean, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit  integer := least(greatest(coalesce(p_limit, 20), 1), 20);\n  v_offset integer := greatest(coalesce(p_offset, 0), 0);\n  v_rows   jsonb;\nbegin\n  perform public.edu_admin_require();\n  if p_kind is null or p_kind not in ('exams', 'scores', 'goals') then\n    raise exception using errcode = '22023', message = 'invalid_kind';\n  end if;\n\n  if p_kind = 'exams' and not coalesce(p_deleted, false) then\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by e.exam_date desc, e.created_at desc, e.id) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('id', e.id),\n          'label', format('%s · %s · %s %s회', e.exam_date, e.provider, e.title, e.round_no),\n          'summary', format('%s · %s학년도 · 성적 %s과목', public.edu_admin_member_label(e.user_id), e.admission_year,\n                            (select count(*) from public.edu_scores s where s.exam_id = e.id)),\n          'deleted_at', null,\n          'values', jsonb_build_object('exam_date', e.exam_date, 'provider', e.provider, 'title', e.title,\n                                       'admission_year', e.admission_year, 'round_no', e.round_no)) r\n      from public.edu_exams e\n      order by e.exam_date desc, e.created_at desc, e.id\n      limit v_limit + 1 offset v_offset) x;\n  elsif p_kind = 'exams' then\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by t.deleted_at desc, t.trash_id) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('trash_id', t.trash_id),\n          'label', format('%s · %s · %s %s회', t.exam_date, t.provider, t.title, t.round_no),\n          'summary', format('%s · %s학년도 · 함께 옮긴 성적 %s과목', public.edu_admin_member_label(t.user_id),\n                            t.admission_year,\n                            (select count(*) from public.edu_scores_trash s where s.exam_trash_id = t.trash_id)),\n          'deleted_at', t.deleted_at) r\n      from public.edu_exams_trash t\n      order by t.deleted_at desc, t.trash_id\n      limit v_limit + 1 offset v_offset) x;\n  elsif p_kind = 'scores' and not coalesce(p_deleted, false) then\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by e.exam_date desc, e.id, s.subject) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('exam_id', s.exam_id, 'subject', s.subject),\n          'label', format('%s%s · %s %s %s', s.subject, coalesce(' (' || s.elective || ')', ''),\n                          e.exam_date, e.provider, e.title),\n          'summary', format('%s · 원점수 %s · 표준점수 %s · 백분위 %s · 등급 %s',\n                            public.edu_admin_member_label(s.user_id), public.edu_admin_num(s.raw_score),\n                            public.edu_admin_num(s.standard_score), public.edu_admin_num(s.percentile),\n                            public.edu_admin_num(s.grade)),\n          'deleted_at', null,\n          'values', jsonb_build_object('raw_score', s.raw_score, 'standard_score', s.standard_score,\n                                       'percentile', s.percentile, 'grade', s.grade, 'elective', s.elective)) r\n      from public.edu_scores s join public.edu_exams e on e.id = s.exam_id\n      order by e.exam_date desc, e.id, s.subject\n      limit v_limit + 1 offset v_offset) x;\n  elsif p_kind = 'scores' then\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by s.deleted_at desc, s.trash_id) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('trash_id', s.trash_id),\n          'label', format('%s%s · %s', s.subject, coalesce(' (' || s.elective || ')', ''),\n                          coalesce(format('%s %s %s', e.exam_date, e.provider, e.title),\n                                   format('%s %s %s', et.exam_date, et.provider, et.title),\n                                   '시험 정보 없음')),\n          'summary', format('%s · 원점수 %s · 표준점수 %s · 백분위 %s · 등급 %s · %s',\n                            public.edu_admin_member_label(s.user_id), public.edu_admin_num(s.raw_score),\n                            public.edu_admin_num(s.standard_score), public.edu_admin_num(s.percentile),\n                            public.edu_admin_num(s.grade),\n                            case when s.exam_trash_id is not null then '시험과 함께 이동 (시험 복원 시 함께 복원)'\n                                 when e.id is null then '연결 시험 없음 (시험 복원 후 복원 가능)'\n                                 else '개별 이동' end),\n          'deleted_at', s.deleted_at) r\n      from public.edu_scores_trash s\n      left join public.edu_exams e on e.id = s.exam_id\n      left join public.edu_exams_trash et on et.id = s.exam_id\n      order by s.deleted_at desc, s.trash_id\n      limit v_limit + 1 offset v_offset) x;\n  elsif p_kind = 'goals' and not coalesce(p_deleted, false) then\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by g.updated_at desc, g.id) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('id', g.id),\n          'label', format('%s %s · %s', g.subject, g.metric, coalesce(nullif(g.provider, ''), '전체 기관')),\n          'summary', format('%s · 목표 %s', public.edu_admin_member_label(g.user_id), g.target),\n          'deleted_at', null,\n          'values', jsonb_build_object('target', g.target)) r\n      from public.edu_score_goals g\n      order by g.updated_at desc, g.id\n      limit v_limit + 1 offset v_offset) x;\n  else\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by t.deleted_at desc, t.trash_id) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('trash_id', t.trash_id),\n          'label', format('%s %s · %s', t.subject, t.metric, coalesce(nullif(t.provider, ''), '전체 기관')),\n          'summary', format('%s · 목표 %s', public.edu_admin_member_label(t.user_id), t.target),\n          'deleted_at', t.deleted_at) r\n      from public.edu_score_goals_trash t\n      order by t.deleted_at desc, t.trash_id\n      limit v_limit + 1 offset v_offset) x;\n  end if;\n\n  return jsonb_build_object(\n    'records', coalesce((select jsonb_agg(v) from jsonb_array_elements(v_rows) with ordinality a(v, n)\n                         where n <= v_limit), '[]'::jsonb),\n    'has_more', jsonb_array_length(v_rows) > v_limit);\nend;\n$function$\n",
+      "name": "edu_admin_list_records",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_member_label(p_user uuid)\n RETURNS text\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select coalesce((select display_name from public.edu_profiles where user_id = p_user),\n                  '회원 ' || left(p_user::text, 8))\n$function$\n",
+      "name": "edu_admin_member_label",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_num(v numeric)\n RETURNS text\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO ''\nAS $function$ select coalesce(v::text, '–') $function$\n",
+      "name": "edu_admin_num",
+      "security_definer": false
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_record_action(p_kind text, p_key jsonb, p_action text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_admin uuid := public.edu_admin_require();\n  v_id    uuid;\n  v_trash uuid;\n  e       public.edu_exams%rowtype;\n  et      public.edu_exams_trash%rowtype;\n  s       public.edu_scores%rowtype;\n  st      public.edu_scores_trash%rowtype;\n  g       public.edu_score_goals%rowtype;\n  gt      public.edu_score_goals_trash%rowtype;\nbegin\n  if p_kind is null or p_kind not in ('exams', 'scores', 'goals') then\n    raise exception using errcode = '22023', message = 'invalid_kind';\n  end if;\n  if p_action is null or p_action not in ('trash', 'restore', 'purge') then\n    raise exception using errcode = '22023', message = 'invalid_action';\n  end if;\n  if p_key is null or jsonb_typeof(p_key) <> 'object' then\n    raise exception using errcode = '22023', message = 'invalid_key';\n  end if;\n\n  -- 휴지통으로 이동 (일반 기록 키)\n  if p_action = 'trash' and p_kind = 'exams' then\n    v_id := public.edu_admin_key_uuid(p_key, 'id');\n    select * into e from public.edu_exams where id = v_id for update;\n    if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n    insert into public.edu_exams_trash(id, user_id, exam_date, provider, title, admission_year, round_no,\n                                       created_at, deleted_by)\n      values (e.id, e.user_id, e.exam_date, e.provider, e.title, e.admission_year, e.round_no, e.created_at, v_admin)\n      returning trash_id into v_trash;\n    insert into public.edu_scores_trash(exam_trash_id, exam_id, user_id, subject, raw_score, standard_score,\n                                        percentile, grade, elective, deleted_by)\n      select v_trash, exam_id, user_id, subject, raw_score, standard_score, percentile, grade, elective, v_admin\n      from public.edu_scores where exam_id = e.id;\n    delete from public.edu_exams where id = e.id;   -- 연결 성적은 기존 FK cascade 로 함께 삭제\n\n  elsif p_action = 'trash' and p_kind = 'scores' then\n    v_id := public.edu_admin_key_uuid(p_key, 'exam_id');\n    if p_key ->> 'subject' is null then raise exception using errcode = '22023', message = 'invalid_key'; end if;\n    -- 같은 시험의 휴지통 이동(for update)과 겹치지 않도록 시험 행을 먼저 잠금\n    perform 1 from public.edu_exams where id = v_id for key share;\n    delete from public.edu_scores where exam_id = v_id and subject = p_key ->> 'subject' returning * into s;\n    if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n    insert into public.edu_scores_trash(exam_id, user_id, subject, raw_score, standard_score, percentile, grade,\n                                        elective, deleted_by)\n      values (s.exam_id, s.user_id, s.subject, s.raw_score, s.standard_score, s.percentile, s.grade, s.elective,\n              v_admin);\n\n  elsif p_action = 'trash' and p_kind = 'goals' then\n    v_id := public.edu_admin_key_uuid(p_key, 'id');\n    delete from public.edu_score_goals where id = v_id returning * into g;\n    if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n    insert into public.edu_score_goals_trash(id, user_id, subject, metric, provider, target, created_at,\n                                             updated_at, deleted_by)\n      values (g.id, g.user_id, g.subject, g.metric, g.provider, g.target, g.created_at, g.updated_at, v_admin);\n\n  -- 복원 (휴지통 키)\n  elsif p_action = 'restore' and p_kind = 'exams' then\n    v_trash := public.edu_admin_key_uuid(p_key, 'trash_id');\n    select * into et from public.edu_exams_trash where trash_id = v_trash for update;\n    if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n    insert into public.edu_exams(id, user_id, exam_date, provider, title, admission_year, round_no, created_at)\n      values (et.id, et.user_id, et.exam_date, et.provider, et.title, et.admission_year, et.round_no,\n              et.created_at);                         -- 같은 조합이 이미 있으면 23505 로 전체 취소\n    insert into public.edu_scores(exam_id, user_id, subject, raw_score, standard_score, percentile, grade, elective)\n      select exam_id, user_id, subject, raw_score, standard_score, percentile, grade, elective\n      from public.edu_scores_trash where exam_trash_id = et.trash_id;\n    delete from public.edu_exams_trash where trash_id = et.trash_id;   -- 묶음 성적은 cascade 로 휴지통에서 제거\n\n  elsif p_action = 'restore' and p_kind = 'scores' then\n    v_trash := public.edu_admin_key_uuid(p_key, 'trash_id');\n    select * into st from public.edu_scores_trash where trash_id = v_trash for update;\n    if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n    if st.exam_trash_id is not null\n       or not exists (select 1 from public.edu_exams where id = st.exam_id and user_id = st.user_id for key share) then\n      raise exception using errcode = 'P0002', message = 'parent_exam_missing',\n        hint = '연결된 시험이 휴지통에 있거나 삭제되었습니다. 시험을 먼저 복원해 주세요.';\n    end if;\n    insert into public.edu_scores(exam_id, user_id, subject, raw_score, standard_score, percentile, grade, elective)\n      values (st.exam_id, st.user_id, st.subject, st.raw_score, st.standard_score, st.percentile, st.grade,\n              st.elective);                           -- 같은 과목 성적이 이미 있으면 23505\n    delete from public.edu_scores_trash where trash_id = st.trash_id;\n\n  elsif p_action = 'restore' and p_kind = 'goals' then\n    v_trash := public.edu_admin_key_uuid(p_key, 'trash_id');\n    select * into gt from public.edu_score_goals_trash where trash_id = v_trash for update;\n    if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n    insert into public.edu_score_goals(id, user_id, subject, metric, provider, target, created_at, updated_at)\n      values (gt.id, gt.user_id, gt.subject, gt.metric, gt.provider, gt.target, gt.created_at, gt.updated_at);\n    delete from public.edu_score_goals_trash where trash_id = gt.trash_id;\n\n  -- 영구삭제 (휴지통 키만)\n  elsif p_action = 'purge' and p_kind = 'exams' then\n    v_trash := public.edu_admin_key_uuid(p_key, 'trash_id');\n    delete from public.edu_exams_trash where trash_id = v_trash returning * into et;\n    if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n    -- 묶음 성적은 cascade. 시험이 없어 복원할 수 없게 된 개별 휴지통 성적도 함께 영구삭제\n    delete from public.edu_scores_trash\n      where exam_id = et.id and user_id = et.user_id\n        and not exists (select 1 from public.edu_exams where id = et.id);\n\n  elsif p_action = 'purge' and p_kind = 'scores' then\n    v_trash := public.edu_admin_key_uuid(p_key, 'trash_id');\n    delete from public.edu_scores_trash where trash_id = v_trash;\n    if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n\n  else -- purge goals\n    v_trash := public.edu_admin_key_uuid(p_key, 'trash_id');\n    delete from public.edu_score_goals_trash where trash_id = v_trash;\n    if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  end if;\n\n  return jsonb_build_object('status', 'ok');\nend;\n$function$\n",
+      "name": "edu_admin_record_action",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_require()\n RETURNS uuid\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_uid uuid := auth.uid();\nbegin\n  if v_uid is null or not exists (select 1 from public.edu_admins where user_id = v_uid) then\n    raise exception using errcode = '42501', message = 'admin_required',\n      hint = '원장 관리자 계정으로 로그인해 주세요.';\n  end if;\n  return v_uid;\nend;\n$function$\n",
+      "name": "edu_admin_require",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_update_record(p_kind text, p_key jsonb, p_values jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_admin   uuid := public.edu_admin_require();\n  v_id      uuid;\n  v_allowed text[];\n  v_bad     text;\n  v_rec     jsonb;\nbegin\n  if p_kind is null or p_kind not in ('exams', 'scores', 'goals') then\n    raise exception using errcode = '22023', message = 'invalid_kind';\n  end if;\n  if p_key is null or jsonb_typeof(p_key) <> 'object' or p_values is null or jsonb_typeof(p_values) <> 'object'\n     or p_values = '{}'::jsonb then\n    raise exception using errcode = '22023', message = 'invalid_key';\n  end if;\n  v_allowed := case p_kind\n    when 'exams'  then array['exam_date', 'provider', 'title', 'admission_year', 'round_no']\n    when 'scores' then array['raw_score', 'standard_score', 'percentile', 'grade', 'elective']\n    else array['target'] end;\n  select k into v_bad from jsonb_object_keys(p_values) k where k <> all (v_allowed) limit 1;\n  if v_bad is not null then\n    raise exception using errcode = '22023', message = 'invalid_field', detail = v_bad;\n  end if;\n\n  if p_kind = 'exams' then\n    v_id := public.edu_admin_key_uuid(p_key, 'id');\n    update public.edu_exams set\n      exam_date      = case when p_values ? 'exam_date' then (p_values ->> 'exam_date')::date else exam_date end,\n      provider       = case when p_values ? 'provider' then btrim(p_values ->> 'provider') else provider end,\n      title          = case when p_values ? 'title' then btrim(p_values ->> 'title') else title end,\n      admission_year = case when p_values ? 'admission_year' then (p_values ->> 'admission_year')::integer\n                            else admission_year end,\n      round_no       = case when p_values ? 'round_no' then (p_values ->> 'round_no')::integer else round_no end\n    where id = v_id\n    returning jsonb_build_object('exam_date', exam_date, 'provider', provider, 'title', title,\n                                 'admission_year', admission_year, 'round_no', round_no) into v_rec;\n  elsif p_kind = 'scores' then\n    v_id := public.edu_admin_key_uuid(p_key, 'exam_id');\n    update public.edu_scores set\n      raw_score      = case when p_values ? 'raw_score' then (p_values ->> 'raw_score')::numeric else raw_score end,\n      standard_score = case when p_values ? 'standard_score' then (p_values ->> 'standard_score')::numeric\n                            else standard_score end,\n      percentile     = case when p_values ? 'percentile' then (p_values ->> 'percentile')::numeric else percentile end,\n      grade          = case when p_values ? 'grade' then (p_values ->> 'grade')::integer else grade end,\n      elective       = case when p_values ? 'elective' then nullif(btrim(p_values ->> 'elective'), '') else elective end\n    where exam_id = v_id and subject = p_key ->> 'subject'\n    returning jsonb_build_object('raw_score', raw_score, 'standard_score', standard_score, 'percentile', percentile,\n                                 'grade', grade, 'elective', elective) into v_rec;\n  else\n    v_id := public.edu_admin_key_uuid(p_key, 'id');\n    update public.edu_score_goals set target = (p_values ->> 'target')::numeric\n    where id = v_id\n    returning jsonb_build_object('target', target) into v_rec;\n  end if;\n\n  if v_rec is null then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  return jsonb_build_object('status', 'ok', 'values', v_rec);\nexception\n  when invalid_text_representation or invalid_datetime_format or datetime_field_overflow\n       or numeric_value_out_of_range then\n    raise exception using errcode = '22023', message = 'invalid_value', detail = sqlerrm;\nend;\n$function$\n",
+      "name": "edu_admin_update_record",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_is_admin()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select exists (select 1 from public.edu_admins where user_id = (select auth.uid()))\n$function$\n",
+      "name": "edu_is_admin",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_score_goals_touch()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nbegin\n  new.updated_at := now();\n  return new;\nend;\n$function$\n",
       "name": "edu_score_goals_touch",
       "security_definer": false
@@ -21,6 +93,69 @@
   "missing_tables": null,
   "server_version": "(로컬 테스트 DB에서 생성, 비교 제외)",
   "tables": {
+    "edu_admins": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "user_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "note",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "PRIMARY KEY (user_id)",
+          "name": "edu_admins_pkey",
+          "type": "p"
+        },
+        {
+          "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+          "name": "edu_admins_user_id_fkey",
+          "type": "f"
+        }
+      ],
+      "grants": {
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_admins_pkey ON public.edu_admins USING btree (user_id)",
+          "name": "edu_admins_pkey"
+        }
+      ],
+      "owner": "postgres",
+      "policies": null,
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
     "edu_admission_sources": {
       "column_grants": null,
       "columns": [
@@ -411,6 +546,147 @@
       "rls_forced": false,
       "triggers": null
     },
+    "edu_exams_trash": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": "gen_random_uuid()",
+          "generated": null,
+          "identity": null,
+          "name": "trash_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "user_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "exam_date",
+          "not_null": true,
+          "type": "date"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "provider",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "title",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "admission_year",
+          "not_null": true,
+          "type": "integer"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "round_no",
+          "not_null": true,
+          "type": "integer"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "deleted_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "deleted_by",
+          "not_null": false,
+          "type": "uuid"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "FOREIGN KEY (deleted_by) REFERENCES auth.users(id) ON DELETE SET NULL",
+          "name": "edu_exams_trash_deleted_by_fkey",
+          "type": "f"
+        },
+        {
+          "def": "UNIQUE (id)",
+          "name": "edu_exams_trash_id_key",
+          "type": "u"
+        },
+        {
+          "def": "PRIMARY KEY (trash_id)",
+          "name": "edu_exams_trash_pkey",
+          "type": "p"
+        },
+        {
+          "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+          "name": "edu_exams_trash_user_id_fkey",
+          "type": "f"
+        }
+      ],
+      "grants": {
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_exams_trash_id_key ON public.edu_exams_trash USING btree (id)",
+          "name": "edu_exams_trash_id_key"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_exams_trash_pkey ON public.edu_exams_trash USING btree (trash_id)",
+          "name": "edu_exams_trash_pkey"
+        }
+      ],
+      "owner": "postgres",
+      "policies": null,
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
     "edu_favorites": {
       "column_grants": null,
       "columns": [
@@ -757,6 +1033,147 @@
         }
       ]
     },
+    "edu_score_goals_trash": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": "gen_random_uuid()",
+          "generated": null,
+          "identity": null,
+          "name": "trash_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "user_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "subject",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "metric",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "provider",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "target",
+          "not_null": true,
+          "type": "numeric"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "updated_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "deleted_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "deleted_by",
+          "not_null": false,
+          "type": "uuid"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "FOREIGN KEY (deleted_by) REFERENCES auth.users(id) ON DELETE SET NULL",
+          "name": "edu_score_goals_trash_deleted_by_fkey",
+          "type": "f"
+        },
+        {
+          "def": "UNIQUE (id)",
+          "name": "edu_score_goals_trash_id_key",
+          "type": "u"
+        },
+        {
+          "def": "PRIMARY KEY (trash_id)",
+          "name": "edu_score_goals_trash_pkey",
+          "type": "p"
+        },
+        {
+          "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+          "name": "edu_score_goals_trash_user_id_fkey",
+          "type": "f"
+        }
+      ],
+      "grants": {
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_score_goals_trash_id_key ON public.edu_score_goals_trash USING btree (id)",
+          "name": "edu_score_goals_trash_id_key"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_score_goals_trash_pkey ON public.edu_score_goals_trash USING btree (trash_id)",
+          "name": "edu_score_goals_trash_pkey"
+        }
+      ],
+      "owner": "postgres",
+      "policies": null,
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
     "edu_scores": {
       "column_grants": null,
       "columns": [
@@ -911,6 +1328,159 @@
           "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         }
       ],
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
+    "edu_scores_trash": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": "gen_random_uuid()",
+          "generated": null,
+          "identity": null,
+          "name": "trash_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "exam_trash_id",
+          "not_null": false,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "exam_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "user_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "subject",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "raw_score",
+          "not_null": false,
+          "type": "numeric"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "standard_score",
+          "not_null": false,
+          "type": "numeric"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "percentile",
+          "not_null": false,
+          "type": "numeric"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "grade",
+          "not_null": false,
+          "type": "integer"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "elective",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "deleted_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "deleted_by",
+          "not_null": false,
+          "type": "uuid"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "FOREIGN KEY (deleted_by) REFERENCES auth.users(id) ON DELETE SET NULL",
+          "name": "edu_scores_trash_deleted_by_fkey",
+          "type": "f"
+        },
+        {
+          "def": "FOREIGN KEY (exam_trash_id) REFERENCES edu_exams_trash(trash_id) ON DELETE CASCADE",
+          "name": "edu_scores_trash_exam_trash_id_fkey",
+          "type": "f"
+        },
+        {
+          "def": "PRIMARY KEY (trash_id)",
+          "name": "edu_scores_trash_pkey",
+          "type": "p"
+        },
+        {
+          "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+          "name": "edu_scores_trash_user_id_fkey",
+          "type": "f"
+        }
+      ],
+      "grants": {
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE INDEX edu_scores_trash_exam_idx ON public.edu_scores_trash USING btree (exam_id)",
+          "name": "edu_scores_trash_exam_idx"
+        },
+        {
+          "def": "CREATE INDEX edu_scores_trash_exam_trash_idx ON public.edu_scores_trash USING btree (exam_trash_id)",
+          "name": "edu_scores_trash_exam_trash_idx"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_scores_trash_pkey ON public.edu_scores_trash USING btree (trash_id)",
+          "name": "edu_scores_trash_pkey"
+        }
+      ],
+      "owner": "postgres",
+      "policies": null,
       "rls_enabled": true,
       "rls_forced": false,
       "triggers": null
