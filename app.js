@@ -26,6 +26,19 @@ for (const button of document.querySelectorAll('[data-password-toggle]')) {
 
 const syncScores=setupScores(db,el);
 const syncAdmin=setupAdmin(db,el,refresh);
+el('changePassword').onclick=()=>guarded(async()=>{
+  if(!user?.email||recovery)return;
+  const account=user.id, button=el('changePassword'), status=el('changePasswordStatus');
+  button.disabled=true;
+  status.textContent='변경 메일을 요청하는 중입니다.';
+  try{
+    const result=await db.auth.resetPasswordForEmail(user.email,{redirectTo:redirect});
+    if(user?.id!==account)return;
+    status.textContent=result.error
+      ?'변경 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      :'가입 이메일로 비밀번호 변경 링크를 보냈습니다. 메일의 링크를 열어 새 비밀번호를 설정하세요.';
+  }finally{button.disabled=false;}
+});
 el('copyPrivacyEmail').onclick=async()=>{
   const address=el('privacyEmail').textContent.trim();
   const status=el('privacyCopyStatus');
@@ -68,6 +81,7 @@ function clearAccountView(){
   el('examStatus').textContent='';
   el('date').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
   el('who').textContent='';
+  el('changePasswordStatus').textContent='';
   el('displayName').value='';
 }
 async function guarded(fn){if(busy)return;busy=true;try{await fn();}catch(e){msg('요청 처리 오류: '+e.message);}finally{busy=false;}}
