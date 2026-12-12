@@ -5,6 +5,25 @@ const supabaseUrl='https://atgduegsperebglquevq.supabase.co';
 const publishableKey="sb_publishable_BVuacZ5YlxffqKvInerlbw_iAYWm9tC";
 const db=createClient(supabaseUrl,publishableKey);
 const el=id=>document.getElementById(id);const msg=s=>el('status').textContent=s;let user=null;let recovery=false;let busy=false;
+
+for (const button of document.querySelectorAll('[data-password-toggle]')) {
+  const input = el(button.dataset.passwordToggle);
+  const label = document.querySelector('label[for="' + input.id + '"]').textContent;
+  const hide = () => {
+    input.type = 'password';
+    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-label', label + ' 표시');
+  };
+  button.onclick = () => {
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    button.setAttribute('aria-pressed', String(visible));
+    button.setAttribute('aria-label', label + (visible ? ' 숨기기' : ' 표시'));
+  };
+  input.form.addEventListener('reset', hide);
+  input.form.addEventListener('submit', hide);
+}
+
 const syncScores=setupScores(db,el);
 const syncAdmin=setupAdmin(db,el,refresh);
 el('copyPrivacyEmail').onclick=async()=>{
