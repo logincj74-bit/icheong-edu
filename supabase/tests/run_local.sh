@@ -9,6 +9,8 @@
 #  7) 빈 DB에 전체 마이그레이션 적용 → 2028 통합형 수능 체제 테스트, 관리자 목록 values 테스트, 직업탐구 동시 저장 차단 테스트
 #  8) 빈 DB에 전체 마이그레이션 적용 → 원장 공지 테스트, 동시 요청 테스트
 #  9) 빈 DB에 전체 마이그레이션 적용 → 통합 관리자 중앙 세션 확인 테스트
+# 10) 자동 로그인(SSO)
+# 11) 출시 준비 서버: 입시 DB·브리핑·목표 대학·MBTI, 동시 요청
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/.."
 db="${EDU_TEST_DB:-edu_baseline_test}"
@@ -76,5 +78,11 @@ echo "== 10. 통합 관리자 자동 로그인(SSO)"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/sso_test.sql"
 bash "$here/concurrent_sso_test.sh" "$db"
+
+echo "== 11. 출시 준비 서버(입시 DB·브리핑·목표 대학·MBTI)"
+fresh; psql_q < "$baseline"
+for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/release_backend_test.sql"
+bash "$here/concurrent_release_test.sh" "$db"
 dropdb "$db"
 echo "== 모든 테스트 통과"

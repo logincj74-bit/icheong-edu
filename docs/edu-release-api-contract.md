@@ -1,0 +1,222 @@
+# 이청 Edu 출시 준비 — 서버 API 계약
+
+Claude 작성. 기준 main `9371b5d`. 마이그레이션 3개:
+
+| 파일 | 내용 |
+|---|---|
+| `supabase/migrations/20261216090000_edu_admissions_briefings.sql` | 입시 DB(대학·출처·전형·변경 전후), 주간 브리핑 확장, 자동화 등록 |
+| `supabase/migrations/20261216100000_edu_target_universities.sql` | 목표·관심 대학 (본인 기록) |
+| `supabase/migrations/20261216110000_edu_mbti_contents.sql` | MBTI 학습코칭 콘텐츠·이력·가져오기 |
+
+Work는 이 문서의 함수 이름·인자·응답만 사용한다. 테이블을 직접 조회하는 것은 아래에 "직접 조회"로 표시한 경우만 허용된다.
+
+## 0. 공통
+
+- 호출: `db.rpc('함수명', { 인자 })`. 성공 응답은 jsonb.
+- 목록 응답: `{ records: [...], has_more: boolean }`. 다음 쪽은 `p_offset += p_limit`.
+- 원장 판정: 서버의 `edu_admin_require()`가 `edu_admins`의 UUID와 살아 있는 세션을 확인한다. 화면에서 관리 메뉴를 보일지는 기존 `edu_admin_context()`로 정한다.
+- 동시 수정: 기존 기록을 저장하거나 상태를 바꿀 때는 받은 `version`을 `p_expected_version`으로 보낸다. 새로 만들 때는 `null`을 보낸다.
+- 오류 (`error.code` / `error.message`)
+
+| code | message | 화면 안내 |
+|---|---|---|
+| 42501 | admin_required | 원장 계정으로 로그인해 주세요 |
+| 22023 | invalid_kind · invalid_state · invalid_action · invalid_transition · invalid_field · invalid_value · invalid_filter · invalid_values · version_required · version_not_allowed · record_trashed · invalid_items · invalid_item | 입력값을 확인해 주세요. record_trashed는 "복원한 뒤 수정" |
+| 23514 | 형식·길이·필수값 (week_start_monday, title_length, body_length, invalid_source_links, invalid_content, required_value 등) | `error.hint`가 있으면 그대로 보여 준다 |
+| 23505 | duplicate · duplicate_week | 같은 기록이 이미 있습니다 |
+| 23503 | reference_not_found · university_in_use | 대학·출처를 먼저 등록 / 연결된 전형이 있음 |
+| P0002 | not_found | 목록을 새로고침 |
+| 40001 | version_conflict | 다른 기기에서 먼저 수정됨, 새로고침 |
+
+- 상태 공통: `draft`(초안·비공개) → `published` → `trashed`. 저장하면 항상 `draft`로 돌아가고 자동으로 다시 게시되지 않는다. `restore`도 `draft`로 돌아간다.
+
+## 1. 대학입시 정보
+
+### 데이터
+
+- 대학 `university`: `id, name(1~80, 고유), region, homepage_url, admission_url(https), version`
+- 출처 `source` (기존 `edu_admission_sources`): `id, university, admission_year, title, source_url(https 필수), announced_on(발표일), verified_at(최종 확인일), publisher, doc_kind, published, version`
+  - `publisher`: `university`(대학 입학처) · `kcue`(대교협) · `moe`(교육부) · `adiga`(어디가) · `kice`(평가원) · `other`
+  - `doc_kind`: `plan`(시행계획) · `guideline`(모집요강) · `result`(입시결과) · `notice`(공지) · `other`
+- 전형 `program`: `id, university_id, admission_year(2025~2100), campus, unit(모집단위), round(susi|jeongsi), program_type, program_name(전형명), quota, method(전형방법), csat_minimum(수능최저), essay_date, interview_date, schedule_note, doc_stage(plan|guideline), source_id(필수), verified_on, state, version`
+  - `program_type`: `school_record`(교과) · `comprehensive`(종합) · `essay`(논술) · `practical`(실기) · `special`(특별) · `csat`(정시 수능) · `other`
+  - **확인되지 않은 값은 null로 둔다. 화면에는 "미확인"으로 표시하고 0으로 바꾸지 않는다.**
+  - 같은 대학·학년도·캠퍼스·모집단위·전형명·doc_stage 조합은 휴지통이 아닌 것 중 하나만 둘 수 있다. 시행계획과 모집요강은 각각 저장할 수 있다.
+- 변경 `change`: `id, program_id, field(변경 항목), before_value, after_value, source_id, announced_on, note, version`. 이전 값과 변경 값 중 하나는 반드시 있어야 한다.
+
+### 공개 조회 (비로그인 포함)
+
+```js
+db.rpc('edu_public_list_universities', { p_query: '고려', p_limit: 50, p_offset: 0 })
+// records: [{id, name, region, homepage_url, admission_url}]  — 게시된 전형이 있는 대학만
+db.rpc('edu_public_list_programs', { p_filter: { admission_year: 2028, university_id, round, program_type, query }, p_limit: 20, p_offset: 0 })
+// records: [{id, university_id, university, admission_year, campus, unit, round, program_type, program_name,
+//            quota, method, csat_minimum, essay_date, interview_date, schedule_note, doc_stage, verified_on,
+//            updated_at, published_at, source:{title, source_url, announced_on, verified_at, publisher, doc_kind, ...},
+//            changes:[{field, before_value, after_value, announced_on, note, source:{...}}]}]
+```
+
+필터의 키는 모두 선택이다. `query`는 대학·모집단위·전형명·캠퍼스에서 찾는다.
+
+### 원장
+
+```js
+db.rpc('edu_admin_list_admissions', { p_kind: 'university'|'source'|'program', p_filter: {...}, p_limit, p_offset })
+//  program 은 p_filter.state 필수(draft|published|trashed). admission_year·university_id 선택.
+//  관리 레코드에는 state, version, source_id, created_at 이 더 들어 있다. university 는 program_count 포함.
+db.rpc('edu_admin_save_admission', { p_kind, p_id: null|id, p_values: {...}, p_expected_version: null|version })
+//  → {status:'ok', id, record}
+//  p_values 는 해당 종류의 전체 값이다(수정할 때 빠진 키는 null 로 저장된다). 허용되지 않은 키를 보내면 22023 invalid_field.
+//  출처는 새로 만들면 비공개(published=false)다. 전형은 저장하면 초안이 된다.
+db.rpc('edu_admin_admission_action', { p_kind, p_id, p_action, p_expected_version })
+//  program: publish | unpublish | trash | restore     → {status, record}
+//  source:  publish | unpublish                        → {status}
+//  change:  delete                                     → {status}
+//  university: delete (연결된 전형이 있으면 23503 university_in_use)
+```
+
+## 2. 입시 주간 브리핑
+
+기존 `edu_briefings` 행과 app.js의 직접 조회(`published = true`)는 그대로 동작한다. 추가된 열은 `admission_year, universities(text[]), version, updated_at, trashed_at, origin(admin|automation)`이다.
+
+```js
+// 공개 (비로그인 포함)
+db.rpc('edu_public_search_briefings', { p_query: '최저', p_admission_year: 2028, p_university: '고려대학교', p_limit: 10, p_offset: 0 })
+// records: [{id, week_start, title, body, source_links, admission_year, universities, updated_at}] 최신 주부터
+
+// 원장
+db.rpc('edu_admin_list_briefings', { p_state: 'draft'|'published'|'trashed', p_limit, p_offset })
+db.rpc('edu_admin_save_briefing', { p_id: null|id, p_values: {
+  week_start: '2027-01-04',          // 월요일만 허용 (23514 week_start_monday). 같은 주가 이미 있으면 23505 duplicate_week
+  title, body,                        // 1~120자 / 1~20000자
+  source_links: [{ title, url }],     // url 은 https, 최대 30개
+  admission_year: 2028,               // 선택
+  universities: ['고려대학교'] },     // 선택, 대학 이름 최대 30개
+  p_expected_version })               // → {status, record}. 저장하면 항상 비공개 초안
+db.rpc('edu_admin_briefing_action', { p_id, p_action: 'publish'|'unpublish'|'trash'|'restore', p_expected_version })
+```
+
+### 월요일 브리핑 자동화 등록 규격 (서버 전용)
+
+- 함수: `edu_ingest_briefing_draft(p_payload jsonb)`. 실행 권한은 **service_role만** 있다.
+  - 브라우저와 ChatGPT 화면에서는 호출할 수 없다.
+  - 비밀 키를 둔 서버(예: Supabase Edge Function, 별도 서버)에서만 호출한다.
+  - 비밀 키를 GitHub이나 프런트엔드에 넣지 않는다.
+- payload는 원장 저장과 같다: `{week_start, title, body, source_links, admission_year, universities}`
+- 결과
+  - `created`: 새 초안을 만들었다.
+  - `updated`: 자동화가 만든 초안의 내용을 갱신했다.
+  - `unchanged`: 같은 내용이라 그대로 두었다. 같은 실행을 다시 해도 안전하다.
+  - `locked`: 원장이 저장·게시·휴지통 처리한 주여서 덮어쓰지 않았다.
+- 결과는 언제나 비공개 초안이다. 원장이 검토하고 게시해야 공개된다.
+
+## 3. 목표 대학·성적 분석
+
+### 목표·관심 대학: `edu_target_universities` (직접 조회, 본인 행만 RLS)
+
+| 열 | 설명 |
+|---|---|
+| admission_year | 지원 학년도, 2027~2100 |
+| priority | 1·2·3 = 목표 대학 순위, null = 관심 대학. 같은 학년도에 같은 순위는 하나만 (23505) |
+| university | 대학 이름, 1~80자 (필수) |
+| university_id | 입시 DB 대학과 연결 (선택). 대학이 삭제되면 null |
+| department | 목표 학과 (선택) |
+| program_type | 희망 전형 (선택). 1장의 코드와 같다 |
+| note | 메모, 최대 500자 |
+
+```js
+db.from('edu_target_universities').select('*').order('admission_year').order('priority', { nullsFirst: false })
+db.from('edu_target_universities').insert({ admission_year: 2028, priority: 1, university: '고려대학교', department: '경영학과', program_type: 'school_record' })
+db.from('edu_target_universities').update({ priority: 2 }).eq('id', id)
+db.from('edu_target_universities').delete().eq('id', id)
+```
+
+- `user_id`는 서버가 로그인 회원으로 채운다. 다른 회원의 id를 보내면 거부된다.
+- 순위를 맞바꿀 때는 중복을 피하도록 한쪽을 먼저 null로 바꾼 뒤 다른 쪽을 옮긴다.
+- 회원이 탈퇴하면 함께 삭제된다. 기존 `delete_my_account`가 남은 행을 확인하는 검사에 자동으로 포함된다.
+
+### 이미 있는 기능 (새로 만들지 않음)
+
+- 관심 대학(간단): 기존 `edu_favorites`
+- 목표 점수: 기존 `edu_score_goals` (과목·지표·기관별, `curriculum`으로 선택형과 통합형을 구분)
+- 성적 변화·과목별·기관별 비교: 기존 `edu_exams`와 `edu_scores`를 직접 조회해 화면에서 계산한다.
+  - **`curriculum`(selective|integrated)이 다른 성적은 같은 그래프나 평균으로 묶지 않는다.**
+  - 시험일과 시행기관은 그래프에 구분해서 표시한다.
+- 합격 가능성이나 합격 확률은 서버가 만들지 않는다. 검증된 대학별 환산 기준이 없으므로 화면에서도 표시하지 않는다.
+
+## 4. MBTI 학습코칭
+
+### 데이터 `edu_mbti_contents` (직접 조회 불가, RPC만)
+
+- `kind`
+  - `introduction`: 소개글
+  - `group`: 그룹 학습성향
+  - `type`: 16유형 학습법. slug는 MBTI 4글자
+  - `parent`: 학부모 자료
+  - `operation`: 원장 학습 운영 참고. slug는 MBTI, 항상 원장 전용
+- `slug`: 영문·숫자·`-`·`_`, 1~60자. 휴지통이 아닌 것 중 같은 `kind`+`slug`는 하나만.
+- `content`: JSON 객체(최대 300KB). 원본 구조를 그대로 담는다.
+  - 청라 유형 학습법(type): `{title, subtitle, overview:[{title,body}], coaching:[{title,body}], subjects:{과목:본문}, groupIntroductions:{...}}`. 청라 `mbti-library.js`가 읽는 형식과 같다.
+  - 소개·그룹·학부모 글: `{format:'text', body, category?}`
+  - 운영 참고: `{sections:[...]}`
+- `audience`: `public`(비로그인 포함) · `members`(로그인 회원) · `admin`(원장만, operation은 항상 admin)
+- `sort_order`: 정렬 순서. `source`: `cheongla` · `cheongjae` · `edu`
+
+### 공개
+
+```js
+db.rpc('edu_public_list_mbti', { p_kind: null|'type'|... })  // records: [{id, kind, slug, title, audience, sort_order, updated_at}]  본문 제외
+db.rpc('edu_public_get_mbti', { p_kind: 'type', p_slug: 'INTJ' }) // {record:{..., content}}; 볼 수 없으면 P0002
+```
+
+### 원장
+
+```js
+db.rpc('edu_admin_list_mbti', { p_state: 'draft'|'published'|'trashed', p_kind: null|kind, p_limit, p_offset })
+db.rpc('edu_admin_save_mbti', { p_id: null|id, p_values: { kind, slug, title, content, audience, sort_order }, p_expected_version })
+db.rpc('edu_admin_mbti_action', { p_id, p_action: 'publish'|'unpublish'|'trash'|'restore'|'purge', p_expected_version })
+//  purge(영구삭제)는 휴지통에 있는 것만 가능하며, 이력도 함께 지워진다.
+db.rpc('edu_admin_mbti_history', { p_id, p_limit: 20 })  // records: [{action, actor, before, after, created_at}] 최신순
+db.rpc('edu_admin_import_mbti', { p_items: [...] })      // 아래 "이전 절차" 참고
+```
+
+- 출력용: `edu_public_get_mbti` 또는 관리 목록의 `content`를 그대로 인쇄하거나 PDF로 만든다. 서버가 따로 출력물을 만들지는 않는다.
+
+### 청라 콘텐츠 이전 절차 (Work, 원장 승인 후)
+
+1. **청라** Supabase(`heghuzbppjzxixecuuwd`) SQL Editor에서 `supabase/inspect/cheongla_mbti_export.sql`을 실행한다. 읽기 전용이다.
+   - 결과는 JSON 배열 하나다. 파일 맨 아래의 개수 대조 쿼리도 함께 실행해 기록한다.
+2. Edu에 원장으로 로그인한 상태에서 `edu_admin_import_mbti({ p_items: 결과 })`를 호출한다. 300개 이하로 나눠 보낸다.
+   - 응답의 `imported / skipped / conflict` 개수를 1단계 개수와 대조한다.
+   - 다시 실행해도 같은 출처는 `skipped`로 건너뛰므로 중복이 생기지 않는다.
+3. 가져온 콘텐츠는 모두 **초안·회원 전용(members)**으로 들어간다. 원장이 내용을 확인한 뒤 게시하고, 전체 공개(public) 여부를 정한다.
+4. 이전하지 않는 것
+   - 학생별 MBTI(`cheongla_mbti_preferences`)
+   - 학생별 처방(`cheongla_mbti_prescriptions`)
+   - 비공개 원문 자료(`cheongla_private.mbti_legacy_catalog`)
+   - 청라 수정 이력
+5. 청재영어 콘텐츠: 소스와 DB를 아직 확인하지 못했다.
+   - 같은 형식의 `p_items`에 `source: 'cheongjae'`, `source_ref: 'cheongjae:<원본 식별자>'`를 넣어 가져온다.
+   - 청라와 같은 유형이 이미 있으면 `conflict`로 보고되고 덮어쓰지 않는다. 원장이 내용을 비교해 수동으로 합친다.
+6. 청라앱과 청재영어앱의 MBTI 메뉴는 이번 단계에서 삭제하지 않는다.
+
+## 5. 테스트용 가상 데이터
+
+`supabase/tests/release_backend_test.sql`이 만드는 가상 데이터는 화면 개발에도 같은 형태로 쓸 수 있다.
+
+- 회원 `@test.invalid` 3명
+- 대학 `테스트대학교`
+- 2028 모집요강 출처, 경영학과 학생부교과 전형, 수능최저 변경 전후 1건
+- 브리핑: 2027-01-04 (원장 작성), 2027-01-11 (자동화 초안)
+- MBTI: INTJ 유형, 운영 참고, 그룹 1건
+
+실제 대학 수치는 들어 있지 않다.
+
+## 6. 보안 요약
+
+- 새 테이블은 모두 RLS가 켜져 있다.
+  - 입시 DB와 MBTI는 클라이언트에 테이블 권한이 없고 RPC로만 접근한다.
+  - 목표 대학만 본인 행에 한해 직접 조회할 수 있다.
+- 쓰기는 원장만(`edu_admin_require`) 할 수 있다. 이메일이나 사용자 메타데이터로는 판단하지 않는다.
+- 자동화 등록은 service_role만 할 수 있고, 결과는 언제나 초안이다.
+- 기존 RLS, `delete_my_account`, ICHEONG ONE ID, SSO 함수는 바꾸지 않았다.
