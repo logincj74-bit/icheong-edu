@@ -343,3 +343,18 @@
 - docs/release/screenshots/는 PR#45의 합성서비스를 사용한 실제 Chromium 렌더링 캡처. 실제운영학생/정식스토어기기캡처가 아님. 캡처UI 기준87ea061(검사49118961016 전체통과), 이후변경은 오류/인증검사 보완.
 - 적용순서: 화면PR#45→후속출시준비PR. Claude신규API/콘텐츠PR을 계약대조/통합검사한뒤 일반ChatGPT가 최종병합/배포. 아직전체출시준비완료가아님.
 - 롤백: 각PR의병합커밋을역순revert후기존Pages재배포. DB변경없으므로 데이터삭제/역마이그레이션불필요. sw캐시복구는새CACHE버전으로공개셸교체(개인API캐시없음). 앱서명/스토어배포한적없음.
+
+### Claude PR #46 실제 계약으로 화면 재연결
+
+- 작업 중 Claude 서버 PR#46이 생성되어 원문 계약을 확인했다. docs/edu-release-api-contract.md는 Claude 파일과 동일하게 맞췄고, Work의 edu_release_* 제안 호출은 전부 제거했다. 상세 화면 기록은 docs/edu-release-frontend.md.
+- release-data.js: 실제 공개 대학/전형/브리핑/MBTI RPC. release-plans.js: 실제 edu_target_universities 및 updated_at 조건부 저장. release-admin.js: 실제 원장 대학/출처/전형/변경·브리핑·MBTI 관리 RPC. DB/서버권한 파일 수정 없음.
+- 이전 가상 서버 규격 대신 PR#46 응답에 맞춘 tests/release-fixture-sdk.cjs 사용. 운영 콘텐츠를 가상 데이터로 채우지 않는다.
+- 대학별 일정/일반 학습자료/회원 관리 API는 #46에 없으므로 미연동을 명시. 콘텐츠 이전·원장 승인·운영 마이그레이션은 아직 실행하지 않음.
+
+### 최종 Work 후보 정리
+
+- 화면 PR#45는 Claude#46 실제 계약에 맞춰 연결했다. 대학별 월간 일정도 공개 전형의 논술·면접일에서 표시하며 시행계획/모집요강 단계를 구분한다. 일반 학습자료/회원 관리/서비스 통계만 미연동 상태다.
+- 최신 실제 계약 화면 코드 검사: CI49121148026에서 Chromium·WebKit, 기존 PostgreSQL16·17 모두 통과. 원장 MBTI 구조 보존/충돌 입력 유지, 목표 대학 저장/재로딩, 대학별 달력 검사 포함. Claude 서버#46의 CI49118341695도 성공을 확인했다.
+- 출시 준비 PR#47의 최초 코드 CI49119833431에서 웹빌드/양플랫폼sync/단위검사/의존성감사 및 Chromium·WebKit 통과. 이후 #45 최신 화면을 개발 브랜치에서 통합하고 새 모듈을 빌드 허용목록에 추가해 최종 검사한다.
+- app.js와 edu-sso.js의 SDK import만2.50.0으로 일치시켰다. 인증/PKCE/권한 로직 변경 없음. 두 엔트리의 SDK를 네이티브 웹 자산에 로컬 번들한다.
+- 실제 main/운영DB/기존학원/정식Pages/스토어제출은 변경하지 않았다. 최종 적용 및 미완료 항목은 docs/release/CLAUDE_HANDOFF.md, STORE_READINESS.md 참조.

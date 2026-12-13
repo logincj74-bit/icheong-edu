@@ -153,6 +153,12 @@ export function createClient(url,key,options){
           async match(fields){writeGoals(readGoals().filter(row=>!matches(row,fields)));return {}}
         };
       }
+      if(name==='edu_target_universities'){
+        const read=()=>JSON.parse(localStorage.getItem('mock-targets')||'[]');let filters={},op='read',values;
+        const matches=r=>Object.entries(filters).every(([k,v])=>r[k]===v);
+        const execute=()=>{let rows=read(),selected=rows.filter(matches);if(op==='insert'){const row={...values,user_id:user?.id,id:'target-'+Date.now(),updated_at:new Date().toISOString()};rows.push(row);selected=[row];}if(op==='update'){for(const row of selected)Object.assign(row,values,{updated_at:new Date().toISOString()});}if(op==='delete')rows=rows.filter(r=>!matches(r));localStorage.setItem('mock-targets',JSON.stringify(rows));return {data:selected,error:null};};
+        const q={select(){return this},eq(k,v){filters[k]=v;return this},order(){return this},insert(v){op='insert';values=v;return this},update(v){op='update';values=v;return this},delete(){op='delete';return this},async maybeSingle(){const r=execute();return {data:r.data[0]||null,error:null}},then(resolve){return Promise.resolve(execute()).then(resolve)}};return q;
+      }
       if(name==='edu_favorites'){
         let filters={},mode='read';const read=()=>JSON.parse(localStorage.getItem('mock-favorites')||'[]');
         const q={select(){return this},eq(k,v){filters[k]=v;return this},order(){return this},delete(){mode='delete';return this},

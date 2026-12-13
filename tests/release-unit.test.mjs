@@ -14,6 +14,20 @@ test('official source links reject active content, credentials and malformed URL
 });
 test('native web bundle contains no tests, SQL, fixture SDK or secret keys',()=>{
  const files=readdirSync('dist');assert(!files.includes('supabase'));assert(!files.includes('tests'));assert(!files.some(p=>p.includes('fixture')));
- const app=readFileSync('dist/app.js','utf8');assert(app.includes('./assets/supabase-sdk.js'));assert(!app.includes('https://cdn.jsdelivr.net/'));
+ for(const entry of ['app.js','edu-sso.js']){const code=readFileSync('dist/'+entry,'utf8');assert(code.includes('./assets/supabase-sdk.js'));assert(!code.includes('https://cdn.jsdelivr.net/'));}
  for(const file of files.filter(x=>x.endsWith('.js')))assert(!readFileSync('dist/'+file,'utf8').includes('service_role'));
+});
+
+test('built application has every local module dependency',async()=>{
+ const {existsSync}=await import('node:fs');const {resolve,dirname}=await import('node:path');
+ for(const file of readdirSync('dist').filter(f=>f.endsWith('.js'))){const text=readFileSync('dist/'+file,'utf8');for(const match of text.matchAll(/(?:from\s*|import\s*\()(['"])(\.\/[^'"]+)\1/g)){const target=match[2].split('?')[0];assert(existsSync(resolve(dirname('dist/'+file),target)),file+' missing '+target);}}
+});
+
+test('offline worker excludes private API and authentication callback caching',async()=>{
+ const {runInNewContext}=await import('node:vm');const events={},puts=[],matches=[];
+ const context={self:{registration:{scope:'https://pilot.invalid/icheong-edu/'},addEventListener:(name,fn)=>events[name]=fn},URL,Response,caches:{open:async()=>({put:(req)=>puts.push(req.url)}),match:async url=>{matches.push(String(url));return new Response('offline');}},fetch:async()=>{throw Error('offline')}};
+ runInNewContext(readFileSync('sw.js','utf8'),context);
+ let response;events.fetch({request:{url:'https://atgduegsperebglquevq.supabase.co/rest/v1/edu_scores',method:'GET',mode:'cors'},respondWith:p=>response=p});assert.equal(response,undefined);
+ events.fetch({request:{url:'https://pilot.invalid/icheong-edu/sso.html?code=synthetic-only',method:'GET',mode:'navigate'},respondWith:p=>response=p});await response;
+ assert.deepEqual(puts,[]);assert(matches.every(url=>url.endsWith('/offline.html')));
 });
