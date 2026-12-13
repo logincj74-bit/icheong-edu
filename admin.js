@@ -218,6 +218,7 @@ export function setupAdmin(db, el, refreshRecords) {
     closeEditor();
     panel.hidden = true;
     list.replaceChildren();
+    el('oneIdAccount')?.replaceChildren();
     status.textContent = '';
     offset = 0;
     if (!account || typeof db.rpc !== 'function') return;
@@ -225,6 +226,13 @@ export function setupAdmin(db, el, refreshRecords) {
       const response = await db.rpc('edu_admin_context');
       if (current !== version || owner !== account || response.error || response.data?.is_admin !== true) return;
       panel.hidden = false;
+      // ICHEONG ONE ID 계정 설정: 중앙 서버가 통합 관리자로 확인한 경우에만 표시 (실패해도 관리 화면은 그대로)
+      if (window.IcheongOneId && el('oneIdAccount')) {
+        window.IcheongOneId.mountAccount(el('oneIdAccount'), {
+          central: db, service: 'edu', redirectTo: location.origin + location.pathname,
+          onLogout: async () => el('logout')?.click(),
+        }).then(box => { if (box && owner !== account) box.remove(); }).catch(() => {});
+      }
       await load();
     } catch {
       if (current === version) panel.hidden = true;

@@ -170,7 +170,7 @@ do $$ begin
 end $$;
 
 -- 4. 관리자: 휴지통·복원 시 체제 보존, 수정 RPC -----------------------------------------
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
 declare i uuid := (select id from public.edu_exams where curriculum = 'integrated' and title like '3월%');
         s uuid := (select id from public.edu_exams where curriculum = 'selective');

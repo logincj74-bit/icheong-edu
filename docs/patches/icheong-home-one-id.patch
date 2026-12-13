@@ -1,0 +1,627 @@
+From 4da6cf0e7c203e13af3dd1c9c91d85f2e673ae0f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 13 Dec 2026 03:16:40 +0000
+Subject: [PATCH] Add ICHEONG ONE ID account settings to the homepage admin
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 계정 설정 button next to logout: shared ICHEONG ONE ID panel (name, email, connected services,
+  password change with re-authentication, other-device sign-out, Trip admin session revoke, retry)
+- Password reset links now return to /admin/ and finish with the same cleanup steps
+- home_private.is_admin requires a live auth.sessions row for the token (migration 20261214130000)
+- Tests: home_one_id_test.sql, browser checks for owner/member
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01NjsWwiEcjRNKEwnVyyS9xd
+---
+ .github/workflows/home-check.yml              |   2 +
+ admin/admin.js                                |  32 +-
+ admin/icheong-one-id.css                      |  24 ++
+ admin/icheong-one-id.js                       | 276 ++++++++++++++++++
+ admin/index.html                              |   6 +-
+ .../20261214130000_home_one_id_session.sql    |  19 ++
+ supabase/tests/concurrent_home.sh             |   4 +-
+ supabase/tests/home_one_id_test.sql           |  45 +++
+ supabase/tests/home_stub.sql                  |   9 +
+ supabase/tests/home_test.sql                  |   4 +-
+ tests/browser.cjs                             |  15 +-
+ 11 files changed, 423 insertions(+), 13 deletions(-)
+ create mode 100644 admin/icheong-one-id.css
+ create mode 100644 admin/icheong-one-id.js
+ create mode 100644 supabase/migrations/20261214130000_home_one_id_session.sql
+ create mode 100644 supabase/tests/home_one_id_test.sql
+
+diff --git a/.github/workflows/home-check.yml b/.github/workflows/home-check.yml
+index 283a112..231b809 100644
+--- a/.github/workflows/home-check.yml
++++ b/.github/workflows/home-check.yml
+@@ -42,5 +42,7 @@ jobs:
+       - run: psql -v ON_ERROR_STOP=1 -f supabase/tests/home_stub.sql
+       - run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001512_home_content_management.sql
+       - run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213020000_home_safe_updates.sql
++      - run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214130000_home_one_id_session.sql
+       - run: psql -v ON_ERROR_STOP=1 -f supabase/tests/home_test.sql
++      - run: psql -v ON_ERROR_STOP=1 -f supabase/tests/home_one_id_test.sql
+       - run: bash supabase/tests/concurrent_home.sh
+diff --git a/admin/admin.js b/admin/admin.js
+index abfe44a..778dafe 100644
+--- a/admin/admin.js
++++ b/admin/admin.js
+@@ -116,8 +116,10 @@ async function authenticate() {
+   // Remove previously rendered private preview and image URLs on account changes.
+   el('previewFrame').src = '/?admin-preview=1';
+   el('draftImage').removeAttribute('src'); el('publicImage').removeAttribute('src');
++  el('oneIdHost').replaceChildren(); el('oneIdHost').hidden = true; el('accountSettings').setAttribute('aria-expanded', 'false');
+   const {data: {user}} = await db.auth.getUser();
+   if (revision !== generation) return;
++  if (!el('recoveryHost').hidden) return;  // 비밀번호 찾기 링크로 들어온 경우 새 비밀번호 설정을 먼저
+   el('loginPanel').hidden = !!user;
+   if (!user) return;
+   try {
+@@ -148,10 +150,34 @@ el('eye').onclick = () => {
+   el('password').type = showing ? 'text' : 'password'; el('eye').setAttribute('aria-pressed', String(showing));
+   el('eye').setAttribute('aria-label', showing ? '비밀번호 숨기기' : '비밀번호 표시');
+ };
++// ICHEONG ONE ID: 비밀번호 찾기 메일은 이 관리자 화면으로 돌아와 새 비밀번호를 정한다(세 서비스 공용 중앙 계정).
++const adminUrl = location.origin + '/admin/';
+ el('recover').onclick = async () => {
+   if (!el('email').reportValidity()) return;
+-  const {error} = await db.auth.resetPasswordForEmail(el('email').value.trim(), {redirectTo: 'https://logincj74-bit.github.io/icheong-edu/'});
+-  say(error ? error.message : '비밀번호 재설정 메일을 요청했습니다. 메일 링크의 Edu 화면에서 변경한 뒤 이 관리자 화면으로 돌아오세요.');
++  const {error} = await db.auth.resetPasswordForEmail(el('email').value.trim(), {redirectTo: adminUrl});
++  say(error ? error.message : '등록된 관리자 계정이라면 비밀번호 재설정 메일을 보냈습니다. 메일의 링크에서 새 비밀번호를 정하면 이청닷컴·이청 Edu·이청 Trip 모두 적용됩니다.');
++};
++function showRecovery() {
++  if (!window.IcheongOneId || !el('recoveryHost').hidden) return;
++  el('loginPanel').hidden = true; el('workspace').hidden = true;
++  el('recoveryHost').hidden = false; el('recoveryHost').replaceChildren();
++  window.IcheongOneId.mountRecovery(el('recoveryHost'), {central: db, redirectTo: adminUrl});
++  const done = document.createElement('button');
++  done.type = 'button'; done.className = 'secondary'; done.textContent = '관리 화면으로 이동';
++  done.onclick = () => location.replace(adminUrl);
++  el('recoveryHost').append(done);
++}
++// ICHEONG ONE ID 계정 설정: 로그아웃 옆 버튼으로 열고 닫는다. 중앙 서버가 통합 관리자로 확인한 경우에만 내용을 그린다.
++el('accountSettings').onclick = async () => {
++  const host = el('oneIdHost'), open = host.hidden;
++  host.hidden = !open; el('accountSettings').setAttribute('aria-expanded', String(open));
++  if (!open || host.childElementCount || !window.IcheongOneId) return;
++  const box = await window.IcheongOneId.mountAccount(host, {
++    central: db, service: 'home', redirectTo: adminUrl,
++    onLogout: async () => el('logout').click(),
++  }).catch(() => null);
++  if (!box) { host.hidden = true; el('accountSettings').setAttribute('aria-expanded', 'false'); say('계정 설정을 불러오지 못했습니다. 다시 로그인해 주세요.'); }
++  else box.scrollIntoView({block: 'nearest'});
+ };
+ el('logout').onclick = () => action(async () => {
+   if (!warn()) return;
+@@ -282,5 +308,5 @@ for (const button of document.querySelectorAll('[data-panel]')) button.onclick=a
+ };
+ window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
+ document.querySelector('header a').onclick=event=>{if(!warn())event.preventDefault();};
+-db.auth.onAuthStateChange(event=>{if(['SIGNED_OUT','USER_DELETED'].includes(event))setTimeout(authenticate,0);});
++db.auth.onAuthStateChange(event=>{if(event==='PASSWORD_RECOVERY')showRecovery();else if(['SIGNED_OUT','USER_DELETED'].includes(event))setTimeout(authenticate,0);});
+ authenticate();
+diff --git a/admin/icheong-one-id.css b/admin/icheong-one-id.css
+new file mode 100644
+index 0000000..52aa531
+--- /dev/null
++++ b/admin/icheong-one-id.css
+@@ -0,0 +1,24 @@
++/* ICHEONG ONE ID 공통 계정 설정 (이청닷컴·이청 Edu·이청 Trip 같은 파일) */
++.one-id{box-sizing:border-box;max-width:560px;margin:16px auto;padding:20px;border:1px solid #d9dee8;border-radius:16px;background:#fff;color:#1b2333;font-size:16px;line-height:1.5}
++.one-id *{box-sizing:border-box}
++.one-id-brand{margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:.12em;color:#1d4ed8}
++.one-id h2{margin:0 0 12px;font-size:20px}
++.one-id h3{margin:16px 0 8px;font-size:16px}
++.one-id-info{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
++.one-id-info dt{color:#5b6475}.one-id-info dd{margin:0;font-weight:600;overflow-wrap:anywhere}
++.one-id-services{list-style:none;margin:0;padding:0;display:grid;gap:6px}
++.one-id-services li{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;background:#f4f6fa}
++.one-id-services span{color:#5b6475;font-size:14px}
++.one-id-field{display:grid;gap:4px;margin:10px 0;font-weight:600}
++.one-id input{width:100%;min-height:44px;padding:8px 12px;border:1px solid #b9c1d0;border-radius:10px;font:inherit}
++.one-id-pw{display:flex;gap:6px}.one-id-pw input{flex:1}
++.one-id button{min-height:44px;padding:8px 14px;border:1px solid #1d4ed8;border-radius:10px;background:#1d4ed8;color:#fff;font:inherit;font-weight:600;cursor:pointer}
++.one-id button[data-eye],.one-id button[data-one-id="forgot"],.one-id button[data-one-id="logout"]{background:#fff;color:#1d4ed8}
++.one-id button[data-one-id="logout"]{border-color:#c62828;color:#c62828}
++.one-id-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
++.one-id-hint{color:#5b6475;font-size:14px}
++.one-id [data-one-id-note]{min-height:1.5em;margin:12px 0 0;font-weight:600}
++.one-id [data-kind="ok"]{color:#1b7a3a}.one-id [data-kind="error"]{color:#c62828}.one-id [data-kind="warn"]{color:#a15c00}
++.one-id[aria-busy="true"] button{opacity:.6;pointer-events:none}
++@media (prefers-color-scheme:dark){.one-id{background:#141a24;color:#e8ecf3;border-color:#2c3646}.one-id-services li{background:#1d2532}.one-id input{background:#0f141c;color:inherit;border-color:#3a465a}.one-id button[data-eye],.one-id button[data-one-id="forgot"],.one-id button[data-one-id="logout"]{background:transparent}}
++.one-id [hidden]{display:none!important}
+diff --git a/admin/icheong-one-id.js b/admin/icheong-one-id.js
+new file mode 100644
+index 0000000..a783531
+--- /dev/null
++++ b/admin/icheong-one-id.js
+@@ -0,0 +1,276 @@
++// ICHEONG ONE ID — 이청 통합 관리자 계정 설정 (이청닷컴·이청 Edu·이청 Trip 공통 화면)
++// 세 저장소에 같은 파일을 둔다. 바꿀 때는 세 곳을 함께 바꾼다.
++// - 비밀번호는 중앙 인증 서버(atgduegsperebglquevq) 한 곳에만 있다. 이 파일은 비밀번호를 저장·기록하지 않는다.
++// - 비밀번호 변경: 현재 비밀번호로 재인증 → (필요하면 메일 인증 코드) → 변경 → 다른 기기 중앙 세션 폐기
++//   → Trip 관리자 세션 폐기 → (Trip 화면이면) 이 기기 Trip 세션 다시 연결.
++//   변경 뒤 단계가 실패하면 "부분 완료"로 표시하고, 남은 단계만 다시 시도할 수 있게 기기에 표시를 남긴다(비밀번호·토큰은 남기지 않음).
++// - 관리자 여부·이름은 중앙 서버 함수 icheong_central_session() 결과만 쓴다(메타데이터·이메일로 판단하지 않음).
++(() => {
++  'use strict';
++  const TRIP_FUNCTION = 'https://uuyqhqeautyfveprfjxb.supabase.co/functions/v1/travel-central-admin';
++  const TRIP_KEY = 'sb_publishable__DfDNDrsRdEk1KzveKbpeQ_K_Ie3o55';
++  const MESSAGES = {
++    origin: '허용되지 않은 주소에서 요청했어요.', bad_request: '요청 형식이 올바르지 않아요.',
++    central_session: '통합 로그인이 끝났어요. 다시 로그인해 주세요.', stale_token: '로그인 확인 시간이 지났어요. 다시 시도해 주세요.',
++    revoked_token: '로그인 확인이 만료됐어요. 다시 시도해 주세요.',
++    forbidden: '이 계정은 Trip 운영자로 연결되지 않았거나 관리자 권한이 없어요.', replay: '이미 사용한 로그인 확인이에요. 다시 시도해 주세요.',
++    rate_limited: '잠시 뒤 다시 시도해 주세요. (1시간 20회 제한)', server_error: '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
++  };
++  const STEP_LABEL = { others: '다른 기기의 관리자 로그아웃', trip: '이청 Trip 관리자 세션 종료', rejoin: '이 기기의 Trip 관리자 다시 연결' };
++  const SERVICE_LABEL = { home: '이청닷컴', edu: '이청 Edu', trip: '이청 Trip' };
++  const MIN_LENGTH = 8;
++  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
++  const pendingKey = id => 'icheong-one-id-pending:' + id;
++  const readPending = id => { try { const v = JSON.parse(localStorage.getItem(pendingKey(id)) || 'null'); return Array.isArray(v) ? v.filter(s => s in STEP_LABEL) : []; } catch { return []; } };
++  const writePending = (id, steps) => { try { steps.length ? localStorage.setItem(pendingKey(id), JSON.stringify(steps)) : localStorage.removeItem(pendingKey(id)); } catch {} };
++
++  class OneIdError extends Error { constructor(code) { super(MESSAGES[code] || MESSAGES.server_error); this.code = code; } }
++
++  // 이청닷컴·Edu 화면에서 Trip 관리자 세션을 끝낼 때 (Trip 화면은 앱의 functions.invoke 를 쓴다)
++  async function tripFetch(action, token) {
++    let res;
++    try {
++      res = await fetch(TRIP_FUNCTION, { method: 'POST', headers: { 'content-type': 'application/json', apikey: TRIP_KEY },
++        body: JSON.stringify({ action, central_token: token }) });
++    } catch { throw new OneIdError('server_error'); }
++    let body = {};
++    try { body = await res.json(); } catch {}
++    if (res.ok) return body;
++    throw new OneIdError(body?.error);
++  }
++  const defaultRevokeTrip = token => tripFetch('revoke', token);
++
++  function passwordField(name, label, autocomplete) {
++    return '<label class="one-id-field">' + label + '<span class="one-id-pw"><input name="' + name + '" type="password" autocomplete="' + autocomplete +
++      '" minlength="' + MIN_LENGTH + '" maxlength="72" required><button type="button" data-eye aria-pressed="false" aria-label="비밀번호 표시">표시</button></span></label>';
++  }
++  function wireEyes(box) {
++    box.querySelectorAll('[data-eye]').forEach(button => button.addEventListener('click', () => {
++      const input = button.previousElementSibling, show = input.type === 'password';
++      input.type = show ? 'text' : 'password';
++      button.setAttribute('aria-pressed', String(show));
++      button.setAttribute('aria-label', show ? '비밀번호 숨기기' : '비밀번호 표시');
++      button.textContent = show ? '숨기기' : '표시';
++    }));
++  }
++  function noteOf(box) {
++    const el = box.querySelector('[data-one-id-note]');
++    return (text, kind = 'info') => { el.textContent = text; el.dataset.kind = kind; };
++  }
++  function checkNew(next, again, current) {
++    if (next.length < MIN_LENGTH) return '새 비밀번호는 ' + MIN_LENGTH + '자 이상이어야 해요.';
++    if (next !== again) return '새 비밀번호와 확인 입력이 서로 달라요.';
++    if (current !== undefined && next === current) return '지금과 다른 비밀번호를 입력해 주세요.';
++    return '';
++  }
++  function updateError(error) {
++    const code = error?.code || '';
++    if (code === 'same_password') return '지금과 다른 비밀번호를 입력해 주세요.';
++    if (code === 'weak_password') return '더 길고 예측하기 어려운 비밀번호를 입력해 주세요.';
++    if (code === 'reauthentication_not_valid') return '메일로 받은 인증 코드가 맞지 않거나 만료됐어요.';
++    return '새 비밀번호를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
++  }
++  const needsNonce = error => error?.code === 'reauthentication_needed' || /reauthenticat/i.test(error?.message || '');
++
++  // 비밀번호 변경 뒤 단계 실행. 남은(실패한) 단계 목록을 돌려준다.
++  async function finishSteps(opts, userId, steps) {
++    const { central } = opts;
++    const revokeTrip = opts.revokeTrip || defaultRevokeTrip;
++    const left = [];
++    for (const step of steps) {
++      if (step === 'rejoin' && left.includes('trip')) { left.push(step); continue; }
++      try {
++        if (step === 'others') {
++          const r = await central.auth.signOut({ scope: 'others' });
++          if (r?.error) throw r.error;
++        } else if (step === 'trip') {
++          const { data, error } = await central.auth.refreshSession();
++          if (error || !data?.session) throw new OneIdError('central_session');
++          try { await revokeTrip(data.session.access_token); }
++          catch (e) { if (e?.code !== 'forbidden') throw e; }  // Trip 연결이 없는 관리자: 끝낼 Trip 세션이 없다
++        } else if (step === 'rejoin') {
++          if (opts.rejoin) await opts.rejoin();
++        }
++      } catch { left.push(step); }
++      writePending(userId, [...left, ...steps.slice(steps.indexOf(step) + 1)]);
++    }
++    writePending(userId, left);
++    return left;
++  }
++  const allSteps = opts => ['others', 'trip', ...(opts.rejoin ? ['rejoin'] : [])];
++  function resultText(left) {
++    if (!left.length) return ['비밀번호를 변경했어요. 이청닷컴·이청 Edu·이청 Trip 모두 새 비밀번호로 로그인해요. 다른 기기의 관리자 로그인은 모두 끝났어요.', 'ok'];
++    return ['비밀번호는 변경됐지만 아직 끝나지 않은 단계가 있어요: ' + left.map(s => STEP_LABEL[s]).join(', ') +
++      '. 아래 "남은 단계 다시 시도"를 눌러 주세요.', 'warn'];
++  }
++
++  // 로그인 전 (Trip 운영 화면): 통합 관리자 로그인
++  function mountLogin(host, opts) {
++    const box = document.createElement('section');
++    box.className = 'one-id';
++    box.innerHTML = '<p class="one-id-brand">ICHEONG ONE ID</p><h2>이청 통합 관리자 로그인</h2>' +
++      '<p class="one-id-hint">이청닷컴·이청 Edu·이청 Trip 관리자 계정 하나로 로그인해요. 일반 회원은 기존 로그인을 그대로 쓰세요.</p>' +
++      '<form data-one-id="login"><label class="one-id-field">로그인 이메일<input name="email" type="email" autocomplete="username" required></label>' +
++      passwordField('password', '비밀번호', 'current-password').replace(' minlength="' + MIN_LENGTH + '"', '') +
++      '<div class="one-id-actions"><button type="submit">통합 관리자로 로그인</button><button type="button" data-one-id="forgot">비밀번호 찾기</button></div></form>' +
++      '<p data-one-id-note role="status" aria-live="polite"></p>';
++    host.appendChild(box);
++    wireEyes(box);
++    const note = noteOf(box), form = box.querySelector('[data-one-id="login"]');
++    let busy = false;
++    form.addEventListener('submit', async event => {
++      event.preventDefault();
++      if (busy) return; busy = true; note('확인하고 있어요…');
++      try {
++        const { error } = await opts.central.auth.signInWithPassword({ email: form.email.value.trim(), password: form.password.value });
++        form.password.value = '';
++        if (error) throw new Error('이메일 또는 비밀번호를 확인해 주세요.');
++        if (opts.onLogin) await opts.onLogin();
++        note('로그인했어요.', 'ok');
++      } catch (e) { note(e.message, 'error'); } finally { busy = false; }
++    });
++    box.querySelector('[data-one-id="forgot"]').addEventListener('click', async () => {
++      if (!form.email.reportValidity()) return;
++      await opts.central.auth.resetPasswordForEmail(form.email.value.trim(), { redirectTo: opts.redirectTo || location.origin + location.pathname });
++      note('등록된 관리자 계정이라면 비밀번호 재설정 메일을 보냈어요. 메일의 링크에서 새 비밀번호를 정하면 세 서비스 모두 적용돼요.', 'ok');
++    });
++    return box;
++  }
++
++  // 관리자 계정 설정
++  async function mountAccount(host, opts) {
++    const { central, service } = opts;
++    const box = document.createElement('section');
++    box.className = 'one-id';
++    box.dataset.oneId = 'account';
++    host.appendChild(box);
++    const { data: s } = await central.auth.getSession();
++    const user = s?.session?.user;
++    if (!user) { box.remove(); return null; }
++    let who = null;
++    try { const r = await central.rpc('icheong_central_session'); who = r.error ? null : r.data; } catch { who = null; }
++    if (!who?.one_id_admin) { box.remove(); return null; }  // 관리자가 아니면 아무것도 보이지 않는다
++    const services = [['home', who.home_admin], ['edu', who.edu_admin], ['trip', service === 'trip' ? true : null]]
++      .map(([k, on]) => '<li data-service="' + k + '">' + esc(SERVICE_LABEL[k]) + ' <span>' + (on === true ? '연결됨' : on === false ? '권한 없음' : 'Trip 운영자 연결 시') + '</span></li>').join('');
++    box.innerHTML = '<p class="one-id-brand">ICHEONG ONE ID</p><h2>계정 설정</h2>' +
++      '<dl class="one-id-info"><dt>관리자 이름</dt><dd data-one-id="name">' + esc(who.display_name || '원장') + '</dd>' +
++      '<dt>로그인 이메일</dt><dd data-one-id="email">' + esc(user.email) + '</dd></dl>' +
++      '<h3>연결된 서비스</h3><ul class="one-id-services">' + services + '</ul>' +
++      '<div data-one-id="pending" hidden><button type="button" data-one-id="retry">남은 단계 다시 시도</button></div>' +
++      '<form data-one-id="password"><h3>비밀번호 변경</h3>' +
++      passwordField('current', '현재 비밀번호', 'current-password') +
++      passwordField('next', '새 비밀번호 (' + MIN_LENGTH + '자 이상)', 'new-password') +
++      passwordField('again', '새 비밀번호 확인', 'new-password') +
++      '<label class="one-id-field" data-one-id="nonce-field" hidden>메일로 받은 인증 코드<input name="nonce" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>' +
++      '<div class="one-id-actions"><button type="submit">비밀번호 변경</button><button type="button" data-one-id="forgot">비밀번호 찾기</button></div></form>' +
++      '<p class="one-id-hint">어느 서비스에서 바꾸든 이청닷컴·이청 Edu·이청 Trip 모두 새 비밀번호를 써요. 변경하면 이 기기를 뺀 모든 기기의 관리자 로그인이 끝나요.</p>' +
++      '<p data-one-id-note role="status" aria-live="polite"></p>' +
++      '<div class="one-id-actions"><button type="button" data-one-id="logout">로그아웃</button></div>';
++    wireEyes(box);
++    const note = noteOf(box), form = box.querySelector('[data-one-id="password"]');
++    const pendingBox = box.querySelector('[data-one-id="pending"]'), nonceField = box.querySelector('[data-one-id="nonce-field"]');
++    const showPending = () => {
++      const left = readPending(user.id);
++      pendingBox.hidden = !left.length;
++      if (left.length) note(resultText(left)[0], 'warn');
++    };
++    showPending();
++    let busy = false;
++    const run = async fn => { if (busy) return; busy = true; box.setAttribute('aria-busy', 'true'); try { await fn(); } finally { busy = false; box.removeAttribute('aria-busy'); } };
++
++    form.addEventListener('submit', event => { event.preventDefault(); run(async () => {
++      const bad = checkNew(form.next.value, form.again.value, form.current.value);
++      if (bad) { note(bad, 'error'); return; }
++      const needCode = !nonceField.hidden;
++      if (needCode && !form.nonce.value.trim()) { note('메일로 받은 인증 코드를 입력해 주세요.', 'error'); return; }
++      note('변경하고 있어요…');
++      if (!needCode) {
++        const re = await central.auth.signInWithPassword({ email: user.email, password: form.current.value });
++        if (re.error) { note('현재 비밀번호가 맞지 않아요.', 'error'); return; }
++      }
++      const attrs = { password: form.next.value };
++      if (needCode) attrs.nonce = form.nonce.value.trim();
++      const up = await central.auth.updateUser(attrs);
++      if (up.error) {
++        if (needsNonce(up.error) && !needCode) {
++          const sent = await central.auth.reauthenticate();
++          nonceField.hidden = false;
++          note(sent?.error ? '인증 코드를 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.' : '보안 설정에 따라 로그인 이메일로 인증 코드를 보냈어요. 코드를 입력하고 다시 "비밀번호 변경"을 눌러 주세요.', sent?.error ? 'error' : 'info');
++          return;
++        }
++        note(updateError(up.error), 'error'); return;
++      }
++      form.reset(); nonceField.hidden = true;
++      writePending(user.id, allSteps(opts));
++      note('비밀번호를 바꿨어요. 다른 기기의 로그인을 정리하고 있어요…');
++      const left = await finishSteps(opts, user.id, allSteps(opts));
++      pendingBox.hidden = !left.length;
++      note(...resultText(left));
++    }); });
++    box.querySelector('[data-one-id="retry"]').addEventListener('click', () => run(async () => {
++      note('남은 단계를 다시 진행하고 있어요…');
++      const left = await finishSteps(opts, user.id, readPending(user.id));
++      pendingBox.hidden = !left.length;
++      note(...resultText(left));
++    }));
++    box.querySelector('[data-one-id="forgot"]').addEventListener('click', () => run(async () => {
++      const r = await central.auth.resetPasswordForEmail(user.email, { redirectTo: opts.redirectTo || location.origin + location.pathname });
++      note(r?.error ? '메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.' : '비밀번호 재설정 메일을 보냈어요. 메일의 링크에서 새 비밀번호를 정하면 세 서비스 모두 적용돼요.', r?.error ? 'error' : 'ok');
++    }));
++    box.querySelector('[data-one-id="logout"]').addEventListener('click', () => run(async () => {
++      if (opts.onLogout) await opts.onLogout();
++      else await central.auth.signOut({ scope: 'local' });
++    }));
++    return box;
++  }
++
++  // 비밀번호 찾기 메일의 링크로 들어온 경우(복구 세션): 새 비밀번호 설정 후 같은 정리 단계를 진행
++  function mountRecovery(host, opts) {
++    const box = document.createElement('section');
++    box.className = 'one-id';
++    box.dataset.oneId = 'recovery';
++    box.innerHTML = '<p class="one-id-brand">ICHEONG ONE ID</p><h2>새 비밀번호 설정</h2>' +
++      '<form data-one-id="recover">' + passwordField('next', '새 비밀번호 (' + MIN_LENGTH + '자 이상)', 'new-password') +
++      passwordField('again', '새 비밀번호 확인', 'new-password') +
++      '<div class="one-id-actions"><button type="submit">새 비밀번호 저장</button></div></form>' +
++      '<div data-one-id="pending" hidden><button type="button" data-one-id="retry">남은 단계 다시 시도</button></div>' +
++      '<p data-one-id-note role="status" aria-live="polite"></p>';
++    host.appendChild(box);
++    wireEyes(box);
++    const note = noteOf(box), form = box.querySelector('form'), pendingBox = box.querySelector('[data-one-id="pending"]');
++    let busy = false, userId = null;
++    const finish = async steps => { const left = await finishSteps(opts, userId, steps); pendingBox.hidden = !left.length; note(...resultText(left)); };
++    form.addEventListener('submit', async event => {
++      event.preventDefault(); if (busy) return;
++      const bad = checkNew(form.next.value, form.again.value);
++      if (bad) { note(bad, 'error'); return; }
++      busy = true;
++      try {
++        const up = await opts.central.auth.updateUser({ password: form.next.value });
++        if (up.error) { note(updateError(up.error), 'error'); return; }
++        userId = up.data?.user?.id || null;
++        form.reset(); form.hidden = true;
++        // 관리자가 아니면 Trip 단계 없이 다른 기기 로그아웃만
++        let admin = false;
++        try { const r = await opts.central.rpc('icheong_central_session'); admin = !r.error && r.data?.one_id_admin === true; } catch {}
++        const steps = admin ? allSteps(opts) : ['others'];
++        if (userId) writePending(userId, steps);
++        await finish(steps);
++      } finally { busy = false; }
++    });
++    box.querySelector('[data-one-id="retry"]').addEventListener('click', async () => { if (busy || !userId) return; busy = true; try { await finish(readPending(userId)); } finally { busy = false; } });
++    return box;
++  }
++
++  // 기존 "비밀번호 찾기" 화면(Edu 등)에서 새 비밀번호를 저장한 직후, 그 계정이 통합 관리자일 때만 Trip 관리자 세션을 끝낸다.
++  // 돌려주는 값: 'skipped'(관리자 아님) | 'done' | 'failed'(다음 로그인 때 계정 설정에서 다시 시도하도록 표시를 남김)
++  async function revokeTripIfAdmin(central, revokeTrip = defaultRevokeTrip) {
++    let who = null;
++    try { const r = await central.rpc('icheong_central_session'); who = r.error ? null : r.data; } catch {}
++    if (!who?.one_id_admin) return 'skipped';
++    const left = await finishSteps({ central, revokeTrip }, who.user_id, ['trip']);
++    return left.length ? 'failed' : 'done';
++  }
++
++  window.IcheongOneId = { revokeTripIfAdmin, mountLogin, mountAccount, mountRecovery, tripFetch, MESSAGES, OneIdError, _finishSteps: finishSteps, _readPending: readPending };
++})();
+diff --git a/admin/index.html b/admin/index.html
+index 752f81f..3f43ac6 100644
+--- a/admin/index.html
++++ b/admin/index.html
+@@ -4,9 +4,11 @@
+ <header><a href="/">← 홈페이지로 돌아가기</a><h1>이청닷컴 총괄 관리</h1></header>
+ <section id="loginPanel"><h2>이청닷컴 관리자 로그인</h2><p>홈페이지의 콘텐츠와 공개 설정을 관리합니다.</p>
+ <form id="loginForm"><label>이메일<input id="email" type="email" autocomplete="username" required></label><label for="password">비밀번호</label><div class="password"><input id="password" type="password" autocomplete="current-password" required><button type="button" id="eye" aria-label="비밀번호 표시" aria-pressed="false">◉</button></div><div class="actions"><button>로그인</button><button type="button" id="recover" class="secondary">비밀번호 찾기</button></div></form></section>
++<section id="recoveryHost" hidden aria-label="새 비밀번호 설정"></section>
+ <p id="status" role="status" aria-live="polite"></p>
+ <div id="workspace" hidden>
+-<section><p id="identity"></p><p id="timestamps"></p><div class="actions"><a href="/" target="_blank" rel="noopener">홈페이지 보기 ↗</a><button id="reload" class="secondary">최신 초안 불러오기</button><button id="logout" class="secondary">로그아웃</button></div></section>
++<section><p id="identity"></p><p id="timestamps"></p><div class="actions"><a href="/" target="_blank" rel="noopener">홈페이지 보기 ↗</a><button id="reload" class="secondary">최신 초안 불러오기</button><button id="accountSettings" class="secondary" aria-expanded="false" aria-controls="oneIdHost">계정 설정</button><button id="logout" class="secondary">로그아웃</button></div></section>
++<section id="oneIdHost" hidden aria-label="ICHEONG ONE ID 계정 설정"></section>
+ <nav aria-label="관리 메뉴"><button data-panel="basic">기본정보</button><button data-panel="background">배경 관리</button><button data-panel="services">서비스 관리</button><button data-panel="history">변경 이력</button></nav>
+ <form id="editor">
+ <section data-section="basic"><h2>기본정보</h2><label>홈페이지 대표 명칭<input name="brand" maxlength="60" required></label><label>홈페이지 소개 제목<input name="introTitle" maxlength="120"></label><label>홈페이지 소개 문구<textarea name="introBody" rows="8" maxlength="2000"></textarea></label><label>문의 이메일<input name="contactEmail" type="email" maxlength="254" required></label></section>
+@@ -16,4 +18,4 @@
+ <section class="savebar"><p id="dirty" role="status"></p><label>변경 메모<input name="memo" maxlength="500" placeholder="이번 공개에서 바꾼 내용"></label><div class="actions"><button type="button" id="preview" class="secondary">미리보기</button><button type="submit">초안 저장</button><button type="button" id="publish">공개 반영</button></div></section>
+ </form>
+ <section id="previewPanel" hidden><h2>홈페이지 미리보기</h2><p id="historyPreview"></p><div class="actions"><label>화면 크기<select id="previewSize"><option value="390">휴대폰</option><option value="768">태블릿</option><option value="1280">데스크톱</option></select></label><label>비교 화면<select id="previewSource"><option value="draft">수정 중인 화면</option><option value="public">현재 공개 화면</option></select></label><button id="continueEdit" class="secondary">편집 계속하기</button></div><div class="frame-scroll"><iframe id="previewFrame" title="관리자 전용 홈페이지 미리보기" src="/?admin-preview=1"></iframe></div></section>
+-</div></main><script type="module" src="admin.js?v=1.0.2"></script></body></html>
++</div></main><link rel="stylesheet" href="icheong-one-id.css?v=1"><script src="icheong-one-id.js?v=1"></script><script type="module" src="admin.js?v=1.0.3"></script></body></html>
+diff --git a/supabase/migrations/20261214130000_home_one_id_session.sql b/supabase/migrations/20261214130000_home_one_id_session.sql
+new file mode 100644
+index 0000000..3e0ec82
+--- /dev/null
++++ b/supabase/migrations/20261214130000_home_one_id_session.sql
+@@ -0,0 +1,19 @@
++-- ICHEONG ONE ID: 이청닷컴 관리자 권한에 "살아 있는 로그인 세션" 조건 추가
++-- 전제: main 85cb13a 기준 (home_content_management, home_safe_updates, home_jpeg_support 적용 완료). 기존 마이그레이션은 다시 실행하지 않는다.
++-- Supabase 는 auth.sessions 행을 지워도(로그아웃·비밀번호 변경 후 다른 기기 로그아웃) 이미 발급된 access token 을 만료 전까지 받아 준다.
++-- 그래서 관리자 판단(home_private.is_admin)에 토큰의 session_id 가 아직 auth.sessions 에 있는지를 더한다.
++-- home_private.is_admin 을 쓰는 모든 관리자 RPC·home_admin_context·home-image Edge Function 권한 확인에 함께 적용된다.
++-- 활성(active) 관리자만 허용하는 기존 조건은 그대로. 이메일·메타데이터는 쓰지 않는다. 표·RLS·권한 변경 없음.
++-- 되돌리기:
++--   create or replace function home_private.is_admin() returns boolean language sql stable security definer set search_path='' as $f$
++--   select exists(select 1 from public.home_admins where user_id=auth.uid() and active); $f$;
++begin;
++create or replace function home_private.is_admin() returns boolean
++language sql stable security definer set search_path='' as $$
++select exists(select 1 from public.home_admins where user_id=auth.uid() and active)
++   and exists(select 1 from auth.sessions s join auth.users u on u.id = s.user_id
++              where s.user_id = auth.uid() and coalesce(u.is_anonymous, false) = false
++                and s.id::text = coalesce(auth.jwt() ->> 'session_id', '')
++                and (s.not_after is null or s.not_after > now()));
++$$;
++commit;
+diff --git a/supabase/tests/concurrent_home.sh b/supabase/tests/concurrent_home.sh
+index 3828f2a..4edb6d9 100644
+--- a/supabase/tests/concurrent_home.sh
++++ b/supabase/tests/concurrent_home.sh
+@@ -7,7 +7,7 @@ SQL
+ psql -v ON_ERROR_STOP=1 > /tmp/home-a.log 2>&1 <<'SQL' &
+ begin;
+ set local role authenticated;
+-set local request.jwt.claims='{"sub":"33333333-3333-3333-3333-333333333333"}';
++set local request.jwt.claims='{"sub":"33333333-3333-3333-3333-333333333333","session_id":"33333333-3333-3333-3333-333333333333"}';
+ select public.home_admin_save((public.home_admin_read()->'config'),1);
+ select pg_sleep(2);
+ commit;
+@@ -17,7 +17,7 @@ sleep 0.5
+ if psql -v ON_ERROR_STOP=1 > /tmp/home-b.log 2>&1 <<'SQL'
+ begin;
+ set local role authenticated;
+-set local request.jwt.claims='{"sub":"33333333-3333-3333-3333-333333333333"}';
++set local request.jwt.claims='{"sub":"33333333-3333-3333-3333-333333333333","session_id":"33333333-3333-3333-3333-333333333333"}';
+ select public.home_admin_publish(1,'stale publication');
+ commit;
+ SQL
+diff --git a/supabase/tests/home_one_id_test.sql b/supabase/tests/home_one_id_test.sql
+new file mode 100644
+index 0000000..6366342
+--- /dev/null
++++ b/supabase/tests/home_one_id_test.sql
+@@ -0,0 +1,45 @@
++-- ICHEONG ONE ID: 이청닷컴 관리자 권한의 세션·활성 검사 (테스트 DB 전용)
++\set ON_ERROR_STOP on
++insert into auth.users(id) values ('44444444-4444-4444-4444-444444444444'), ('55555555-5555-5555-5555-555555555555');
++insert into public.home_admins(user_id, display_name) values ('44444444-4444-4444-4444-444444444444', '원장');
++insert into auth.sessions(id, user_id, not_after) values
++  ('44444444-0000-0000-0000-000000000002', '44444444-4444-4444-4444-444444444444', now() - interval '1 minute');
++set role authenticated;
++-- 살아 있는 세션: 관리자
++set request.jwt.claims='{"sub":"44444444-4444-4444-4444-444444444444","session_id":"44444444-4444-4444-4444-444444444444"}';
++do $$ begin assert (public.home_admin_context()->>'is_admin')::boolean, '원장 세션'; end $$;
++-- 폐기(없음)·만료·남의 세션·session_id 없음: 관리자 아님, 관리자 RPC 거부
++do $$
++declare c text;
++begin
++  foreach c in array array[
++    '{"sub":"44444444-4444-4444-4444-444444444444","session_id":"44444444-0000-0000-0000-0000000000ff"}',
++    '{"sub":"44444444-4444-4444-4444-444444444444","session_id":"44444444-0000-0000-0000-000000000002"}',
++    '{"sub":"44444444-4444-4444-4444-444444444444","session_id":"55555555-5555-5555-5555-555555555555"}',
++    '{"sub":"44444444-4444-4444-4444-444444444444"}'] loop
++    perform set_config('request.jwt.claims', c, true);
++    assert not (public.home_admin_context()->>'is_admin')::boolean, '세션 거부: ' || c;
++    begin perform public.home_admin_read(); raise exception 'FAIL 관리자 읽기 %', c;
++    exception when insufficient_privilege then null; end;
++  end loop;
++end $$;
++reset role;
++-- 비활성 관리자: 살아 있는 세션이어도 거부
++update public.home_admins set active = false where user_id = '44444444-4444-4444-4444-444444444444';
++set role authenticated;
++set request.jwt.claims='{"sub":"44444444-4444-4444-4444-444444444444","session_id":"44444444-4444-4444-4444-444444444444"}';
++do $$ begin
++  assert not (public.home_admin_context()->>'is_admin')::boolean, '비활성 관리자';
++  begin perform public.home_admin_read(); raise exception 'FAIL 비활성 관리자 읽기'; exception when insufficient_privilege then null; end;
++end $$;
++reset role;
++-- 다른 기기 로그아웃(세션 삭제) 뒤 그 토큰 거부
++update public.home_admins set active = true where user_id = '44444444-4444-4444-4444-444444444444';
++delete from auth.sessions where id = '44444444-4444-4444-4444-444444444444';
++set role authenticated;
++do $$ begin
++  assert not (public.home_admin_context()->>'is_admin')::boolean, '세션 삭제 후';
++end $$;
++reset role;
++delete from public.home_admins where user_id = '44444444-4444-4444-4444-444444444444';  -- 다음 검사(단일 관리자)와 겹치지 않게 정리
++select 'home one id test: PASS';
+diff --git a/supabase/tests/home_stub.sql b/supabase/tests/home_stub.sql
+index b1baadb..93cbc99 100644
+--- a/supabase/tests/home_stub.sql
++++ b/supabase/tests/home_stub.sql
+@@ -11,3 +11,12 @@ create table storage.objects(id uuid default gen_random_uuid() primary key,bucke
+ alter table storage.objects enable row level security;
+ grant usage on schema storage to anon,authenticated,service_role;
+ grant select on storage.objects to anon,authenticated;
++-- ICHEONG ONE ID 세션 검사용 (Supabase auth 의 열 일부를 흉내 낸다)
++alter table auth.users add column is_anonymous boolean not null default false;
++create table auth.sessions(id uuid primary key, user_id uuid not null references auth.users(id) on delete cascade, not_after timestamptz);
++create function auth.jwt() returns jsonb language sql stable as $$select nullif(current_setting('request.jwt.claims',true),'')::jsonb$$;
++grant execute on function auth.jwt() to anon, authenticated, service_role;
++-- 테스트 고정값: 회원마다 "회원 UUID = 세션 UUID"인 로그인 세션 하나
++create function auth.stub_default_session() returns trigger language plpgsql as $$
++begin insert into auth.sessions(id, user_id) values (new.id, new.id) on conflict do nothing; return new; end $$;
++create trigger stub_default_session after insert on auth.users for each row execute function auth.stub_default_session();
+diff --git a/supabase/tests/home_test.sql b/supabase/tests/home_test.sql
+index cf8aa43..23aa6af 100644
+--- a/supabase/tests/home_test.sql
++++ b/supabase/tests/home_test.sql
+@@ -2,7 +2,7 @@ begin;
+ insert into auth.users(id) values('11111111-1111-1111-1111-111111111111'),('22222222-2222-2222-2222-222222222222');
+ insert into public.home_admins(user_id,display_name) values('11111111-1111-1111-1111-111111111111','가상 원장');
+ set local role authenticated;
+-set local request.jwt.claims='{"sub":"22222222-2222-2222-2222-222222222222"}';
++set local request.jwt.claims='{"sub":"22222222-2222-2222-2222-222222222222","session_id":"22222222-2222-2222-2222-222222222222"}';
+ do $$begin
+   assert not (public.home_admin_context()->>'is_admin')::boolean;
+   begin perform public.home_admin_read(); raise exception 'FAIL unauthorized read'; exception when insufficient_privilege then null; end;
+@@ -10,7 +10,7 @@ do $$begin
+   begin perform 1 from public.home_drafts; raise exception 'FAIL direct read'; exception when insufficient_privilege then null; end;
+   begin insert into public.home_admins(user_id) values(auth.uid()); raise exception 'FAIL self grant'; exception when insufficient_privilege then null; end;
+ end $$;
+-set local request.jwt.claims='{"sub":"11111111-1111-1111-1111-111111111111"}';
++set local request.jwt.claims='{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111"}';
+ do $$declare saved jsonb; config jsonb; initial bigint; version bigint; published bigint;
+ begin
+   saved:=public.home_admin_read(); config:=saved->'config'; initial:=(saved->'publication'->>'version')::bigint; version:=(saved->>'version')::bigint;
+diff --git a/tests/browser.cjs b/tests/browser.cjs
+index ee71260..aead1e8 100644
+--- a/tests/browser.cjs
++++ b/tests/browser.cjs
+@@ -11,12 +11,13 @@ const assert=require('node:assert/strict');
+   let draft={version:1,config:clone(defaults),updated_at:new Date().toISOString(),asset:null};
+   const history=[{id:1,...publication,administrator:'초기 홈페이지',memo:'기존 겨울 홈페이지 보존',changed:['initial'],current:true}];
+   const state=()=>({...draft,publication});
+-  const stub=`export function createClient(){let role=new URLSearchParams(location.search).get('role')||'guest',callback;return {auth:{getUser:async()=>({data:{user:role==='guest'?null:{id:role}}}),getSession:async()=>({data:{session:{access_token:'test'}}}),signInWithPassword:async()=>{role='owner';return{}},resetPasswordForEmail:async()=>({}),onAuthStateChange:f=>{callback=f;return{}},signOut:async()=>{role='guest';callback?.('SIGNED_OUT');return{}}},rpc:async(name,args)=>{const response=await fetch('/mock/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args,role})});return response.json();}}}`;
++  const stub=`export function createClient(){let role=new URLSearchParams(location.search).get('role')||'guest',callback;return {auth:{getUser:async()=>({data:{user:role==='guest'?null:{id:role}}}),getSession:async()=>({data:{session:{access_token:'test',user:role==='guest'?null:{id:role,email:role+'@example.invalid'}}}}),signInWithPassword:async()=>{role='owner';return{}},resetPasswordForEmail:async()=>({}),onAuthStateChange:f=>{callback=f;return{}},signOut:async()=>{role='guest';callback?.('SIGNED_OUT');return{}}},rpc:async(name,args)=>{const response=await fetch('/mock/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args,role})});return response.json();}}}`;
+   const server=http.createServer(async(req,res)=>{
+     if(req.url==='/mock/rpc'){
+       let raw='';for await(const chunk of req)raw+=chunk;
+       const {name,args,role}=JSON.parse(raw);let data,error;
+       if(name==='home_admin_context')data={is_admin:role==='owner',name:'가상 원장'};
++      else if(name==='icheong_central_session')data={user_id:role,one_id_admin:role==='owner',home_admin:role==='owner',edu_admin:role==='owner',display_name:role==='owner'?'가상 원장':null};
+       else if(role!=='owner')error={code:'42501'};
+       else if(name==='home_admin_read')data=state();
+       else if(name==='home_admin_history')data=history.slice().reverse().map(p=>({...p,current:p.id===publication.version}));
+@@ -44,9 +45,15 @@ const assert=require('node:assert/strict');
+       if(url.includes('/functions/'))return route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:'검증용 업로드 실패'})});
+       return route.fulfill({status:404,body:'not found'});
+     });
+-    const member=await context.newPage();await member.goto(base+'/admin/?role=member');await member.getByText('홈페이지 관리 권한이 없습니다.',{exact:true}).waitFor();assert.equal(await member.locator('#workspace').isVisible(),false);
++    const member=await context.newPage();await member.goto(base+'/admin/?role=member');await member.getByText('홈페이지 관리 권한이 없습니다.',{exact:true}).waitFor();assert.equal(await member.locator('#workspace').isVisible(),false);assert.equal(await member.locator('#accountSettings').isVisible(),false);assert.equal(await member.locator('.one-id').count(),0);
+     const page=await context.newPage();await page.goto(base+'/admin/?role=owner');await page.locator('#workspace').waitFor();
+     const errors=[];page.on('pageerror',error=>errors.push(error.message));
++    // ICHEONG ONE ID 계정 설정: 로그아웃 옆 버튼, 통합 관리자 정보·비밀번호 변경 입력, 다시 누르면 닫힘
++    await page.getByRole('button',{name:'계정 설정',exact:true}).click();
++    const oneId=page.locator('#oneIdHost .one-id');await oneId.getByText('ICHEONG ONE ID').waitFor();
++    for(const part of ['가상 원장','owner@example.invalid','이청닷컴','이청 Edu','이청 Trip','현재 비밀번호','새 비밀번호 확인','비밀번호 변경','비밀번호 찾기','로그아웃'])assert.ok((await oneId.textContent()).includes(part),'ONE ID '+part);
++    assert.equal(await page.getAttribute('#accountSettings','aria-expanded'),'true');
++    await page.getByRole('button',{name:'계정 설정',exact:true}).click();assert.equal(await page.locator('#oneIdHost').isVisible(),false);
+     await page.getByRole('button',{name:'배경 관리',exact:true}).click();
+     await page.evaluate(()=>{const original=HTMLCanvasElement.prototype.toBlob;HTMLCanvasElement.prototype.toBlob=function(cb,type,q){return original.call(this,cb,type==='image/webp'?'image/png':type,q);};});
+     const png=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=16;canvas.height=16;return canvas.toDataURL('image/png').split(',')[1];});
+@@ -73,8 +80,8 @@ const assert=require('node:assert/strict');
+     await page.getByRole('button',{name:'변경 이력',exact:true}).click();await page.locator('.history-item').last().getByRole('button',{name:'이 설정으로 복원',exact:true}).click();await page.getByText(/이전 설정을 새 초안으로 복원/).waitFor();assert.equal(publication.config.brand,'가상 제목 <script>alert(1)</script>');assert.equal(draft.config.brand,defaults.brand);
+     await page.getByRole('button',{name:'공개 반영',exact:true}).click();await page.getByText(/공개 반영했습니다/).waitFor();assert.deepEqual(publication.config,defaults);
+     for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await visitor.setViewportSize({width,height:900});assert.equal(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
+-    await page.getByRole('button',{name:'로그아웃',exact:true}).click();await page.getByText('로그아웃했습니다.',{exact:true}).waitFor();assert.equal(await page.locator('#workspace').isVisible(),false);
++    await page.locator('#logout').click();await page.getByText('로그아웃했습니다.',{exact:true}).waitFor();assert.equal(await page.locator('#workspace').isVisible(),false);
+     await context.unroute('https://atgduegsperebglquevq.supabase.co/**');await context.route('https://atgduegsperebglquevq.supabase.co/**',route=>route.abort());await visitor.reload();await visitor.getByRole('heading',{name:/이청\(以聽\)/}).waitFor();
+-    assert.deepEqual(errors,[]);console.log('PASS owner/member, draft, concurrent conflict, safe preview, publish, card hide/order, restore, logout, responsive widths and static fallback');
++    assert.deepEqual(errors,[]);console.log('PASS owner/member, ICHEONG ONE ID account settings, draft, concurrent conflict, safe preview, publish, card hide/order, restore, logout, responsive widths and static fallback');
+   }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+ })().catch(error=>{console.error(error);process.exitCode=1;});
+-- 
+2.43.0
+

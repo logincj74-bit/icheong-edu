@@ -109,6 +109,9 @@ export function createClient(url,key,options){
         if (mode === 'missing') return {error:{code:'PGRST202'}};
         return {data:{is_admin:mode === 'owner'}};
       }
+      if (name === 'icheong_central_session') return {data: mode === 'owner'
+        ? {user_id:'a',one_id_admin:true,edu_admin:true,home_admin:true,display_name:'이청재 원장'}
+        : {user_id:'a',one_id_admin:false,edu_admin:false,home_admin:false,display_name:null}};
       if (mode !== 'owner') return {error:{code:'42501'}};
       const record = window.adminFixture;
       if (name === 'edu_admin_list_records') {
@@ -131,6 +134,7 @@ export function createClient(url,key,options){
     auth:{
       onAuthStateChange(fn){callback=fn},
       async getUser(){return {data:{user}}},
+      async getSession(){return {data:{session:user?{user,access_token:'synthetic'}:null}}},
       async signInWithPassword(){user={id:'a',email:'pilot@example.invalid'};return {}},
       async signOut(options){
         window.deletionChecks.push(['signOut',options?.scope??null]);
@@ -214,8 +218,8 @@ export function createClient(url,key,options){
     await page.route('https://pilot.invalid/**', route => {
       const requested = new URL(route.request().url()).pathname.split('/').pop();
       const file = requested || 'index.html';
-      if (!['index.html','app.js','scores.js','admin.js','curriculum.js','notices.js'].includes(file)) return route.abort();
-      return route.fulfill({contentType:file.endsWith('.js')?'application/javascript':'text/html',
+      if (!['index.html','app.js','scores.js','admin.js','curriculum.js','notices.js','icheong-one-id.js','icheong-one-id.css'].includes(file)) return route.abort();
+      return route.fulfill({contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html',
         body:readFileSync(join(__dirname,'..',file))});
     });
     await page.route('https://cdn.jsdelivr.net/**', route => route.fulfill({contentType:'application/javascript',body:sdk}));
@@ -324,7 +328,7 @@ export function createClient(url,key,options){
       assert.equal(await page.evaluate(()=>document.activeElement.id),'scoreHeading');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
       await page.setViewportSize({width:390,height:844});
-      await page.getByRole('button',{name:'로그아웃',exact:true}).click();
+      await page.locator('#logout').click();
       await page.getByRole('button',{name:'예시 성적으로 연습'}).waitFor();
       assert.equal(await page.locator('#trendRows li').count(),0);
     }
@@ -409,7 +413,7 @@ export function createClient(url,key,options){
 
 
     await page.goto('https://pilot.invalid/?curriculum');
-    await page.getByRole('button',{name:'로그아웃',exact:true}).waitFor();
+    await page.locator('#logout').waitFor();
     // Existing 2028-admission records still belong to the old exam system.
     await page.locator('#trendCurriculum').selectOption('selective');
     assert.deepEqual(await page.locator('#trendRows strong').allTextContents(),['92','91','90']);
@@ -471,13 +475,19 @@ export function createClient(url,key,options){
 
     for (const mode of ['member','missing']) {
       await page.goto('https://pilot.invalid/?admin='+mode);
-      await page.getByRole('button',{name:'로그아웃',exact:true}).waitFor();
+      await page.locator('#logout').waitFor();
       assert.equal(await page.locator('#adminPanel').isVisible(),false);
+      assert.equal(await page.locator('.one-id').count(),0,'학생·학부모에게 ICHEONG ONE ID 계정 설정 없음');
       assert.deepEqual(await page.evaluate(()=>window.adminCalls),[]);
     }
     await page.goto('https://pilot.invalid/?admin=owner');
     const admin = page.locator('#adminPanel');
     await admin.getByText('가상 시험',{exact:true}).waitFor();
+    const oneId = admin.locator('#oneIdAccount .one-id');
+    await oneId.getByText('ICHEONG ONE ID').waitFor();
+    for (const part of ['계정 설정','이청재 원장','pilot@example.invalid','이청닷컴','이청 Edu','이청 Trip','현재 비밀번호','새 비밀번호 확인','비밀번호 찾기','로그아웃'])
+      assert.ok((await oneId.textContent()).includes(part), 'ONE ID 계정 설정: '+part);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'ONE ID 계정 설정 가로 넘침 없음');
     await page.setViewportSize({width:320,height:740});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
     await admin.getByRole('button',{name:'수정',exact:true}).click();
@@ -517,9 +527,11 @@ export function createClient(url,key,options){
     await admin.getByText('복원했습니다.',{exact:true}).waitFor();
     await page.getByLabel('휴지통 보기').uncheck();
     await admin.getByText('수정한 가상 시험',{exact:true}).waitFor();
-    await page.getByRole('button',{name:'로그아웃',exact:true}).click();
+    // ICHEONG ONE ID 계정 설정의 로그아웃도 기존 로그아웃과 같게 동작하고, 계정 설정은 사라진다
+    await admin.locator('#oneIdAccount [data-one-id="logout"]').click();
     await page.getByRole('button',{name:'로그인',exact:true}).waitFor();
     assert.equal(await admin.isVisible(),false);
+    assert.equal(await page.locator('.one-id').count(),0);
     assert.equal(await page.locator('#adminRecords li').count(),0);
 
 
@@ -566,7 +578,7 @@ export function createClient(url,key,options){
 
     for(const mode of ['science','job','both']){
       await page.goto('https://pilot.invalid/?voc='+mode);
-      await page.getByRole('button',{name:'로그아웃',exact:true}).waitFor();
+      await page.locator('#logout').waitFor();
       const subject=page.locator('#scoreSubject'), grade=page.locator('#scoreForm input[name="grade"]');
       await subject.selectOption(mode==='science'?'성공적인 직업생활':'통합과학');
       assert.equal(await grade.isEnabled(),false);
@@ -589,7 +601,7 @@ export function createClient(url,key,options){
     }
     // Another device saved the opposite inquiry after an empty page was loaded.
     await page.goto('https://pilot.invalid/?voc=empty');
-    await page.getByRole('button',{name:'로그아웃',exact:true}).waitFor();
+    await page.locator('#logout').waitFor();
     await page.locator('#scoreSubject').selectOption('성공적인 직업생활');
     await page.locator('#scoreForm input[name="grade"]').fill('2');
     await page.evaluate(()=>{window.rejectVocational=true;});
@@ -657,7 +669,7 @@ export function createClient(url,key,options){
       await page.setViewportSize({width,height:844});
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     }
-    await page.getByRole('button',{name:'로그아웃',exact:true}).click();
+    await page.locator('#logout').click();
     await page.getByRole('button',{name:'로그인',exact:true}).waitFor();
     assert.equal(await noticeAdmin.isVisible(),false);
     assert.equal(await page.locator('#noticeAdminList li').count(),0);

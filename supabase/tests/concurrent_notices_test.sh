@@ -6,7 +6,7 @@ psql -X -q -d "$db" -c "insert into auth.users(id,email) values ('$m','m@test.in
   insert into public.edu_admins(user_id) values ('$m') on conflict do nothing;" >/dev/null
 id="$(psql -X -q -At -d "$db" <<SQL
 set role authenticated;
-select set_config('request.jwt.claims','{"sub":"$m","role":"authenticated"}',false) \gset
+select set_config('request.jwt.claims','{"sub":"$m","session_id":"$m","role":"authenticated"}',false) \gset
 select public.edu_admin_save_notice(null, '동시 저장', '처음 본문', false, null)->'record'->>'id';
 SQL
 )"
@@ -15,7 +15,7 @@ call() { # $1 sql, $2 sleep
 \set ON_ERROR_STOP on
 begin;
 set local role authenticated;
-select set_config('request.jwt.claims','{"sub":"$m","role":"authenticated"}',true) \gset
+select set_config('request.jwt.claims','{"sub":"$m","session_id":"$m","role":"authenticated"}',true) \gset
 select $1->>'status';
 select pg_sleep($2);
 commit;

@@ -16,7 +16,7 @@ insert into public.edu_score_goals(id, user_id, curriculum, subject, metric, pro
   ('cccccccc-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'selective', '국어', 'grade', '대성 더 프리미엄', 2);
 
 set role authenticated;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
 declare r jsonb; v jsonb;
 begin
