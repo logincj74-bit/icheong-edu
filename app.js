@@ -1,6 +1,6 @@
 import {setupNotices} from './notices.js?v=notices1';
 import {curriculumOf, curriculumLabel} from './curriculum.js?v=2028';
-import {setupAdmin} from './admin.js?v=oneid1';
+import {setupAdmin} from './admin.js?v=sso1';
 import {setupScores} from './scores.js?v=vocational2028';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const supabaseUrl='https://atgduegsperebglquevq.supabase.co';
@@ -215,7 +215,8 @@ async function refresh(){
 }
 el('loginForm').onsubmit=e=>{e.preventDefault();return guarded(async()=>{const r=await db.auth.signInWithPassword({email:el('email').value,password:el('pw').value});msg(r.error?r.error.message:'로그인 완료');if(!r.error){el('pw').value='';await refresh();}});};
 el('signup').onclick=()=>guarded(async()=>{if(!el('loginForm').reportValidity())return;const r=await db.auth.signUp({email:el('email').value,password:el('pw').value,options:{emailRedirectTo:redirect}});msg(r.error?r.error.message:'가입 요청 완료. 이메일 인증이 필요한 경우 확인 메일을 열어주세요.');if(!r.error){el('pw').value='';await refresh();}});
-el('logout').onclick=async()=>{const r=await db.auth.signOut();msg(r.error?r.error.message:'로그아웃 완료');await refresh();};
+// 자동 로그인(SSO)으로 들어온 원장: 이 기기 묶음(이청닷컴·Edu·Trip 관리자)만 함께 로그아웃. 학생·학부모 로그아웃은 그대로.
+el('logout').onclick=async()=>{const {data:{session}}=await db.auth.getSession();if(session&&window.IcheongSso&&localStorage.getItem('icheong-sso-edu')===session.user.id){localStorage.removeItem('icheong-sso-edu');const s=await window.IcheongSso.logoutDevice(db);msg(s.central==='failed'||s.trip==='failed'?'이 기기에서 로그아웃했어요. 일부 서비스의 로그아웃 확인이 끝나지 않았어요. 이청닷컴 계정 설정에서 다시 시도해 주세요.':'이 기기의 이청닷컴·이청 Edu·이청 Trip 관리자 로그인이 끝났어요.');await refresh();return;}const r=await db.auth.signOut();msg(r.error?r.error.message:'로그아웃 완료');await refresh();};
 el('examForm').onsubmit=async event=>{
   event.preventDefault();
   const account=user;

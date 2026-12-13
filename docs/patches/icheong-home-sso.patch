@@ -1,0 +1,393 @@
+From 22577a969a7bc6d9b2be09fe477c499163de62ff Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 13 Dec 2026 06:54:58 +0000
+Subject: [PATCH] =?UTF-8?q?ICHEONG=20ONE=20ID=20=EC=9E=90=EB=8F=99=20?=
+ =?UTF-8?q?=EB=A1=9C=EA=B7=B8=EC=9D=B8(SSO):=20/sso/=20=EB=B0=9C=EA=B8=89?=
+ =?UTF-8?q?=20=ED=99=94=EB=A9=B4,=20=EC=84=9C=EB=B9=84=EC=8A=A4=20?=
+ =?UTF-8?q?=EB=B2=84=ED=8A=BC=20=EC=97=B0=EA=B2=B0,=20=ED=86=B5=ED=95=A9?=
+ =?UTF-8?q?=20=EB=A1=9C=EA=B7=B8=EC=95=84=EC=9B=83?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- sso/: 관리자 세션으로 Edu·Trip 용 60초 일회용 코드(PKCE) 발급, 허용된 sso.html 로만 돌려보냄
+- home.js: 이 기기에 관리자 로그인 흔적이 있을 때만 Edu·Trip 버튼을 각 서비스 sso.html 로 보냄
+- admin: '로그아웃'은 이 기기 묶음(이청닷컴·Edu·Trip 관리자)을 서버에서 함께 종료, 계정 설정에 '모든 기기에서 로그아웃'
+- admin/icheong-sso.js·icheong-one-id.js: 세 서비스 공통 파일
+- tests/browser.cjs: 통합 로그아웃, 링크 연결, 발급 화면(열린 리디렉션 차단) 검사
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01NjsWwiEcjRNKEwnVyyS9xd
+---
+ admin/admin.js          |  14 ++++
+ admin/icheong-one-id.js |  13 +++-
+ admin/icheong-sso.js    | 147 ++++++++++++++++++++++++++++++++++++++++
+ admin/index.html        |   2 +-
+ home.js                 |  15 ++++
+ sso/index.html          |  24 +++++++
+ sso/sso.js              |  11 +++
+ tests/browser.cjs       |  27 +++++++-
+ 8 files changed, 248 insertions(+), 5 deletions(-)
+ create mode 100644 admin/icheong-sso.js
+ create mode 100644 sso/index.html
+ create mode 100644 sso/sso.js
+
+diff --git a/admin/admin.js b/admin/admin.js
+index 778dafe..2363bc8 100644
+--- a/admin/admin.js
++++ b/admin/admin.js
+@@ -175,12 +175,26 @@ el('accountSettings').onclick = async () => {
+   const box = await window.IcheongOneId.mountAccount(host, {
+     central: db, service: 'home', redirectTo: adminUrl,
+     onLogout: async () => el('logout').click(),
++    onLogoutAll: async () => {
++      const steps = await window.IcheongSso.logoutAll(db);
++      await authenticate();
++      say(steps.central === 'failed' || steps.trip === 'failed' ? '로그아웃했지만 일부 서비스의 확인이 끝나지 않았습니다. 다시 시도해 주세요.' : '모든 기기의 관리자 로그인이 끝났습니다.');
++    },
+   }).catch(() => null);
+   if (!box) { host.hidden = true; el('accountSettings').setAttribute('aria-expanded', 'false'); say('계정 설정을 불러오지 못했습니다. 다시 로그인해 주세요.'); }
+   else box.scrollIntoView({block: 'nearest'});
+ };
++// 이 기기에서 로그아웃: 이청닷컴 세션과 이 세션에서 자동 로그인(SSO)으로 연결한 Edu·Trip 관리자 세션을 서버에서 함께 끝낸다.
+ el('logout').onclick = () => action(async () => {
+   if (!warn()) return;
++  if (window.IcheongSso) {
++    const steps = await window.IcheongSso.logoutDevice(db);
++    await authenticate();
++    say(steps.central === 'failed' || steps.trip === 'failed'
++      ? '이 기기에서 로그아웃했습니다. 일부 서비스의 로그아웃 확인이 끝나지 않았습니다. 다시 로그인한 뒤 계정 설정에서 다시 시도해 주세요.'
++      : '이 기기의 이청닷컴·이청 Edu·이청 Trip 관리자 로그인이 끝났습니다.');
++    return;
++  }
+   const {error} = await db.auth.signOut({scope: 'local'});
+   if (error) throw error;
+   await authenticate(); say('로그아웃했습니다.');
+diff --git a/admin/icheong-one-id.js b/admin/icheong-one-id.js
+index a783531..94e2c61 100644
+--- a/admin/icheong-one-id.js
++++ b/admin/icheong-one-id.js
+@@ -165,7 +165,10 @@
+       '<div class="one-id-actions"><button type="submit">비밀번호 변경</button><button type="button" data-one-id="forgot">비밀번호 찾기</button></div></form>' +
+       '<p class="one-id-hint">어느 서비스에서 바꾸든 이청닷컴·이청 Edu·이청 Trip 모두 새 비밀번호를 써요. 변경하면 이 기기를 뺀 모든 기기의 관리자 로그인이 끝나요.</p>' +
+       '<p data-one-id-note role="status" aria-live="polite"></p>' +
+-      '<div class="one-id-actions"><button type="button" data-one-id="logout">로그아웃</button></div>';
++      '<div class="one-id-actions"><button type="button" data-one-id="logout">이 기기에서 로그아웃</button>' +
++      '<button type="button" data-one-id="logout-all">모든 기기에서 로그아웃</button></div>' +
++      '<p class="one-id-hint">이 기기에서 로그아웃하면 이 기기의 이청닷컴·이청 Edu·이청 Trip 관리자 로그인이 함께 끝나요. ' +
++      '모든 기기에서 로그아웃하면 다른 기기의 관리자 로그인도 모두 끝나요. 학생·여행 회원 계정에는 영향이 없어요.</p>';
+     wireEyes(box);
+     const note = noteOf(box), form = box.querySelector('[data-one-id="password"]');
+     const pendingBox = box.querySelector('[data-one-id="pending"]'), nonceField = box.querySelector('[data-one-id="nonce-field"]');
+@@ -219,8 +222,16 @@
+     }));
+     box.querySelector('[data-one-id="logout"]').addEventListener('click', () => run(async () => {
+       if (opts.onLogout) await opts.onLogout();
++      else if (window.IcheongSso) await window.IcheongSso.logoutDevice(central);
+       else await central.auth.signOut({ scope: 'local' });
+     }));
++    // 모든 기기: Trip 운영자 세션 폐기 + 중앙 세션 전부 폐기 (이 관리자 계정만)
++    box.querySelector('[data-one-id="logout-all"]').addEventListener('click', () => run(async () => {
++      if (!confirm('모든 기기의 이청닷컴·이청 Edu·이청 Trip 관리자 로그인을 끝낼까요?')) return;
++      if (opts.onLogoutAll) await opts.onLogoutAll();
++      else if (window.IcheongSso) await window.IcheongSso.logoutAll(central);
++      else await central.auth.signOut({ scope: 'global' });
++    }));
+     return box;
+   }
+ 
+diff --git a/admin/icheong-sso.js b/admin/icheong-sso.js
+new file mode 100644
+index 0000000..b392ae6
+--- /dev/null
++++ b/admin/icheong-sso.js
+@@ -0,0 +1,147 @@
++// ICHEONG ONE ID 자동 로그인(SSO) 공통 코드 — 이청닷컴·이청 Edu·이청 Trip 이 같은 파일을 쓴다.
++// 방식: OAuth 인가 코드 + PKCE 와 같은 구조.
++//   대상(Edu·Trip sso.html): verifier·state 를 이 탭(sessionStorage)에만 두고 이청닷컴 /sso/ 로 이동
++//   이청닷컴 /sso/: 관리자 세션으로 60초 일회용 코드 발급 → 대상 sso.html#code=…&state=… (토큰·비밀번호는 주소에 싣지 않음)
++//   대상: state 확인 → 중앙 함수 icheong-sso 에 code + verifier → 일회용 token_hash → verifyOtp → 기기 묶음 등록
++// 서버 검사: icheong-edu supabase/migrations/20261215090000_icheong_sso.sql
++(() => {
++  'use strict';
++  const CENTRAL_URL = 'https://atgduegsperebglquevq.supabase.co';
++  const CENTRAL_KEY = 'sb_publishable_BVuacZ5YlxffqKvInerlbw_iAYWm9tC';
++  const HOME_SSO = 'https://icheong.com/sso/';
++  // 서버(icheong_sso_redirect_ok)와 같은 목록. 정확히 일치하는 주소로만 돌려보낸다.
++  const REDIRECTS = {
++    edu: ['https://logincj74-bit.github.io/icheong-edu/sso.html', 'https://edu.icheong.com/sso.html'],
++    trip: ['https://logincj74-bit.github.io/travel-app/sso.html', 'https://trip.icheong.com/sso.html'],
++  };
++  const MESSAGES = {
++    login_required: '이청닷컴에 관리자로 로그인되어 있지 않아요. 이청닷컴 관리자 화면에서 먼저 로그인해 주세요.',
++    admin_required: '이 계정은 통합 관리자가 아니에요.',
++    session_revoked: '이청닷컴 관리자 로그인이 끝났어요. 이청닷컴에서 다시 로그인해 주세요.',
++    invalid_grant: '연결 코드가 만료되었거나 이미 사용되었어요. 다시 시도해 주세요.',
++    state: '연결 요청을 확인하지 못했어요. 다시 시도해 주세요.',
++    forbidden: '관리자 권한을 확인하지 못했어요.',
++    rate_limited: '연결 요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.',
++    loop: '자동 연결을 잠시 멈췄어요. 아래 버튼으로 다시 시도해 주세요.',
++    network: '네트워크 연결을 확인한 뒤 다시 시도해 주세요.',
++  };
++  const message = code => MESSAGES[code] || '관리자 연결을 마치지 못했어요. 다시 시도해 주세요.';
++  class SsoError extends Error { constructor(code) { super(message(code)); this.code = code; } }
++
++  const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
++  const random = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
++  async function pkce() {
++    const verifier = random(48);  // 64자
++    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
++    return { verifier, challenge: b64url(digest) };
++  }
++  const slot = client => 'icheong-sso:' + client;
++  const redirectOf = client => location.origin + location.pathname;
++
++  // 대상 화면: 이청닷컴으로 보내기. 같은 탭에서 30초 안에 세 번 넘게 시작하면 멈춘다 (무한 이동 방지).
++  async function begin(client) {
++    const redirect = redirectOf(client);
++    if (!REDIRECTS[client]?.includes(redirect)) throw new SsoError('redirect');
++    const recent = JSON.parse(sessionStorage.getItem(slot(client) + ':tries') || '[]').filter(t => Date.now() - t < 30000);
++    if (recent.length >= 3) throw new SsoError('loop');
++    sessionStorage.setItem(slot(client) + ':tries', JSON.stringify([...recent, Date.now()]));
++    const { verifier, challenge } = await pkce();
++    const state = random(24);
++    sessionStorage.setItem(slot(client), JSON.stringify({ verifier, state, at: Date.now() }));
++    const q = new URLSearchParams({ client, redirect_uri: redirect, state, code_challenge: challenge });
++    location.replace(HOME_SSO + '?' + q);
++  }
++
++  // 대상 화면: 돌아온 주소의 #code·#error 를 읽고 바로 지운다. state 가 다르면 버린다 (CSRF·다른 탭 요청 차단).
++  function readReturn(client) {
++    const h = new URLSearchParams(location.hash.slice(1));
++    if (!h.has('code') && !h.has('error')) return null;
++    history.replaceState(null, '', location.pathname + location.search);
++    let saved = null;
++    try { saved = JSON.parse(sessionStorage.getItem(slot(client)) || 'null'); } catch {}
++    sessionStorage.removeItem(slot(client));
++    if (!saved || !h.get('state') || h.get('state') !== saved.state || Date.now() - saved.at > 120000) return { error: 'state' };
++    if (h.has('error')) return { error: h.get('error') };
++    return { code: h.get('code'), verifier: saved.verifier };
++  }
++
++  async function redeem(client, code, verifier) {
++    let res;
++    try {
++      res = await fetch(CENTRAL_URL + '/functions/v1/icheong-sso', {
++        method: 'POST', headers: { apikey: CENTRAL_KEY, 'Content-Type': 'application/json' },
++        body: JSON.stringify({ action: 'redeem', code, client, redirect_uri: redirectOf(client), code_verifier: verifier }),
++      });
++    } catch { throw new SsoError('network'); }
++    let body = null;
++    try { body = await res.json(); } catch {}
++    if (!res.ok || !body?.token_hash) throw new SsoError(body?.error || 'server');
++    return body;
++  }
++
++  // 받은 token_hash 로 중앙 세션을 만들고 이청닷컴 세션의 기기 묶음에 등록. 등록하지 못하면 새 세션을 지운다.
++  async function finish(central, out) {
++    const v = await central.auth.verifyOtp({ token_hash: out.token_hash, type: out.type || 'magiclink' });
++    if (v.error || !v.data?.session) throw new SsoError('verify');
++    const b = await central.rpc('icheong_sso_bind', { p_code_id: out.code_id });
++    if (b.error || !b.data?.ok) {
++      await central.auth.signOut({ scope: 'local' }).catch(() => {});
++      throw new SsoError(b.data?.reason || 'bind');
++    }
++    return v.data.session;
++  }
++
++  // 지금 중앙 세션이 살아 있는 통합 관리자인지 (서버 확인)
++  async function centralAdmin(central) {
++    const { data: { session } } = await central.auth.getSession();
++    if (!session) return null;
++    const r = await central.rpc('icheong_central_session');
++    if (r.error) return { dead: true };
++    return r.data;
++  }
++
++  const dropLocal = async client => {
++    const out = await client.auth.signOut({ scope: 'local' }).catch(e => ({ error: e }));
++    if (out?.error && client.auth.storageKey) localStorage.removeItem(client.auth.storageKey);
++  };
++
++  // 이 기기에서 로그아웃: Trip 운영자 세션 → 이 기기 묶음의 중앙 세션(이청닷컴·Edu·Trip 연결) → 이 화면의 로컬 세션
++  // Trip 은 기기를 구분할 수 없어 Trip 운영자 세션은 모든 기기에서 끝난다 (일반 여행 회원은 영향 없음).
++  async function logoutDevice(central) {
++    const steps = { trip: 'skipped', central: 'ok' };
++    try { steps.trip = await (window.IcheongOneId?.revokeTripIfAdmin?.(central) ?? 'skipped'); } catch { steps.trip = 'failed'; }
++    const r = await central.rpc('icheong_sso_logout', { p_scope: 'device' }).catch(e => ({ error: e }));
++    if (r.error) steps.central = 'failed';
++    await dropLocal(central);
++    return steps;
++  }
++  async function logoutAll(central) {
++    const steps = { trip: 'skipped', central: 'ok' };
++    try { steps.trip = await (window.IcheongOneId?.revokeTripIfAdmin?.(central) ?? 'skipped'); } catch { steps.trip = 'failed'; }
++    const r = await central.auth.signOut({ scope: 'global' }).catch(e => ({ error: e }));
++    if (r?.error) { steps.central = 'failed'; await dropLocal(central); }
++    return steps;
++  }
++
++  // 이청닷컴 /sso/: 코드를 발급하고 대상 sso.html 로 돌려보낸다.
++  async function issue(home) {
++    const q = new URLSearchParams(location.search);
++    const client = q.get('client'), redirect = q.get('redirect_uri'), state = q.get('state'), challenge = q.get('code_challenge');
++    if (!REDIRECTS[client]?.includes(redirect) || !state || !/^[A-Za-z0-9_-]{16,128}$/.test(state)) {
++      throw new SsoError('redirect');  // 허용 목록 밖 주소로는 오류도 돌려보내지 않는다 (열린 리디렉션 방지)
++    }
++    const back = params => location.replace(redirect + '#' + new URLSearchParams({ ...params, state }));
++    const { data: { session } } = await home.auth.getSession();
++    if (!session) return back({ error: 'login_required' });
++    const r = await home.rpc('icheong_sso_issue', { p_client: client, p_redirect_uri: redirect, p_code_challenge: challenge || '' });
++    if (r.error) {
++      const m = r.error.message;
++      return back({ error: ['admin_required', 'session_revoked', 'rate_limited', 'login_required'].includes(m) ? m
++        : r.error.code === '28000' ? 'session_revoked' : 'issue' });
++    }
++    return back({ code: r.data.code });
++  }
++
++  window.IcheongSso = { begin, readReturn, redeem, finish, centralAdmin, logoutDevice, logoutAll, issue, pkce, message, SsoError,
++    REDIRECTS, HOME_SSO, CENTRAL_URL, CENTRAL_KEY };
++})();
+diff --git a/admin/index.html b/admin/index.html
+index 3f43ac6..bff29cf 100644
+--- a/admin/index.html
++++ b/admin/index.html
+@@ -18,4 +18,4 @@
+ <section class="savebar"><p id="dirty" role="status"></p><label>변경 메모<input name="memo" maxlength="500" placeholder="이번 공개에서 바꾼 내용"></label><div class="actions"><button type="button" id="preview" class="secondary">미리보기</button><button type="submit">초안 저장</button><button type="button" id="publish">공개 반영</button></div></section>
+ </form>
+ <section id="previewPanel" hidden><h2>홈페이지 미리보기</h2><p id="historyPreview"></p><div class="actions"><label>화면 크기<select id="previewSize"><option value="390">휴대폰</option><option value="768">태블릿</option><option value="1280">데스크톱</option></select></label><label>비교 화면<select id="previewSource"><option value="draft">수정 중인 화면</option><option value="public">현재 공개 화면</option></select></label><button id="continueEdit" class="secondary">편집 계속하기</button></div><div class="frame-scroll"><iframe id="previewFrame" title="관리자 전용 홈페이지 미리보기" src="/?admin-preview=1"></iframe></div></section>
+-</div></main><link rel="stylesheet" href="icheong-one-id.css?v=1"><script src="icheong-one-id.js?v=1"></script><script type="module" src="admin.js?v=1.0.3"></script></body></html>
++</div></main><link rel="stylesheet" href="icheong-one-id.css?v=2"><script src="icheong-one-id.js?v=2"></script><script src="icheong-sso.js?v=1"></script><script type="module" src="admin.js?v=1.0.4"></script></body></html>
+diff --git a/home.js b/home.js
+index 67f4ef9..b8d5513 100644
+--- a/home.js
++++ b/home.js
+@@ -23,3 +23,18 @@ if (!window.parent || window.parent === window || !location.search.includes('adm
+   setInterval(refresh, 60000);
+   document.addEventListener('visibilitychange', refresh);
+ }
++
++// ICHEONG ONE ID 자동 로그인: 이 기기에서 이청닷컴 관리자로 로그인한 흔적이 있을 때만 Edu·Trip 버튼을 각 서비스의
++// sso.html(관리자 연결)로 보낸다. 로그인 여부·권한은 sso.html → /sso/ 에서 서버가 다시 확인한다. 일반 방문자는 그대로 이동.
++const SSO_BASES = ['https://logincj74-bit.github.io/icheong-edu/', 'https://edu.icheong.com/',
++  'https://logincj74-bit.github.io/travel-app/', 'https://trip.icheong.com/'];
++document.addEventListener('click', event => {
++  const link = event.target.closest?.('[data-service] a.btn, a[data-hero-service]');
++  if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
++  if (!SSO_BASES.includes(link.href)) return;
++  let admin = false;
++  try { admin = !!localStorage.getItem('icheong-home-auth'); } catch {}
++  if (!admin) return;
++  event.preventDefault();
++  location.assign(link.href + 'sso.html');
++});
+diff --git a/sso/index.html b/sso/index.html
+new file mode 100644
+index 0000000..3470e4a
+--- /dev/null
++++ b/sso/index.html
+@@ -0,0 +1,24 @@
++<!doctype html>
++<html lang="ko">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
++<meta name="referrer" content="no-referrer">
++<meta name="robots" content="noindex">
++<title>이청 · 관리자 연결</title>
++<link rel="stylesheet" href="/admin/icheong-one-id.css?v=2">
++<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f7f4;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:16px}main{width:min(480px,100%)}</style>
++<script src="/admin/icheong-sso.js?v=1"></script>
++<script type="module" src="/sso/sso.js?v=1"></script>
++</head>
++<body>
++<main>
++<section class="one-id" aria-live="polite">
++<p class="one-id-brand">ICHEONG ONE ID</p>
++<h2>관리자 연결</h2>
++<p data-sso-status role="status">이청닷컴 관리자 로그인을 확인하고 있어요…</p>
++<p data-sso-home hidden><a href="/">이청닷컴으로 돌아가기</a> · <a href="/admin/">관리자 로그인</a></p>
++</section>
++</main>
++</body>
++</html>
+diff --git a/sso/sso.js b/sso/sso.js
+new file mode 100644
+index 0000000..47f9a95
+--- /dev/null
++++ b/sso/sso.js
+@@ -0,0 +1,11 @@
++// ICHEONG ONE ID 자동 로그인(SSO) 발급 화면 (/sso/). 이청닷컴 관리자 세션으로 Edu·Trip 용 60초 일회용 코드를 받아
++// 허용된 sso.html 주소로만 돌려보낸다. 공통 흐름·허용 주소는 /admin/icheong-sso.js, 서버 검사는 icheong_sso_issue.
++import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
++import {apiUrl, publicKey} from '../home-config.js';
++
++// 관리자 화면(admin.js)과 같은 저장 공간을 읽기만 한다. 주소창의 값으로 로그인하지 않는다.
++const db = createClient(apiUrl, publicKey, {auth: {storageKey: 'icheong-home-auth', detectSessionInUrl: false}});
++window.IcheongSso.issue(db).catch(error => {
++  document.querySelector('[data-sso-status]').textContent = error?.message || '관리자 연결을 시작하지 못했어요.';
++  document.querySelector('[data-sso-home]').hidden = false;
++});
+diff --git a/tests/browser.cjs b/tests/browser.cjs
+index aead1e8..c820901 100644
+--- a/tests/browser.cjs
++++ b/tests/browser.cjs
+@@ -11,14 +11,17 @@ const assert=require('node:assert/strict');
+   let draft={version:1,config:clone(defaults),updated_at:new Date().toISOString(),asset:null};
+   const history=[{id:1,...publication,administrator:'초기 홈페이지',memo:'기존 겨울 홈페이지 보존',changed:['initial'],current:true}];
+   const state=()=>({...draft,publication});
+-  const stub=`export function createClient(){let role=new URLSearchParams(location.search).get('role')||'guest',callback;return {auth:{getUser:async()=>({data:{user:role==='guest'?null:{id:role}}}),getSession:async()=>({data:{session:{access_token:'test',user:role==='guest'?null:{id:role,email:role+'@example.invalid'}}}}),signInWithPassword:async()=>{role='owner';return{}},resetPasswordForEmail:async()=>({}),onAuthStateChange:f=>{callback=f;return{}},signOut:async()=>{role='guest';callback?.('SIGNED_OUT');return{}}},rpc:async(name,args)=>{const response=await fetch('/mock/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args,role})});return response.json();}}}`;
++  const stub=`export function createClient(){let role=new URLSearchParams(location.search).get('role')||'guest',callback;return {auth:{getUser:async()=>({data:{user:role==='guest'?null:{id:role}}}),getSession:async()=>({data:{session:{access_token:'test',user:role==='guest'?null:{id:role,email:role+'@example.invalid'}}}}),signInWithPassword:async()=>{role='owner';return{}},resetPasswordForEmail:async()=>({}),refreshSession:async()=>({data:{session:{access_token:'test-'+Date.now()}}}),onAuthStateChange:f=>{callback=f;return{}},signOut:async()=>{role='guest';callback?.('SIGNED_OUT');return{}}},rpc:async(name,args)=>{const response=await fetch('/mock/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args,role})});return response.json();}}}`;
++  const ssoLogouts=[];let tripRevokes=0;
+   const server=http.createServer(async(req,res)=>{
+     if(req.url==='/mock/rpc'){
+       let raw='';for await(const chunk of req)raw+=chunk;
+       const {name,args,role}=JSON.parse(raw);let data,error;
+       if(name==='home_admin_context')data={is_admin:role==='owner',name:'가상 원장'};
+       else if(name==='icheong_central_session')data={user_id:role,one_id_admin:role==='owner',home_admin:role==='owner',edu_admin:role==='owner',display_name:role==='owner'?'가상 원장':null};
++      else if(name==='icheong_sso_logout'){ssoLogouts.push(role);data={ok:true,ended:1};}
+       else if(role!=='owner')error={code:'42501'};
++      else if(name==='icheong_sso_issue')data={code:'c'.repeat(64),redirect_uri:args.p_redirect_uri,expires_in:60};
+       else if(name==='home_admin_read')data=state();
+       else if(name==='home_admin_history')data=history.slice().reverse().map(p=>({...p,current:p.id===publication.version}));
+       else if(args.p_version!==draft.version)error={code:'40001'};
+@@ -39,6 +42,9 @@ const assert=require('node:assert/strict');
+   try{
+     const context=await browser.newContext();
+     await context.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({contentType:'text/javascript',body:stub}));
++    const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'};
++    await context.route('https://uuyqhqeautyfveprfjxb.supabase.co/**',route=>{if(route.request().method()==='POST')tripRevokes++;return route.fulfill({status:route.request().method()==='OPTIONS'?204:200,headers:cors,contentType:'application/json',body:'{"ok":true}'});});
++    for(const target of ['https://logincj74-bit.github.io/**','https://trip.icheong.com/**'])await context.route(target,route=>route.fulfill({contentType:'text/html',body:'<p>target</p>'}));
+     await context.route('https://atgduegsperebglquevq.supabase.co/**',route=>{
+       const url=route.request().url();
+       if(url.includes('/rpc/home_public_read'))return route.fulfill({contentType:'application/json',body:JSON.stringify(publication)});
+@@ -80,8 +86,23 @@ const assert=require('node:assert/strict');
+     await page.getByRole('button',{name:'변경 이력',exact:true}).click();await page.locator('.history-item').last().getByRole('button',{name:'이 설정으로 복원',exact:true}).click();await page.getByText(/이전 설정을 새 초안으로 복원/).waitFor();assert.equal(publication.config.brand,'가상 제목 <script>alert(1)</script>');assert.equal(draft.config.brand,defaults.brand);
+     await page.getByRole('button',{name:'공개 반영',exact:true}).click();await page.getByText(/공개 반영했습니다/).waitFor();assert.deepEqual(publication.config,defaults);
+     for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await visitor.setViewportSize({width,height:900});assert.equal(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
+-    await page.locator('#logout').click();await page.getByText('로그아웃했습니다.',{exact:true}).waitFor();assert.equal(await page.locator('#workspace').isVisible(),false);
++    await page.locator('#logout').click();await page.getByText('이 기기의 이청닷컴·이청 Edu·이청 Trip 관리자 로그인이 끝났습니다.',{exact:true}).waitFor();assert.equal(await page.locator('#workspace').isVisible(),false);assert.deepEqual(ssoLogouts,['owner']);assert.ok(tripRevokes>=1,'Trip 운영자 세션 폐기');
++    // ICHEONG ONE ID 자동 로그인: 관리자 로그인 흔적이 있을 때만 Edu·Trip 버튼이 sso.html 로 간다
++    const home=await context.newPage();await home.goto(base+'/');await home.evaluate(()=>localStorage.removeItem('icheong-home-auth'));
++    await home.locator('[data-hero-service="edu"]').click();await home.waitForURL('https://logincj74-bit.github.io/icheong-edu/');
++    await home.goto(base+'/');await home.evaluate(()=>localStorage.setItem('icheong-home-auth','x'));
++    await home.locator('[data-service="trip"] a.btn').click();await home.waitForURL('https://logincj74-bit.github.io/travel-app/sso.html');
++    await home.goto(base+'/');await home.locator('[data-hero-service="edu"]').click();await home.waitForURL('https://logincj74-bit.github.io/icheong-edu/sso.html');
++    await home.goto(base+'/');await home.evaluate(()=>localStorage.removeItem('icheong-home-auth'));await home.close();
++    // /sso/ 발급: 허용 주소로만 #code 를 돌려보내고, 목록 밖 주소로는 이동하지 않는다
++    const sso=await context.newPage();const challenge='A'.repeat(43),state='state-0123456789abcdef';
++    await sso.goto(base+'/sso/?role=owner&client=edu&redirect_uri='+encodeURIComponent('https://logincj74-bit.github.io/icheong-edu/sso.html')+'&state='+state+'&code_challenge='+challenge);
++    await sso.waitForURL('https://logincj74-bit.github.io/icheong-edu/sso.html#code='+'c'.repeat(64)+'&state='+state);
++    await sso.goto(base+'/sso/?role=owner&client=edu&redirect_uri='+encodeURIComponent('https://evil.example/sso.html')+'&state='+state+'&code_challenge='+challenge);
++    await sso.locator('[data-sso-home]').waitFor();assert.ok(sso.url().startsWith(base),'열린 리디렉션 없음');
++    await sso.goto(base+'/sso/?role=member&client=trip&redirect_uri='+encodeURIComponent('https://trip.icheong.com/sso.html')+'&state='+state+'&code_challenge='+challenge);
++    await sso.waitForURL('https://trip.icheong.com/sso.html#error=issue&state='+state);await sso.close();
+     await context.unroute('https://atgduegsperebglquevq.supabase.co/**');await context.route('https://atgduegsperebglquevq.supabase.co/**',route=>route.abort());await visitor.reload();await visitor.getByRole('heading',{name:/이청\(以聽\)/}).waitFor();
+-    assert.deepEqual(errors,[]);console.log('PASS owner/member, ICHEONG ONE ID account settings, draft, concurrent conflict, safe preview, publish, card hide/order, restore, logout, responsive widths and static fallback');
++    assert.deepEqual(errors,[]);console.log('PASS owner/member, ICHEONG ONE ID account settings, draft, concurrent conflict, safe preview, publish, card hide/order, restore, integrated device logout, SSO link routing and issue page, responsive widths and static fallback');
+   }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+ })().catch(error=>{console.error(error);process.exitCode=1;});
+-- 
+2.43.0
+

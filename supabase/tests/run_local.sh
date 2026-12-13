@@ -71,5 +71,10 @@ bash "$here/concurrent_notices_test.sh" "$db"
 echo "== 9. 통합 관리자 중앙 세션 확인"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/central_session_test.sql"
+
+echo "== 10. 통합 관리자 자동 로그인(SSO)"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/sso_test.sql"
+bash "$here/concurrent_sso_test.sh" "$db"
 dropdb "$db"
 echo "== 모든 테스트 통과"
