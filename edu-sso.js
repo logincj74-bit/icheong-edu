@@ -1,6 +1,6 @@
 // 이청 Edu 자동 로그인(SSO) 화면. 이청닷컴에서 로그인한 원장이 비밀번호 없이 Edu 원장 관리로 들어온다.
 // 공통 흐름은 icheong-sso.js. 이미 학생·학부모 계정으로 로그인되어 있으면 덮어쓰지 않고 먼저 묻는다.
-import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
+import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/+esm';
 
 export const SSO_FLAG = 'icheong-sso-edu';
 const DEST = './#my-page';

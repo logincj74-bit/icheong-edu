@@ -1,0 +1,8 @@
+{
+  "appId":"com.icheong.edu",
+  "appName":"이청 Edu",
+  "webDir":"dist",
+  "backgroundColor":"#f3f7f7",
+  "android":{"allowMixedContent":false},
+  "ios":{"contentInset":"automatic"}
+}
