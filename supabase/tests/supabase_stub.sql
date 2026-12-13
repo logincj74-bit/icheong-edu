@@ -32,3 +32,8 @@ create function auth.jwt() returns jsonb language sql stable as $$
   select nullif(current_setting('request.jwt.claims', true), '')::jsonb
 $$;
 grant execute on function auth.jwt() to anon, authenticated, service_role;
+
+-- 통합 관리자 인증(icheong_central_session) 검증용: 실제 Supabase auth 의 열 일부를 흉내 낸다.
+alter table auth.users add column if not exists email_confirmed_at timestamptz,
+  add column if not exists is_anonymous boolean not null default false;
+alter table auth.sessions add column if not exists not_after timestamptz;
