@@ -114,6 +114,7 @@ export function setupAdmin(db, el, refreshRecords) {
         : await db.rpc('edu_admin_record_action', {p_kind: recordKind, p_key: record.key, p_action: action});
       if (response.error) throw response.error;
       if (operation !== token || account !== owner || current !== version) return;
+      window.EduDrafts?.saved(editor);
       closeEditor();
       await refreshRecords();
       if (operation !== token || account !== owner || current !== version) return;

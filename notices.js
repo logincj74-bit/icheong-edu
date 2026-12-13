@@ -140,6 +140,7 @@ export function setupNotices(db, el) {
       if (current !== epoch || account !== owner || operation !== token) return;
       if (result.error) throw result.error;
       if (result.data?.status !== 'ok') throw new Error('invalid response');
+      window.EduDrafts?.saved(form);
       closeEditor();
       if (action === 'save' || action === 'unpublish' || action === 'restore') state.value = 'draft';
       if (action === 'publish') state.value = 'published';

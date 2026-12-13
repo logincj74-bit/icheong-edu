@@ -18,11 +18,14 @@
   const can=d=>d===-1?(current.index>0||current.index===0&&journal.fromHome&&history.length>1):current.index<journal.end;
   const sync=()=>{previous.disabled=!can(-1);next.disabled=!can(1);};
   let moving=false;
-  const step=d=>{if(moving||!can(d))return false;moving=true;history.go(d);setTimeout(()=>moving=false,1000);return true;};
+  const step=d=>{if(moving||!can(d)||window.EduDrafts&&!window.EduDrafts.confirmLeave())return false;moving=true;history.go(d);setTimeout(()=>moving=false,1000);return true;};
   previous.onclick=()=>step(-1);next.onclick=()=>step(1);
-  history.pushState=function(state,title,url){const result=originalPush(state,title,url);current={id:journal.id,index:current.index+1};journal.end=current.index;currentUrl=location.href;mark();write();sync();return result;};
-  history.replaceState=function(state,title,url){const result=originalReplace(state,title,url);currentUrl=location.href;mark();sync();return result;};
-  function changed(){
+  history.pushState=function(state,title,url){const next={id:journal.id,index:current.index+1};const result=originalPush({...state,[FIELD]:next},title,url);current=next;journal.end=current.index;currentUrl=location.href;write();sync();return result;};
+  history.replaceState=function(state,title,url){const result=originalReplace({...state,[FIELD]:current},title,url);currentUrl=location.href;sync();return result;};
+  function changed(event){
+    const expected=moving;
+    const destination=history.state?.[FIELD];
+    if(event?.type==='popstate'&&!expected&&valid(destination)&&destination.index!==current.index&&window.EduDrafts?.dirty()&&!window.EduDrafts.confirmLeave()){moving=true;history.go(current.index-destination.index);return;}
     moving=false;
     const saved=read();if(saved?.id===journal.id)journal=saved;
     const state=history.state?.[FIELD];
@@ -39,7 +42,7 @@
     const url=new URL(a.href,location.href);
     if(url.origin!==location.origin||url.pathname!==location.pathname||url.search!==location.search||!url.hash||url.href===location.href)return;
     const target=document.getElementById(decodeURIComponent(url.hash.slice(1)));if(!target)return;
-    e.preventDefault();history.pushState(history.state,'',url.href);target.scrollIntoView();window.dispatchEvent(new HashChangeEvent('hashchange'));
+    e.preventDefault();history.pushState(history.state,'',url.href);window.dispatchEvent(new HashChangeEvent('hashchange'));target.scrollIntoView();
   });
   const edited=new WeakSet();
   document.addEventListener('input',e=>{if(e.isTrusted&&e.target?.matches('input,textarea,select')&&e.target.closest('form'))edited.add(e.target);},true);

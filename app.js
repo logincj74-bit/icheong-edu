@@ -79,7 +79,7 @@ function markRecovery(id){
   recoveryUser=id;
   try{if(id)sessionStorage.setItem(recoveryKey,id);else sessionStorage.removeItem(recoveryKey);}catch{}
 }
-function showRecovery(){el('recovery').hidden=!recovery;el('auth').hidden=recovery||!!user;el('account').hidden=recovery||!user;el('exams').hidden=recovery||!user;el('scorePanel').hidden=recovery;if(user||recovery)el('deletionComplete').hidden=true;}
+function showRecovery(){document.dispatchEvent(new CustomEvent('edu:auth',{detail:recovery?null:user}));el('recovery').hidden=!recovery;el('auth').hidden=recovery||!!user;el('account').hidden=recovery||!user;el('exams').hidden=recovery||!user;el('scorePanel').hidden=recovery;if(user||recovery)el('deletionComplete').hidden=true;}
 function closeAccountDeletion(){
   el('accountDeletion').open=false;
   el('deletionForm').reset();
@@ -140,6 +140,7 @@ function startExamEdit(exam) {
   el('cancelExamEdit').hidden = false;
   el('examEditHint').hidden = false;
   el('examStatus').textContent = '';
+  window.EduShell?.go('scores');
   el('examEditHint').focus();
 }
 
@@ -159,6 +160,7 @@ function openExamScore(examId) {
   selector.value = examId;
   selector.dispatchEvent(new Event('change'));
   el('scoreStatus').textContent = '등록한 시험의 과목별 성적을 입력하세요.';
+  window.EduShell?.go('scores');
   el('scoreHeading').focus();
   return true;
 }
@@ -213,8 +215,8 @@ async function refresh(){
     el('examList').append(li);
   }
 }
-el('loginForm').onsubmit=e=>{e.preventDefault();return guarded(async()=>{const r=await db.auth.signInWithPassword({email:el('email').value,password:el('pw').value});msg(r.error?r.error.message:'로그인 완료');if(!r.error){el('pw').value='';await refresh();}});};
-el('signup').onclick=()=>guarded(async()=>{if(!el('loginForm').reportValidity())return;const r=await db.auth.signUp({email:el('email').value,password:el('pw').value,options:{emailRedirectTo:redirect}});msg(r.error?r.error.message:'가입 요청 완료. 이메일 인증이 필요한 경우 확인 메일을 열어주세요.');if(!r.error){el('pw').value='';await refresh();}});
+el('loginForm').onsubmit=e=>{e.preventDefault();return guarded(async()=>{const r=await db.auth.signInWithPassword({email:el('email').value,password:el('pw').value});msg(r.error?r.error.message:'로그인 완료');if(!r.error){el('pw').value='';window.EduDrafts?.saved(el('loginForm'));await refresh();}});};
+el('signup').onclick=()=>guarded(async()=>{if(!el('loginForm').reportValidity())return;const r=await db.auth.signUp({email:el('email').value,password:el('pw').value,options:{emailRedirectTo:redirect}});msg(r.error?r.error.message:'가입 요청 완료. 이메일 인증이 필요한 경우 확인 메일을 열어주세요.');if(!r.error){el('pw').value='';window.EduDrafts?.saved(el('loginForm'));await refresh();}});
 // 자동 로그인(SSO)으로 들어온 원장: 이 기기 묶음(이청닷컴·Edu·Trip 관리자)만 함께 로그아웃. 학생·학부모 로그아웃은 그대로.
 el('logout').onclick=async()=>{const {data:{session}}=await db.auth.getSession();if(session&&window.IcheongSso&&localStorage.getItem('icheong-sso-edu')===session.user.id){localStorage.removeItem('icheong-sso-edu');const s=await window.IcheongSso.logoutDevice(db);msg(s.central==='failed'||s.trip==='failed'?'이 기기에서 로그아웃했어요. 일부 서비스의 로그아웃 확인이 끝나지 않았어요. 이청닷컴 계정 설정에서 다시 시도해 주세요.':'이 기기의 이청닷컴·이청 Edu·이청 Trip 관리자 로그인이 끝났어요.');await refresh();return;}const r=await db.auth.signOut();msg(r.error?r.error.message:'로그아웃 완료');await refresh();};
 el('examForm').onsubmit=async event=>{
@@ -260,6 +262,7 @@ el('examForm').onsubmit=async event=>{
     }
     if (editing) closeExamEdit();
     else el('title').value='';
+    window.EduDrafts?.saved(el('examForm'));
     status.textContent = editing ? '시험 정보를 수정했습니다.' : '시험을 등록했습니다.';
     await refresh().catch(()=>{});
     if(user?.id!==account.id||recovery)return;
@@ -270,11 +273,11 @@ el('examForm').onsubmit=async event=>{
     if(user?.id===account.id&&!recovery)status.textContent='저장 결과를 확인하지 못했습니다. 시험 목록을 확인한 뒤 다시 시도하세요.';
   }finally{button.disabled=false;}
 };
-async function brief(){const r=await db.from('edu_briefings').select('title,body,week_start').eq('published',true).order('week_start',{ascending:false}).limit(3);if(r.error){el('brief').textContent='브리핑 조회 오류';return;}if(!r.data.length){el('brief').textContent='게시된 주간 브리핑이 아직 없습니다.';return;}for(const b of r.data){const h=document.createElement('h3');h.textContent=b.title;const p=document.createElement('p');p.textContent=b.body;p.style.whiteSpace='pre-wrap';el('brief').append(h,p);}}
+async function legacyBrief(){const r=await db.from('edu_briefings').select('title,body,week_start').eq('published',true).order('week_start',{ascending:false}).limit(3);if(r.error){el('brief').textContent='브리핑 조회 오류';return;}if(!r.data.length){el('brief').textContent='게시된 주간 브리핑이 아직 없습니다.';return;}for(const b of r.data){const h=document.createElement('h3');h.textContent=b.title;const p=document.createElement('p');p.textContent=b.body;p.style.whiteSpace='pre-wrap';el('brief').append(h,p);}}
 el('forgot').onclick=()=>guarded(async()=>{const email=el('email');if(!email.reportValidity())return;const r=await db.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:redirect});msg(r.error?'재설정 요청 실패: '+r.error.message:'등록된 계정이라면 비밀번호 재설정 메일이 발송됩니다.');});
 el('resetForm').onsubmit=e=>{e.preventDefault();guarded(async()=>{if(!recovery)return;if(el('newPw').value!==el('confirmPw').value){msg('비밀번호가 일치하지 않습니다.');return;}const r=await db.auth.updateUser({password:el('newPw').value});if(r.error){msg(r.error.message);return;}el('resetForm').reset();const trip=await (window.IcheongOneId?.revokeTripIfAdmin?.(db)??Promise.resolve('skipped')).catch(()=>'failed');const out=await db.auth.signOut();if(out.error){msg('비밀번호가 변경되었습니다. 취소 및 로그아웃을 눌러 다시 시도하세요.');return;}recovery=false;await refresh();msg(trip==='failed'?'비밀번호는 변경되었지만 이청 Trip 관리자 세션 종료가 끝나지 않았습니다. 새 비밀번호로 로그인한 뒤 원장 관리의 계정 설정에서 "남은 단계 다시 시도"를 눌러 주세요.':'비밀번호 변경 완료. 새 비밀번호로 로그인하세요.');});};
 el('cancelReset').onclick=()=>guarded(async()=>{const r=await db.auth.signOut();if(r.error){msg(r.error.message);return;}recovery=false;el('resetForm').reset();await refresh();});
-el('profileForm').onsubmit=e=>{e.preventDefault();guarded(async()=>{if(!user||recovery)return;const name=el('displayName').value.trim();if(!name||name.length>80){msg('이름은 1~80자로 입력하세요.');return;}const r=await db.from('edu_profiles').upsert({user_id:user.id,display_name:name},{onConflict:'user_id'});msg(r.error?r.error.message:'프로필 저장 완료');});};
+el('profileForm').onsubmit=e=>{e.preventDefault();guarded(async()=>{if(!user||recovery)return;const name=el('displayName').value.trim();if(!name||name.length>80){msg('이름은 1~80자로 입력하세요.');return;}const r=await db.from('edu_profiles').upsert({user_id:user.id,display_name:name},{onConflict:'user_id'});msg(r.error?r.error.message:'프로필 저장 완료');if(!r.error)window.EduDrafts?.saved(el('profileForm'));});};
 el('accountDeletion').addEventListener('toggle',()=>{
   if(!el('accountDeletion').open&&!el('confirmAccountDeletion').disabled)closeAccountDeletion();
 });
@@ -369,5 +372,5 @@ try{
   if(recovery)msg('새 비밀번호를 입력하세요.');
   else if(callbackFailed||recoveryRequested)msg('이메일 링크를 확인할 수 없습니다. 앱에서 새 링크를 요청하세요.');
   else if(el('status').textContent==='서버 연결 준비 중')msg('초기 화면 로드 완료');
-  await brief();
+  if(window.EduShell){const {setupReleaseContent}=await import('./release-content.js?v=release1');setupReleaseContent(db);}else await legacyBrief();
 }catch(e){msg('연결 오류: '+e.message);}
