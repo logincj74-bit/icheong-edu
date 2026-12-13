@@ -20,8 +20,8 @@
   let moving=false;
   const step=d=>{if(moving||!can(d)||window.EduDrafts&&!window.EduDrafts.confirmLeave())return false;moving=true;history.go(d);setTimeout(()=>moving=false,1000);return true;};
   previous.onclick=()=>step(-1);next.onclick=()=>step(1);
-  history.pushState=function(state,title,url){const result=originalPush(state,title,url);current={id:journal.id,index:current.index+1};journal.end=current.index;currentUrl=location.href;mark();write();sync();return result;};
-  history.replaceState=function(state,title,url){const result=originalReplace(state,title,url);currentUrl=location.href;mark();sync();return result;};
+  history.pushState=function(state,title,url){const next={id:journal.id,index:current.index+1};const result=originalPush({...state,[FIELD]:next},title,url);current=next;journal.end=current.index;currentUrl=location.href;write();sync();return result;};
+  history.replaceState=function(state,title,url){const result=originalReplace({...state,[FIELD]:current},title,url);currentUrl=location.href;sync();return result;};
   function changed(){
     moving=false;
     const saved=read();if(saved?.id===journal.id)journal=saved;

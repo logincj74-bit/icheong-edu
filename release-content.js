@@ -79,8 +79,9 @@ const scoreLink=node('a','현재 성적과 과목별 목표 비교 →');scoreLi
   month.onchange=renderMonth;$('calendarYear').addEventListener('change',renderMonth);renderMonth();
   document.addEventListener('edu:screen',e=>{if(loaded.has(e.detail))return;loaded.add(e.detail);if(e.detail==='admissions')search();if(e.detail==='universities')loadFavorites();if(e.detail==='coaching')loadContent();if(e.detail==='materials')loadContent('materials');if(e.detail==='briefings')loadBriefings();});
   function setUser(next){if(next?.id===user?.id)return;user=next;++epoch;++favoriteToken;favoriteStatus.textContent='';favForm.reset();window.EduDrafts?.saved(favForm);loadFavorites();}
-  document.addEventListener('edu:auth',e=>setUser(e.detail));
+  let authSequence=0;document.addEventListener('edu:auth',e=>{++authSequence;setUser(e.detail);});
+const initialAuth=authSequence;
   import('./release-plans.js?v=release1').then(({setupPlans})=>setupPlans(db,goals)).catch(()=>{});
-  db.auth.getUser().then(r=>setUser(r.data?.user||null)).catch(()=>{});
+  db.auth.getUser().then(r=>{if(initialAuth===authSequence)setUser(r.data?.user||null);}).catch(()=>{});
   loadFavorites();window.EduShell.refresh();
 }
