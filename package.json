@@ -1,0 +1,30 @@
+{
+  "name": "icheong-edu",
+  "version": "0.4.7",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "test": "node --test tests/release-unit.test.mjs supabase/functions/icheong-sso/handler.test.mjs",
+    "test:browser": "node tests/pilot-browser.cjs && node tests/navigation-browser.cjs && node tests/release-browser.cjs",
+    "native:sync": "npm run build && npm run native:assets && cap sync",
+    "native:android": "npm run build && cap add android && cap sync android",
+    "native:ios": "npm run build && cap add ios && cap sync ios",
+    "native:assets": "node scripts/native-assets.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.7.1",
+    "@supabase/supabase-js": "2.50.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/cli": "8.7.1",
+    "@capacitor/ios": "8.7.1",
+    "esbuild": "0.25.12",
+    "playwright": "1.58.2",
+    "sharp": "0.35.6"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

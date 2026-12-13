@@ -2,7 +2,7 @@ import {setupNotices} from './notices.js?v=notices1';
 import {curriculumOf, curriculumLabel} from './curriculum.js?v=2028';
 import {setupAdmin} from './admin.js?v=sso1';
 import {setupScores} from './scores.js?v=vocational2028';
-import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
+import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/+esm';
 const supabaseUrl='https://atgduegsperebglquevq.supabase.co';
 const publishableKey="sb_publishable_BVuacZ5YlxffqKvInerlbw_iAYWm9tC";
 const db=createClient(supabaseUrl,publishableKey);

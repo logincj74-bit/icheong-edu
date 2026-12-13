@@ -1,0 +1,48 @@
+name: Edu release package checks
+on:
+  pull_request:
+    branches: [main, work/edu-release-frontend]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=low
+      - run: npm run build
+      - run: npm test
+      - run: npm run native:sync
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edu-web-bundle-unsigned
+          path: dist/
+  browsers:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      EDU_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:browser
+      - run: SSO_BROWSER=${{ matrix.browser }} node tests/sso-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: edu-store-screens-${{ matrix.browser }}
+          path: artifacts/
+          if-no-files-found: ignore
