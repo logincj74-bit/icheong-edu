@@ -33,3 +33,10 @@ Public responses only published records; private read/write must check auth.uid/
 ## Approval before activation
 
 Claude returns implementation PR/SHA, exact response example with synthetic data, migration order, tests and rollback. Work aligns adapter and browser fixture. General ChatGPT integrates and deploys after passing checks; Work does not merge or change production DB.
+
+## Proposed private goal-plan RPCs (frontend form prepared, disabled if absent)
+
+- `edu_release_list_plans()` → `{records:[{id,version,university,major,admission_type,admission_year,curriculum,subject,metric,target}]}` only auth.uid rows.
+- `edu_release_save_plan(p_id uuid|null,p_expected_version bigint|null,p_values jsonb)` → `{status:'ok'}`. New needs null id/version; existing must compare version. Fields above except id/version only. University/major/type 1..100 trimmed; year2027..2100; curriculum+subject+metric rules same score goals; targetgrade1..9integer/percentile0..100/other>=0, null forbidden, 0 preserved.
+- `edu_release_delete_plan(p_id,p_expected_version)` → `{status:'ok'}`. Ownership and version check; atomic. Delete with account cascades and delete_my_account residual scan must include this table. Old response after logout ignored.40001 keeps form values; no automatic overwrite/retry.
+- Contract is still a proposal. No private plan RPC is considered available until Claude supplies migration/tests and Work aligns it. Existing favorite and score-goal APIs remain separate.

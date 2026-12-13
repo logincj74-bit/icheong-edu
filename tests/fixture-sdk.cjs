@@ -151,7 +151,13 @@ export function createClient(url,key,options){
           async match(fields){writeGoals(readGoals().filter(row=>!matches(row,fields)));return {}}
         };
       }
-      let rows=tables[name], error, patch;
+      if(name==='edu_favorites'){
+        let filters={},mode='read';const read=()=>JSON.parse(localStorage.getItem('mock-favorites')||'[]');
+        const q={select(){return this},eq(k,v){filters[k]=v;return this},order(){return this},delete(){mode='delete';return this},
+          async upsert(row){const rows=read();const old=rows.find(r=>r.user_id===row.user_id&&r.university===row.university&&r.admission_year===row.admission_year);if(!old)rows.push({...row,id:'fav-'+rows.length});localStorage.setItem('mock-favorites',JSON.stringify(rows));return {}},
+          then(resolve){const rows=read(),matches=r=>Object.entries(filters).every(([k,v])=>r[k]===v);if(mode==='delete')localStorage.setItem('mock-favorites',JSON.stringify(rows.filter(r=>!matches(r))));return Promise.resolve({data:mode==='read'?rows.filter(matches):[]}).then(resolve)}};return q;
+      }
+      let rows=tables[name]||[], error, patch;
       const query={
         select(columns){
           if(legacy && name==='edu_scores' && columns.includes('elective')){
@@ -160,7 +166,7 @@ export function createClient(url,key,options){
           return this;
         },
         eq(key,value){rows=rows.filter(row=>row[key]===value);return this},
-        order(){return this},limit(){return this},
+        order(){return this},limit(){return this},range(start,end){rows=rows.slice(start,end+1);return this},
         update(fields){patch=fields;return this},
         async maybeSingle(){
           const row=rows[0];
