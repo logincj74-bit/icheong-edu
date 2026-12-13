@@ -1,3 +1,4 @@
+import {scoreSeries,renderScoreChart} from './score-chart.js?v=release1';
 import {curricula, curriculumOf, curriculumLabel, subjectsFor, allowsElective, metricsFor} from './curriculum.js?v=2028';
 const metrics = [
   ['raw_score', '원점수'],
@@ -107,6 +108,8 @@ export function setupScores(db, el) {
     const metric = trendMetric.value;
     const rows = trendRows(exams, scores, trendSubject.value, metric, providerSelect.value, trendCurriculum.value);
     renderGoal([...rows].reverse(), metric);
+    const chart=el('longTermChart');
+    if(chart)renderScoreChart(chart,scoreSeries(exams,scores,{curriculum:trendCurriculum.value,subject:trendSubject.value,metric,provider:providerSelect.value}),metric);
     const container = el('trendRows');
     container.replaceChildren();
     if (!rows.length) {
@@ -214,6 +217,7 @@ export function setupScores(db, el) {
       if (goalWrite !== write || owner !== account) return;
       if (target === null) goals.delete(key);
       else goals.set(key, target);
+      window.EduDrafts?.saved(goalForm);
       if (goalKey === key) goalStatus.textContent = target === null ?
         '저장한 목표를 삭제했습니다.' : '목표를 저장했습니다.';
     } catch (error) {
@@ -274,6 +278,7 @@ export function setupScores(db, el) {
       if (version !== revision) return;
       scores = scores.filter(score => score.exam_id !== row.exam_id || score.subject !== row.subject);
       if (!remove) scores.push(row);
+      window.EduDrafts?.saved(form);
       trendCurriculum.value = selectedCurriculum();
       options(trendSubject, subjectsFor(trendCurriculum.value).map(name => [name, name]));
       trendSubject.value = row.subject;

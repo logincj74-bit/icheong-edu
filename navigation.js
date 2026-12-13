@@ -18,7 +18,7 @@
   const can=d=>d===-1?(current.index>0||current.index===0&&journal.fromHome&&history.length>1):current.index<journal.end;
   const sync=()=>{previous.disabled=!can(-1);next.disabled=!can(1);};
   let moving=false;
-  const step=d=>{if(moving||!can(d))return false;moving=true;history.go(d);setTimeout(()=>moving=false,1000);return true;};
+  const step=d=>{if(moving||!can(d)||window.EduDrafts&&!window.EduDrafts.confirmLeave())return false;moving=true;history.go(d);setTimeout(()=>moving=false,1000);return true;};
   previous.onclick=()=>step(-1);next.onclick=()=>step(1);
   history.pushState=function(state,title,url){const result=originalPush(state,title,url);current={id:journal.id,index:current.index+1};journal.end=current.index;currentUrl=location.href;mark();write();sync();return result;};
   history.replaceState=function(state,title,url){const result=originalReplace(state,title,url);currentUrl=location.href;mark();sync();return result;};

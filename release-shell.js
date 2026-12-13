@@ -1,0 +1,73 @@
+/* Presentation only. Authorization remains in the existing server RPCs/RLS. */
+(() => {
+  const main = document.querySelector('main');
+  const menus = [
+    ['admissions','대학입시 정보','university','대학과 전형을 공식 자료로 확인해요'],
+    ['briefings','입시 주간 브리핑','news','달라진 입시 소식을 한곳에서'],
+    ['calendar','입시 일정','calendar','학년도별 주요 일정을 확인해요'],
+    ['scores','모의고사','edit','시험 등록과 과목별 성적 입력'],
+    ['analysis','성적 분석','chart','성적 변화와 다음 시험 목표'],
+    ['universities','목표 대학','flag','관심 대학에서 지원 계획으로'],
+    ['coaching','MBTI 학습코칭','compass','나에게 맞는 학습 방향 찾기'],
+    ['materials','학습자료','book','출처를 확인할 수 있는 학습자료'],
+    ['educationInstitutions','교육기관','school','청라 · 청재영어전문학원'],
+    ['notices','공지사항','bell','이청 Edu의 새로운 안내'],
+    ['my-page','마이페이지','user','계정과 개인정보 관리']
+  ];
+  const paths = {
+    university:'M3 9 12 3l9 6M4 10h16M6 10v9m6-9v9m6-9v9M3 21h18',
+    news:'M4 4h16v16H4zM7 8h10M7 12h10M7 16h6',calendar:'M4 6h16v15H4zM7 3v6m10-6v6M4 11h16',
+    edit:'m4 16 11-11 4 4L8 20H4zM13 7l4 4',chart:'M3 3v18h18M6 16l5-6 4 3 5-8',
+    flag:'M5 21V3h14l-3 5 3 5H5',compass:'m16 8-3 5-5 3 3-5zM21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+    book:'M12 5C7 2 3 4 3 4v15s4-2 9 1c5-3 9-1 9-1V4s-4-2-9 1v15',
+    school:'M3 10 12 4l9 6v11H3zM9 21v-7h6v7M12 8v3',bell:'M5 17h14l-2-4V9a5 5 0 0 0-10 0v4zM10 21h4',
+    user:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-3a8 8 0 0 1 16 0v3'
+  };
+  const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+  const home = document.createElement('div'); home.id='dashboard'; home.dataset.screen='home';
+  home.innerHTML='<section class="welcome"><p class="eyebrow">ICHEONG EDU · WINTER PILOT</p><h2>오늘의 기록에서,<br>내일의 가능성으로.</h2><p>나의 성적을 기록하고, 변화를 확인하고, 다음 목표를 설계하세요.</p><p class="pilot-note">윈터 체험판 · 실제 학생 정보와 성적을 입력하지 마세요. 가상 자료로 이용해 주세요.</p><a class="primary-link" href="#scores">모의고사 기록 시작하기 →</a></section><h2 class="menu-heading">무엇을 시작할까요?</h2><div class="menu-grid"></div>';
+  for(const [id,label,symbol,description] of menus){
+    const a=document.createElement('a'); a.href='#'+id; a.className='menu-card';
+    a.innerHTML=icon(symbol); const title=document.createElement('strong');title.textContent=label;
+    const p=document.createElement('span');p.textContent=description; a.append(title,p);home.querySelector('.menu-grid').append(a);
+  }
+  main.prepend(home);
+  function screen(id,title){const s=document.createElement('section');s.id=id;s.dataset.screen=id;s.innerHTML='<h2></h2>';s.firstChild.textContent=title;const state=document.createElement('p');state.className='initial-content-state';state.textContent='콘텐츠를 연결하고 있습니다. 표시되지 않으면 인터넷 연결을 확인하고 새로고침해 주세요.';s.append(state);main.append(s);return s;}
+  function assign(id,name){const e=document.getElementById(id);if(e)e.dataset.screen=name;}
+  const briefing=screen('briefings','입시 주간 브리핑');briefing.append(document.getElementById('brief'));
+  const calendar=screen('calendar','입시 일정');calendar.append(document.getElementById('examCalendar'));document.getElementById('examCalendar').open=true;
+  const analysis=screen('analysis','성적 분석');
+  const start=document.querySelector('#scorePanel .account-links');
+  for(let n=start;n;){const next=n.nextSibling;analysis.append(n);n=next;}
+  const chart=document.createElement('div');chart.id='longTermChart';analysis.append(chart);
+  assign('admissions','admissions');assign('educationInstitutions','educationInstitutions');assign('notices','notices');
+  for(const id of ['auth','account','recovery','deletionComplete','privacy-notice','adminPanel','noticeAdmin'])assign(id,'my-page');
+  assign('exams','scores');assign('scorePanel','scores');
+  const loginHint=document.createElement('section');loginHint.id='scoreLoginHint';loginHint.dataset.screen='scores';
+  loginHint.innerHTML='<h2>나의 모의고사</h2><p>로그인하면 시험을 등록하고 다른 기기에서도 기록을 확인할 수 있습니다.</p><a href="#my-page">회원가입 · 로그인 →</a>';main.append(loginHint);
+  screen('universities','목표 대학');screen('coaching','MBTI 학습코칭');screen('materials','학습자료');
+  const status=document.getElementById('status').parentElement; status.classList.add('connection-status');
+  const nav=document.querySelector('.edu-nav');nav.innerHTML=[['home','홈','school'],['admissions','입시정보','university'],['scores','성적관리','chart'],['coaching','학습코칭','compass'],['my-page','마이페이지','user']].map(([id,label,symbol])=>`<a href="#${id}">${icon(symbol)}<span>${label}</span></a>`).join('');
+  const subnav=document.createElement('nav');subnav.className='screen-links';subnav.setAttribute('aria-label','관련 메뉴');main.insertBefore(subnav,home.nextSibling);
+  const aliases={trendHeading:'analysis',scoreHeading:'scores',privacy:'my-page','privacy-notice':'my-page','privacy-requests':'my-page',adminPanel:'my-page',noticeAdmin:'my-page',accountDeletion:'my-page'};
+  const routes=new Set(['home',...menus.map(m=>m[0])]);let route='home';
+  function render(){
+    const hash=decodeURIComponent(location.hash.slice(1));
+    route=aliases[hash]|| (routes.has(hash)?hash:'home');
+    // Email recovery tokens must never be copied into navigation links or storage.
+    if(document.getElementById('recovery').hidden===false)route='my-page';
+    for(const e of main.querySelectorAll('[data-screen]'))e.classList.toggle('screen-inactive',e.dataset.screen!==route);
+    for(const a of nav.querySelectorAll('a')){const selected=a.hash==='#'+(['briefings','calendar'].includes(route)?'admissions':['analysis','universities'].includes(route)?'scores':route);if(selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
+    const group=['admissions','briefings','calendar'].includes(route)?['admissions','briefings','calendar']:['scores','analysis','universities'].includes(route)?['scores','analysis','universities']:['coaching','materials'].includes(route)?['coaching','materials']:[];
+    subnav.replaceChildren(...group.map(id=>{const a=document.createElement('a');a.href='#'+id;a.textContent=menus.find(m=>m[0]===id)[1];if(id===route)a.setAttribute('aria-current','page');return a;}));
+    subnav.hidden=!group.length;
+    document.getElementById('scoreLoginHint').hidden=!document.getElementById('exams').hidden;
+    document.dispatchEvent(new CustomEvent('edu:screen',{detail:route}));
+  }
+  const go=(id,push=true)=>{if(push&&location.hash!=='#'+id)history.pushState(history.state,'','#'+id);render();};
+  window.EduShell={go,refresh:render};
+  addEventListener('hashchange',render);addEventListener('popstate',render);
+  new MutationObserver(render).observe(document.getElementById('recovery'),{attributes:true,attributeFilter:['hidden']});
+  new MutationObserver(()=>{document.getElementById('scoreLoginHint').hidden=!document.getElementById('exams').hidden;}).observe(document.getElementById('exams'),{attributes:true,attributeFilter:['hidden']});
+  render();
+})();
