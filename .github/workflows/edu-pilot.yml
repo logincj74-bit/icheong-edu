@@ -26,9 +26,13 @@ jobs:
           node tests/pilot-browser.cjs
   database:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['16', '17']  # 운영 Supabase 는 PostgreSQL 17
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.pg }}
         env:
           POSTGRES_PASSWORD: edu_ci_only
         ports:

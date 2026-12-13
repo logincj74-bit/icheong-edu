@@ -37,3 +37,12 @@ grant execute on function auth.jwt() to anon, authenticated, service_role;
 alter table auth.users add column if not exists email_confirmed_at timestamptz,
   add column if not exists is_anonymous boolean not null default false;
 alter table auth.sessions add column if not exists not_after timestamptz;
+
+-- 테스트 고정값: 회원마다 "회원 UUID = 세션 UUID"인 로그인 세션 하나를 만든다.
+-- 관리자 RPC가 살아 있는 세션(icheong_session_alive)을 요구하므로, 기존 관리자 테스트는 이 세션 id를 claims 에 싣는다.
+create function auth.stub_default_session() returns trigger language plpgsql as $$
+begin
+  insert into auth.sessions(id, user_id) values (new.id, new.id) on conflict do nothing;
+  return new;
+end $$;
+create trigger stub_default_session after insert on auth.users for each row execute function auth.stub_default_session();

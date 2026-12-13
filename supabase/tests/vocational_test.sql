@@ -84,7 +84,7 @@ end $$;
 
 -- 6. 관리자: 시험 묶음 복원은 그대로, 개별 성적 복원·수정은 규칙 적용
 reset role;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
 declare l uuid := 'e0000000-0000-0000-0000-00000000000c'; y uuid := 'e0000000-0000-0000-0000-00000000000b'; t uuid;
 begin
@@ -102,7 +102,7 @@ set role authenticated;
 set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
 insert into public.edu_scores(exam_id, user_id, subject, grade) values ('e0000000-0000-0000-0000-00000000000b', auth.uid(), '통합사회', 2);
 reset role;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
 declare t uuid := (select trash_id from public.edu_scores_trash where subject = '성공적인 직업생활');
 begin

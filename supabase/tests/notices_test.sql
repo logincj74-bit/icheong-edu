@@ -9,7 +9,7 @@ grant all on ids to public;
 
 -- 1. 원장: 신규 초안, 범위, 게시·취소·수정·휴지통·복원 ----------------------------------
 set role authenticated;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
 declare r jsonb; id1 uuid; v bigint;
 begin
@@ -93,7 +93,7 @@ end $$;
 reset role;
 -- 정렬 확인용 게시 공지 25건 (원장 RPC 로 만들고, 게시 시각은 소유자 권한으로 조정)
 set role authenticated;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
 declare r jsonb; i int;
 begin
@@ -158,7 +158,7 @@ reset role;
 
 -- 4. 원장 목록: 상태별, updated_at 내림차순 → id, 페이지 --------------------------------
 set role authenticated;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
 declare r jsonb;
 begin
@@ -181,7 +181,7 @@ end $$;
 create function pg_temp.fail_notice() returns trigger language plpgsql as $$ begin raise exception 'forced failure'; end $$;
 create trigger t_fail after update on public.edu_notices for each row execute function pg_temp.fail_notice();
 set role authenticated;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
 declare id1 uuid := (select id from ids where k = 'n1');
 begin

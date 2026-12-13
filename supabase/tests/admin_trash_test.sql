@@ -75,7 +75,7 @@ reset role;
 
 -- 2. 관리자: context, 목록, 페이지 -------------------------------------------------
 set role authenticated;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
 declare r jsonb;
 begin
@@ -110,7 +110,7 @@ end $$;
 
 -- 이후 관리자 단계는 휴지통 내부 상태를 확인하려고 테스트 소유자 권한으로 실행 (RPC 는 claims 의 sub 로 관리자 확인)
 reset role;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 
 -- 3. 개별 성적 휴지통 → 시험 휴지통 → 시험 복원 시 개별 성적은 살아나지 않음 -------------
 do $$
@@ -188,7 +188,7 @@ set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"
 insert into public.edu_exams(user_id, exam_date, provider, title, admission_year, round_no)
   values (auth.uid(), '2026-12-03', '대성 더 프리미엄', '12월 모의고사', 2028, 1);
 reset role;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
 declare t uuid;
 begin
@@ -208,7 +208,7 @@ set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"
 insert into public.edu_scores(exam_id, user_id, subject, grade) values ('aaaaaaaa-0000-0000-0000-000000000001', auth.uid(), '영어', 1);
 -- 목표 충돌: 휴지통 후 같은 조합 재저장
 reset role;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 select public.edu_admin_record_action('goals', '{"id":"cccccccc-0000-0000-0000-000000000002"}', 'trash');
 set role authenticated;
 set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
@@ -219,7 +219,7 @@ do $$ begin
   assert (select grade from public.edu_scores where subject = '영어') = 1, '학생 성적: 재입력값만';
 end $$;
 reset role;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$
 declare t uuid;
 begin
@@ -312,7 +312,7 @@ create function pg_temp.fail_trash() returns trigger language plpgsql as $$
 begin raise exception 'forced failure'; end $$;
 create trigger t_fail after insert on public.edu_scores_trash for each statement execute function pg_temp.fail_trash();
 set role authenticated;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 do $$ begin
   begin perform public.edu_admin_record_action('exams', '{"id":"aaaaaaaa-0000-0000-0000-000000000001"}', 'trash');
     raise exception 'FAIL: 강제 실패가 일어나지 않음';
@@ -329,7 +329,7 @@ end $$;
 
 -- 8. 회원 탈퇴: 휴지통 포함 개인 기록 삭제, B 와 다른 회원 휴지통 유지 ---------------------
 set role authenticated;
-set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 select public.edu_admin_record_action('exams', '{"id":"aaaaaaaa-0000-0000-0000-000000000001"}', 'trash');
 select public.edu_admin_record_action('goals', '{"id":"cccccccc-0000-0000-0000-000000000001"}', 'trash');
 select public.edu_admin_record_action('exams', '{"id":"bbbbbbbb-0000-0000-0000-000000000001"}', 'trash');

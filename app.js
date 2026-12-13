@@ -1,6 +1,6 @@
 import {setupNotices} from './notices.js?v=notices1';
 import {curriculumOf, curriculumLabel} from './curriculum.js?v=2028';
-import {setupAdmin} from './admin.js?v=vocational2028';
+import {setupAdmin} from './admin.js?v=oneid1';
 import {setupScores} from './scores.js?v=vocational2028';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const supabaseUrl='https://atgduegsperebglquevq.supabase.co';
@@ -271,7 +271,7 @@ el('examForm').onsubmit=async event=>{
 };
 async function brief(){const r=await db.from('edu_briefings').select('title,body,week_start').eq('published',true).order('week_start',{ascending:false}).limit(3);if(r.error){el('brief').textContent='브리핑 조회 오류';return;}if(!r.data.length){el('brief').textContent='게시된 주간 브리핑이 아직 없습니다.';return;}for(const b of r.data){const h=document.createElement('h3');h.textContent=b.title;const p=document.createElement('p');p.textContent=b.body;p.style.whiteSpace='pre-wrap';el('brief').append(h,p);}}
 el('forgot').onclick=()=>guarded(async()=>{const email=el('email');if(!email.reportValidity())return;const r=await db.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:redirect});msg(r.error?'재설정 요청 실패: '+r.error.message:'등록된 계정이라면 비밀번호 재설정 메일이 발송됩니다.');});
-el('resetForm').onsubmit=e=>{e.preventDefault();guarded(async()=>{if(!recovery)return;if(el('newPw').value!==el('confirmPw').value){msg('비밀번호가 일치하지 않습니다.');return;}const r=await db.auth.updateUser({password:el('newPw').value});if(r.error){msg(r.error.message);return;}el('resetForm').reset();const out=await db.auth.signOut();if(out.error){msg('비밀번호가 변경되었습니다. 취소 및 로그아웃을 눌러 다시 시도하세요.');return;}recovery=false;await refresh();msg('비밀번호 변경 완료. 새 비밀번호로 로그인하세요.');});};
+el('resetForm').onsubmit=e=>{e.preventDefault();guarded(async()=>{if(!recovery)return;if(el('newPw').value!==el('confirmPw').value){msg('비밀번호가 일치하지 않습니다.');return;}const r=await db.auth.updateUser({password:el('newPw').value});if(r.error){msg(r.error.message);return;}el('resetForm').reset();const trip=await (window.IcheongOneId?.revokeTripIfAdmin?.(db)??Promise.resolve('skipped')).catch(()=>'failed');const out=await db.auth.signOut();if(out.error){msg('비밀번호가 변경되었습니다. 취소 및 로그아웃을 눌러 다시 시도하세요.');return;}recovery=false;await refresh();msg(trip==='failed'?'비밀번호는 변경되었지만 이청 Trip 관리자 세션 종료가 끝나지 않았습니다. 새 비밀번호로 로그인한 뒤 원장 관리의 계정 설정에서 "남은 단계 다시 시도"를 눌러 주세요.':'비밀번호 변경 완료. 새 비밀번호로 로그인하세요.');});};
 el('cancelReset').onclick=()=>guarded(async()=>{const r=await db.auth.signOut();if(r.error){msg(r.error.message);return;}recovery=false;el('resetForm').reset();await refresh();});
 el('profileForm').onsubmit=e=>{e.preventDefault();guarded(async()=>{if(!user||recovery)return;const name=el('displayName').value.trim();if(!name||name.length>80){msg('이름은 1~80자로 입력하세요.');return;}const r=await db.from('edu_profiles').upsert({user_id:user.id,display_name:name},{onConflict:'user_id'});msg(r.error?r.error.message:'프로필 저장 완료');});};
 el('accountDeletion').addEventListener('toggle',()=>{

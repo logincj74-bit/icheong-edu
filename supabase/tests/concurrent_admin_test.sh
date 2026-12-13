@@ -18,7 +18,7 @@ call() { # $1 kind, $2 key json, $3 sleep
 \set ON_ERROR_STOP on
 begin;
 set local role authenticated;
-select set_config('request.jwt.claims','{"sub":"$m","role":"authenticated"}',true) \gset
+select set_config('request.jwt.claims','{"sub":"$m","session_id":"$m","role":"authenticated"}',true) \gset
 select public.edu_admin_record_action('$1', '$2', 'trash')->>'status';
 select pg_sleep($3);
 commit;
