@@ -5,7 +5,7 @@
   const saved=form=>{if(form)states.delete(form);};
   const dirty=()=>[...states].some(([form,baseline])=>form.isConnected&&snapshot(form)!==baseline);
   const confirmLeave=()=>!dirty()||confirm('저장하지 않은 변경사항이 있습니다. 화면을 이동할까요?');
-  document.addEventListener('focusin',e=>{const form=e.target.form;if(form&&['loginForm','profileForm','examForm','scoreForm','goalForm','deletionForm','resetForm','noticeForm','adminEditForm','favoriteForm','planForm'].includes(form.id)&&!states.has(form))states.set(form,snapshot(form));},true);
+  document.addEventListener('focusin',e=>{const form=e.target.form;if(form&&['loginForm','profileForm','examForm','scoreForm','goalForm','deletionForm','resetForm','noticeForm','adminEditForm','favoriteForm','planForm','releaseContentForm'].includes(form.id)&&!states.has(form))states.set(form,snapshot(form));},true);
   document.addEventListener('reset',e=>saved(e.target),true);
   document.addEventListener('click',e=>{
     const target=e.target.closest?.('a[href],#logout,#cancelReset');if(!target)return;

@@ -330,3 +330,23 @@
 - tests: 기존 pilot는 기존화면회귀 전용, tests/release-browser.cjs는 전체새셸/실제모듈/합성서비스를 검사. 실제운영회원 테스트와 다름. 320/390/768/1280, XSS,0값,체제분리,미저장보호,연동미완료안내,캡처.
 - 로컬 문법검사와 기존 SSO handler5건 통과. 로컬Playwright 브라우저다운로드403; CI브라우저 검사/캡처 결과는 후속기록. 실제기기·운영로그인 검증 미실시.
 - 출시작업과 콘텐츠 이전이 완료되었다는 의미가 아님. 일반ChatGPT가검사결과와ClaudePR통합후병합/배포.
+
+### Work 출시 준비 후속 PR (미배포)
+
+- package.json/lock, capacitor.config.json, android/, ios/: Capacitor8.7.1 프로젝트 생성 및 양플랫폼 sync 통과. APK/AAB/IPA 컴파일·서명/실기기 검증은 미실시. AndroidSDK/Xcode/서명계정 필요. 네이티브SSO/메일복귀는 별도차단항목.
+- 공식로고192/512 원본 assets/ 보존. scripts/native-assets.mjs로 native아이콘/시작화면을 재현. 512원본보다 큰 출력의 화질 향상은 없으며 고해상도원본/실기기 확인 필요.
+- app.js SDK를2.49.4→2.50.0(auth-js2.70.0)으로 보안수정. 서버권한/SSO규격/학생인증 변경 없음. scripts/build-web.mjs는 공개파일 허용목록만 dist로 복사하고 SDK로컬번들. DB/검사fixture/비밀키 미포함 검사 통과.
+- manifest.webmanifest의 기존start_url/scope/앱정체성 유지, 공식아이콘512 추가. sw.js는 공개셸만 캐시하고 Supabase/개인기록/인증콜백은 캐시하지 않음. 오프라인시 조회/저장에 인터넷필요 안내. 실제오프라인PWA설치검증은 다음단계.
+- support.html/terms.html은 체험판 지원·이용 안내. 정식 개인정보처리방침/약관 검토완료로 표시하지 않음. 체험판제한 삭제하지않음.
+- 로컬: npm build/native:sync/단위8건 통과. 수정버전 의존성 npm audit 모든등급0 확인. 실제브라우저 검사/캡처는 GitHub CI로 수행.
+- docs/release/STORE_READINESS.md, STORE_COPY.md, CLAUDE_HANDOFF.md에 제출차단항목/원고/협업범위/기기검사순서 기록. 스토어제출/계정결제/운영설정/다른앱 변경 없음.
+- docs/release/screenshots/는 PR#45의 합성서비스를 사용한 실제 Chromium 렌더링 캡처. 실제운영학생/정식스토어기기캡처가 아님. 캡처UI 기준87ea061(검사49118961016 전체통과), 이후변경은 오류/인증검사 보완.
+- 적용순서: 화면PR#45→후속출시준비PR. Claude신규API/콘텐츠PR을 계약대조/통합검사한뒤 일반ChatGPT가 최종병합/배포. 아직전체출시준비완료가아님.
+- 롤백: 각PR의병합커밋을역순revert후기존Pages재배포. DB변경없으므로 데이터삭제/역마이그레이션불필요. sw캐시복구는새CACHE버전으로공개셸교체(개인API캐시없음). 앱서명/스토어배포한적없음.
+
+### Claude PR #46 실제 계약으로 화면 재연결
+
+- 작업 중 Claude 서버 PR#46이 생성되어 원문 계약을 확인했다. docs/edu-release-api-contract.md는 Claude 파일과 동일하게 맞췄고, Work의 edu_release_* 제안 호출은 전부 제거했다. 상세 화면 기록은 docs/edu-release-frontend.md.
+- release-data.js: 실제 공개 대학/전형/브리핑/MBTI RPC. release-plans.js: 실제 edu_target_universities 및 updated_at 조건부 저장. release-admin.js: 실제 원장 대학/출처/전형/변경·브리핑·MBTI 관리 RPC. DB/서버권한 파일 수정 없음.
+- 이전 가상 서버 규격 대신 PR#46 응답에 맞춘 tests/release-fixture-sdk.cjs 사용. 운영 콘텐츠를 가상 데이터로 채우지 않는다.
+- 대학별 일정/일반 학습자료/회원 관리 API는 #46에 없으므로 미연동을 명시. 콘텐츠 이전·원장 승인·운영 마이그레이션은 아직 실행하지 않음.

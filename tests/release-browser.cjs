@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {chromium,webkit}=require('playwright');
-const sdk=require('./fixture-sdk.cjs');
+const sdk=require('./release-fixture-sdk.cjs');
 (async()=>{
  const browser=await(process.env.EDU_BROWSER==='webkit'?webkit:chromium).launch();
  try{
@@ -13,11 +13,7 @@ const sdk=require('./fixture-sdk.cjs');
    return route.fulfill({body:fs.readFileSync(path.join(__dirname,'..',file)),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
   });
   // Same auth/score fixture as regression suite; new API fixtures are deliberately isolated from production.
-  const fixture=sdk.replace("async rpc(name, args = {}) {",`async rpc(name, args = {}) {
-    if(name==='edu_release_list_admissions')return {data:{records:[{id:'fixture-admission',university:'가상대학교',admission_year:2028,title:'가상 전형 · 자동 검사 전용',quota:0,source_url:'javascript:alert(1)',announced_on:'2026-12-13',verified_at:'2026-12-13',before:'가상 변경 전',after:'가상 변경 후'}],has_more:false}};
-    if(name==='edu_release_list_content')return window.contentMissing?{error:{code:'PGRST202'}}:{data:{records:[{id:'fixture-coaching',title:'가상 콘텐츠 · 자동 검사 전용',body:'<script>window.injected=true</script>\\n둘째 문단',source_url:'https://example.invalid/source',updated_at:'2026-12-13'}],has_more:false}};
-  `);
-  await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({body:fixture,contentType:'application/javascript'}));
+  await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({body:sdk,contentType:'application/javascript'}));
   await page.goto('https://pilot.invalid/?curriculum');
   await page.waitForFunction(()=>window.EduShell&&document.querySelector('#coachingCategory'));
   assert.equal(await page.locator('.menu-card').count(),11);
@@ -36,6 +32,7 @@ const sdk=require('./fixture-sdk.cjs');
   await page.waitForSelector('#admissionResults article');
   assert.match(await page.locator('#admissionResults').innerText(),/모집인원: 0/);
   assert.equal(await page.locator('#admissionResults a[href^="javascript:"]').count(),0);
+  assert.equal(await page.evaluate(()=>window.releaseCalls.find(x=>x.name==='edu_public_list_programs').args.p_filter.admission_year),2028);
   await page.evaluate(()=>window.EduShell.go('coaching'));
   await page.getByRole('button',{name:'학습코칭 보기',exact:true}).click();
   await page.waitForSelector('#coachingResults article');
@@ -44,7 +41,7 @@ const sdk=require('./fixture-sdk.cjs');
   assert(await page.getByRole('button',{name:'인쇄 · PDF 저장',exact:true}).isVisible());
   await page.evaluate(()=>window.contentMissing=true);
   await page.getByRole('button',{name:'학습코칭 보기',exact:true}).click();
-  await page.waitForFunction(()=>document.querySelector('#coachingResults').textContent.includes('서버 연결'));
+  await page.waitForFunction(()=>document.querySelector('#coachingResults').textContent.includes('서버'));
   await page.evaluate(()=>window.EduShell.go('analysis'));
   await page.waitForSelector('#longTermChart svg');
   assert.equal(await page.locator('#longTermChart tbody tr').count(),3);
@@ -83,6 +80,24 @@ const sdk=require('./fixture-sdk.cjs');
   await page.waitForFunction(()=>document.querySelector('#changePasswordStatus').textContent.includes('보냈습니다'));
   await page.getByRole('button',{name:'로그아웃',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#auth').hidden===false);
   assert(await page.locator('#loginForm').isVisible());
+  await page.goto('https://pilot.invalid/?admin=owner#my-page');
+  await page.waitForSelector('#releaseManageKind',{state:'attached'});
+  await page.locator('#releaseManageKind').selectOption('mbti');
+  await page.getByRole('button',{name:'콘텐츠 관리 조회',exact:true}).click();
+  await page.waitForSelector('#releaseManageList article');
+  await page.getByRole('button',{name:'콘텐츠 수정',exact:true}).click();
+  await page.locator('#manage-title').fill('수정한 가상 콘텐츠');
+  await page.evaluate(()=>window.releaseConflict=true);
+  await page.getByRole('button',{name:'콘텐츠 초안 저장',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#releaseContentStatus').textContent.includes('입력을 유지'));
+  assert.equal(await page.locator('#manage-title').inputValue(),'수정한 가상 콘텐츠');
+  const saved=await page.evaluate(()=>window.releaseCalls.find(x=>x.name==='edu_admin_save_mbti').args);
+  assert.equal(saved.p_expected_version,1);assert.equal(saved.p_values.content.subjects.국어,'가상 국어 학습');
+  assert.deepEqual(Object.keys(saved.p_values).sort(),['kind','slug','title','audience','sort_order','content'].sort());
+  await page.evaluate(()=>window.EduDrafts.saved(document.querySelector('#releaseContentForm')));
+  await page.getByRole('button',{name:'로그아웃',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#releaseManageList').children.length===0);
+  assert(!(await page.locator('#releaseContentForm').isVisible()));
   assert.deepEqual(errors,[]);console.log('release shell, real modules + synthetic service, 320/390/768/1280 passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
