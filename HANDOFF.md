@@ -1,5 +1,13 @@
 # 이청 Edu 개발 인계서
 
+## ICHEONG ONE ID 운영 배포 (2026-12-13, 한국시간)
+
+- 홈페이지 #13, Edu #40, Trip #73 main 병합 및 Pages 배포 success. 중앙·홈페이지·Trip 운영 DB 적용, 실제 원장 UUID 연결, Edge Function 배포와 환경 변수, 중앙 Auth 복귀 주소 설정 완료.
+- 기능 배포 main: home `9790236`, Edu `c581a70`, Trip `9f67fd3`. 기존 Edu 표시 버전 v0.4.7 유지.
+- 실제 운영 브라우저에서 Edu 기존 원장 세션, 홈페이지 동일 계정 로그인, 중앙→Trip 일회용 세션 교환 성공을 확인했다. 운영 PostgreSQL 17 롤백 검사와 무효 토큰/출처 거부 확인.
+- 기존 회원 데이터·인증 및 Trip 자체 관리자 비밀번호 유지. 실제 비밀번호 변경·다른 기기 로그아웃·전체 휴대기기 실검증은 별도 확인 항목이다.
+- 상세 커밋·배포·설정·검증 및 미확인 항목: [운영 배포 기록](docs/ICHEONG_ONE_ID_PRODUCTION.md). 적용·롤백: [RUNBOOK](docs/ICHEONG_ONE_ID_RUNBOOK.md).
+
 ## 현재 운영 상태 (2026-12-13, 한국시간)
 
 - 운영 버전 **v0.4.7 윈터 테스트**. 통합 [PR #37](https://github.com/logincj74-bit/icheong-edu/pull/37), 기능 배포 main `10cf69fbeb2906d63c757bedbd7bcd864b723797`. Work 화면 초안 #35와 Claude DB 초안 #36(`f94f579`)을 포함했다. 원본 초안 두 건은 통합 후 닫았다.
