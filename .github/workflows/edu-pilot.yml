@@ -25,6 +25,9 @@ jobs:
           node --input-type=module --check < scores.js
           node tests/pilot-browser.cjs
           node tests/navigation-browser.cjs
+          node --input-type=module --check < edu-sso.js
+          node --test supabase/functions/icheong-sso/handler.test.mjs
+          SSO_BROWSER=${{ matrix.browser }} node tests/sso-browser.cjs
   database:
     runs-on: ubuntu-24.04
     strategy:

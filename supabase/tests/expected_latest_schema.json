@@ -168,6 +168,54 @@
       "def": "CREATE OR REPLACE FUNCTION public.icheong_session_alive()\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_uid uuid := auth.uid();\n  v_sid uuid;\nbegin\n  if v_uid is null then return false; end if;\n  begin\n    v_sid := (coalesce(auth.jwt(), '{}'::jsonb) ->> 'session_id')::uuid;\n  exception when others then return false;\n  end;\n  return v_sid is not null and exists (\n    select 1 from auth.sessions s\n    where s.id = v_sid and s.user_id = v_uid and (s.not_after is null or s.not_after > now()));\nend;\n$function$\n",
       "name": "icheong_session_alive",
       "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.icheong_sso_admin_ok(p_user uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_home boolean := false;\nbegin\n  if not exists (select 1 from auth.users u where u.id = p_user and not u.is_anonymous and u.email_confirmed_at is not null) then\n    return false;\n  end if;\n  if to_regclass('public.home_admins') is not null then\n    execute 'select exists (select 1 from public.home_admins where user_id = $1 and active)' into v_home using p_user;\n  end if;\n  return coalesce(v_home, false) or exists (select 1 from public.edu_admins where user_id = p_user);\nend;\n$function$\n",
+      "name": "icheong_sso_admin_ok",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.icheong_sso_bind(p_code_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_uid uuid := auth.uid();\n  v_sid uuid;\n  v_row public.icheong_sso_codes%rowtype;\nbegin\n  begin\n    v_sid := (coalesce(auth.jwt(), '{}'::jsonb) ->> 'session_id')::uuid;\n  exception when others then v_sid := null;\n  end;\n  if v_uid is null or v_sid is null or not public.icheong_session_alive() then\n    raise exception using errcode = '28000', message = 'session_revoked';\n  end if;\n  select * into v_row from public.icheong_sso_codes where id = p_code_id and user_id = v_uid for update;\n  if not found or v_row.result is distinct from 'ok' or v_row.child_session_id is not null\n     or v_row.used_at < now() - interval '5 minutes' or v_row.parent_session_id = v_sid then\n    raise exception using errcode = '22023', message = 'bind_invalid';\n  end if;\n  if not exists (select 1 from auth.sessions s where s.id = v_row.parent_session_id and s.user_id = v_uid\n                   and (s.not_after is null or s.not_after > now())) then\n    -- 그 사이 이청닷컴에서 로그아웃했다: 방금 만든 세션도 끝낸다 (예외 대신 결과로 돌려줘야 삭제가 남는다)\n    delete from auth.sessions where id = v_sid and user_id = v_uid;\n    update public.icheong_sso_codes set result = 'logout' where id = v_row.id;\n    return jsonb_build_object('ok', false, 'reason', 'session_revoked');\n  end if;\n  update public.icheong_sso_codes set child_session_id = v_sid, bound_at = now() where id = v_row.id;\n  return jsonb_build_object('ok', true);\nend;\n$function$\n",
+      "name": "icheong_sso_bind",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.icheong_sso_issue(p_client text, p_redirect_uri text, p_code_challenge text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_who  jsonb := public.icheong_central_session();  -- 로그인·세션 폐기·이메일 인증 확인 (28000)\n  v_uid  uuid := (v_who ->> 'user_id')::uuid;\n  v_sid  uuid := (v_who ->> 'session_id')::uuid;\n  v_root uuid;\n  v_code text;\nbegin\n  if (v_who ->> 'one_id_admin')::boolean is not true then\n    raise exception using errcode = '42501', message = 'admin_required', hint = '이청닷컴 관리자 계정으로 로그인해 주세요.';\n  end if;\n  if not public.icheong_sso_redirect_ok(p_client, p_redirect_uri) then\n    raise exception using errcode = '22023', message = 'invalid_redirect';\n  end if;\n  if p_code_challenge is null or p_code_challenge !~ '^[A-Za-z0-9_-]{43}$' then\n    raise exception using errcode = '22023', message = 'invalid_challenge';\n  end if;\n  -- SSO 로 만든 세션에서 다시 발급하면 같은 기기 묶음(원래 이청닷컴 세션)에 붙인다.\n  select c.parent_session_id into v_root from public.icheong_sso_codes c\n   where c.child_session_id = v_sid and c.user_id = v_uid limit 1;\n  v_root := coalesce(v_root, v_sid);\n  -- 사용자별로 순서대로 처리 (횟수 제한이 동시 요청에도 지켜지게)\n  perform pg_advisory_xact_lock(hashtextextended('icheong_sso:' || v_uid::text, 0));\n  if (select count(*) from public.icheong_sso_codes where user_id = v_uid and created_at > now() - interval '10 minutes') >= 30 then\n    raise exception using errcode = 'P0001', message = 'rate_limited', hint = '잠시 뒤 다시 시도해 주세요.';\n  end if;\n  delete from public.icheong_sso_codes c\n   where c.user_id = v_uid and c.expires_at < now() - interval '1 day'\n     and (c.child_session_id is null or not exists (select 1 from auth.sessions s where s.id = c.child_session_id));\n  -- 244비트 난수 (gen_random_uuid 는 암호학적 난수). 원본은 돌려주기만 하고 해시만 저장한다.\n  v_code := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');\n  insert into public.icheong_sso_codes(code_hash, user_id, parent_session_id, client, redirect_uri, code_challenge, expires_at)\n  values (encode(sha256(convert_to(v_code, 'UTF8')), 'hex'), v_uid, v_root, p_client, p_redirect_uri, p_code_challenge,\n          now() + interval '60 seconds');\n  return jsonb_build_object('code', v_code, 'redirect_uri', p_redirect_uri, 'expires_in', 60);\nend;\n$function$\n",
+      "name": "icheong_sso_issue",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.icheong_sso_logout(p_scope text DEFAULT 'device'::text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_uid   uuid := auth.uid();\n  v_sid   uuid;\n  v_root  uuid;\n  v_ended integer;\nbegin\n  if p_scope is distinct from 'device' then raise exception using errcode = '22023', message = 'invalid_scope'; end if;\n  begin\n    v_sid := (coalesce(auth.jwt(), '{}'::jsonb) ->> 'session_id')::uuid;\n  exception when others then v_sid := null;\n  end;\n  if v_uid is null or v_sid is null then raise exception using errcode = '28000', message = 'login_required'; end if;\n  select c.parent_session_id into v_root from public.icheong_sso_codes c\n   where c.child_session_id = v_sid and c.user_id = v_uid limit 1;\n  v_root := coalesce(v_root, v_sid);\n  -- 묶음의 코드 행을 잠가 bind 와 순서대로 처리한다 (bind 가 먼저면 새 세션도 함께 끝나고, 나중이면 bind 가 스스로 끝낸다)\n  perform 1 from public.icheong_sso_codes where user_id = v_uid and parent_session_id = v_root for update;\n  update public.icheong_sso_codes set used_at = now(), result = 'logout'\n   where user_id = v_uid and parent_session_id = v_root and used_at is null;\n  delete from auth.sessions s where s.user_id = v_uid and (s.id = v_root or s.id in (\n    select c.child_session_id from public.icheong_sso_codes c\n     where c.user_id = v_uid and c.parent_session_id = v_root and c.child_session_id is not null));\n  get diagnostics v_ended = row_count;\n  return jsonb_build_object('ok', true, 'ended', v_ended);\nend;\n$function$\n",
+      "name": "icheong_sso_logout",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.icheong_sso_redeem_service(input jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_code     text := input ->> 'code';\n  v_client   text := input ->> 'client';\n  v_redirect text := input ->> 'redirect_uri';\n  v_verifier text := input ->> 'code_verifier';\n  v_row      public.icheong_sso_codes%rowtype;\n  v_reason   text;\n  v_email    text;\nbegin\n  if v_code is null or v_code !~ '^[0-9a-f]{64}$' or v_client is null or v_redirect is null\n     or v_verifier is null or v_verifier !~ '^[A-Za-z0-9._~-]{43,128}$' then\n    return jsonb_build_object('ok', false, 'reason', 'bad_request');\n  end if;\n  select * into v_row from public.icheong_sso_codes\n   where code_hash = encode(sha256(convert_to(v_code, 'UTF8')), 'hex') for update;\n  if not found then return jsonb_build_object('ok', false, 'reason', 'invalid_code'); end if;\n  if v_row.used_at is not null then return jsonb_build_object('ok', false, 'reason', 'used'); end if;\n\n  if v_row.expires_at <= now() then v_reason := 'expired';\n  elsif v_row.client <> v_client or v_row.redirect_uri <> v_redirect then v_reason := 'mismatch';\n  elsif rtrim(translate(encode(sha256(convert_to(v_verifier, 'UTF8')), 'base64'), '+/', '-_'), '=') <> v_row.code_challenge then\n    v_reason := 'pkce';\n  elsif not exists (select 1 from auth.sessions s where s.id = v_row.parent_session_id and s.user_id = v_row.user_id\n                      and (s.not_after is null or s.not_after > now())) then\n    v_reason := 'session_revoked';\n  elsif not public.icheong_sso_admin_ok(v_row.user_id) then v_reason := 'forbidden';\n  end if;\n\n  update public.icheong_sso_codes set used_at = now(), result = coalesce(v_reason, 'ok') where id = v_row.id;\n  if v_reason is not null then return jsonb_build_object('ok', false, 'reason', v_reason); end if;\n  select u.email into v_email from auth.users u where u.id = v_row.user_id;\n  return jsonb_build_object('ok', true, 'email', v_email, 'code_id', v_row.id, 'user_id', v_row.user_id);\nend;\n$function$\n",
+      "name": "icheong_sso_redeem_service",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.icheong_sso_redirect_ok(p_client text, p_uri text)\n RETURNS boolean\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\n  select case p_client\n    when 'edu'  then p_uri in ('https://logincj74-bit.github.io/icheong-edu/sso.html', 'https://edu.icheong.com/sso.html')\n    when 'trip' then p_uri in ('https://logincj74-bit.github.io/travel-app/sso.html', 'https://trip.icheong.com/sso.html')\n    else false end\n$function$\n",
+      "name": "icheong_sso_redirect_ok",
+      "security_definer": false
     }
   ],
   "missing_tables": null,

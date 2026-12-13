@@ -218,7 +218,7 @@ export function createClient(url,key,options){
     await page.route('https://pilot.invalid/**', route => {
       const requested = new URL(route.request().url()).pathname.split('/').pop();
       const file = requested || 'index.html';
-      if (!['index.html','app.js','scores.js','admin.js','curriculum.js','notices.js','icheong-one-id.js','icheong-one-id.css','navigation.js'].includes(file)) return route.abort();
+      if (!['index.html','app.js','scores.js','admin.js','curriculum.js','notices.js','icheong-one-id.js','icheong-one-id.css','icheong-sso.js','navigation.js'].includes(file)) return route.abort();
       return route.fulfill({contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html',
         body:readFileSync(join(__dirname,'..',file))});
     });

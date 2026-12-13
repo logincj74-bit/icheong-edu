@@ -83,3 +83,54 @@
 - 중앙 DB: 각 마이그레이션 머리말의 "되돌리기" SQL을 실행한다. 이청닷컴 → Edu 순서로 되돌린다.
   - 이청닷컴: `home_private.is_admin` 원래 정의
   - Edu: `edu_is_admin`·`edu_admin_require` 원래 정의, 두 새 함수 삭제
+
+## 5. 자동 로그인(SSO) — 2026-12-13 추가
+
+이청닷컴에서 관리자 로그인을 한 번 하면, 홈페이지의 이청 Trip·이청 Edu 버튼으로 들어갈 때 비밀번호 없이 관리자로 연결된다.
+
+### 5-1. 흐름 (OAuth 인가 코드 + PKCE 와 같은 구조)
+1. 이청닷컴 홈 (`home.js`): 이 기기에 관리자 로그인 흔적(`icheong-home-auth`)이 있을 때만 버튼을 각 서비스의 `sso.html` 로 보낸다. 일반 방문자는 기존 주소 그대로.
+2. 대상 `sso.html` (Edu `edu-sso.js`, Trip `trip-sso.js`)
+   - 이미 관리자 세션이 살아 있으면 바로 이동 (새로고침·다시 선택 시 새 코드 없음).
+   - 학생·학부모·여행 회원으로 로그인되어 있으면 **덮어쓰지 않고** 전환 여부를 묻는다.
+   - 아니면 verifier·state 를 이 탭 sessionStorage 에만 두고 `https://icheong.com/sso/` 로 이동.
+3. 이청닷컴 `/sso/`: 관리자 세션으로 `icheong_sso_issue` → 60초 일회용 코드 → `sso.html#code=…&state=…`.
+   허용 목록 밖 주소로는 오류도 돌려보내지 않는다.
+4. 대상: state 확인 → 중앙 Edge Function `icheong-sso` (code + verifier) → `icheong_sso_redeem_service`
+   (행 잠금, 해시·만료·재사용·서비스·주소·PKCE·발급 세션 생존·관리자 권한 확인, 실패해도 코드 소진) → token_hash.
+5. 대상: `verifyOtp` → `icheong_sso_bind` 로 이청닷컴 세션의 기기 묶음에 등록. Trip 은 이어서 기존 `travel-central-admin` 교환.
+
+주소에는 토큰·비밀번호·verifier 를 싣지 않는다. 코드는 주소 `#` 뒤에만 있고 화면이 바로 지운다.
+
+### 5-2. 로그아웃
+| 동작 | 위치 | 서버에서 끝나는 것 |
+|---|---|---|
+| 이 기기에서 로그아웃 | 이청닷컴 `로그아웃`, 각 서비스 계정 설정, Edu 원장 `로그아웃`(SSO 로 들어온 경우) | 이 기기 묶음의 중앙 세션(이청닷컴 + SSO 로 만든 Edu·Trip 연결용 중앙 세션), Trip 운영자 세션 |
+| 모든 기기에서 로그아웃 | 계정 설정 | 이 관리자 계정의 중앙 세션 전부(`signOut global`), Trip 운영자 세션 |
+
+- 학생·학부모·여행 회원 세션은 끝내지 않는다. Edu 학생 로그아웃 동작은 그대로.
+- Trip 은 아직 기기별 운영자 세션을 구분하지 못해 "이 기기" 로그아웃에서도 Trip 운영자 세션은 모든 기기에서 끝난다 (안전한 쪽).
+
+### 5-3. 운영 적용 순서 (Work)
+1. 중앙(atgduegsperebglquevq): `supabase/migrations/20261215090000_icheong_sso.sql`
+   - 적용 전 확인: `select to_regclass('public.icheong_sso_codes');` → null
+   - 적용 후: `supabase/inspect/edu_schema_inspect.sql` 결과를 `supabase/tests/expected_latest_schema.json` 과 비교
+2. 중앙 Edge Function: `supabase functions deploy icheong-sso --no-verify-jwt` (추가 비밀 값 없음, 기본 SUPABASE_URL·SERVICE_ROLE_KEY 만)
+3. 화면 배포 (서버가 먼저 있어야 함):
+   - Edu PR 병합 → Pages (`sso.html`, `edu-sso.js`, `icheong-sso.js`)
+   - Trip PR 병합 → Pages (`sso.html`, `trip-sso.js`, `icheong-sso.js`)
+   - 이청닷컴: `docs/patches/icheong-home-sso.patch` 를 main(70b19dd)에 적용 → 병합 → Pages (`/sso/`)
+   - 이청닷컴을 마지막에 배포해야 버튼이 아직 없는 sso.html 로 가지 않는다.
+4. 실제 확인 (원장 계정, iPhone·iPad·Android·PC)
+   - 이청닷컴 관리자 로그인 → 홈으로 → 이청 Edu → 원장 관리 보임, 비밀번호 입력 없음
+   - 홈으로 → 이청 Trip → 운영자 로그인 상태
+   - 새로고침·뒤로/앞으로, Trip → 이청닷컴 → Edu, Edu → 이청닷컴 → Trip
+   - 이청닷컴 로그아웃 → Edu 원장 기능이 바로 막힘, Trip 운영 화면이 로그인 화면으로
+   - 학생 계정으로 로그인된 Edu 에서 버튼 → 전환 질문이 나오고 "계속"을 누르면 학생 로그인 유지
+5. 예정 도메인(edu.icheong.com, trip.icheong.com)은 이미 허용 목록에 있다. 연결되면 코드 변경 없이 동작한다.
+
+### 5-4. 롤백
+- 이청닷컴: 패치 되돌리기(`git revert`) 후 배포 → 버튼이 기존 주소로 돌아간다 (가장 먼저, 이것만으로 SSO 진입이 멈춤).
+- Edu·Trip: PR 되돌리기 후 배포. 기존 로그인·ONE ID 계정 설정은 그대로 동작.
+- 함수: `supabase functions delete icheong-sso`
+- DB: 마이그레이션 머리말의 되돌리기 SQL (표·함수 삭제, 기존 데이터 영향 없음).
