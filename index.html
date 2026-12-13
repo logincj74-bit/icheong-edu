@@ -53,6 +53,13 @@ button:disabled{opacity:.55;cursor:default}
 .edu-tools button:disabled{opacity:.4;cursor:default}
 .edu-tools :focus-visible{outline:3px solid #426977;outline-offset:2px}
 html{scroll-padding-top:calc(76px + env(safe-area-inset-top))}
+
+.edu-institution-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.edu-institution-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:16px;border:1px solid #dbe6df;border-radius:14px;background:#f6faf7;min-width:0}
+.edu-institution-card h3{margin:0;font-size:1.05rem;overflow-wrap:anywhere}
+.edu-institution-card p{margin:0;line-height:1.6;color:#53685f;font-size:.92rem}
+.edu-institution-card a{display:flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:3px;margin-top:auto;overflow-wrap:anywhere}
+@media(max-width:520px){.edu-institution-grid{grid-template-columns:1fr}}
 </style></head><body><header id="home"><img alt="청라 앱 아이콘" src="https://logincj74-bit.github.io/cheongla-coaching/assets/cheongla-icon-192-v2.png"><div><h1>이청(以聽) Edu</h1><small>배움의 기록, 미래의 설계 · v0.4.7 윈터 테스트</small></div></header><main>
 <section id="notices" aria-labelledby="noticeHeading">
 <h2 id="noticeHeading">이청 Edu 공지</h2>
@@ -70,7 +77,24 @@ html{scroll-padding-top:calc(76px + env(safe-area-inset-top))}
 <p>통합형의 영어·한국사·제2외국어·한문은 성적통지표의 등급을 입력하고, 원점수는 제공되는 경우에만 입력하세요.</p>
 <p><small>체험판에서는 가상 시험과 예시 점수로 연습하세요.</small></p>
 <p><a href="https://www.korea.kr/news/policyNewsView.do?newsId=148943916">교육부 수능 일정·성적 안내 (2025.6.2.)</a><br><a href="https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=340&amp;boardSeq=103207&amp;m=020501&amp;s=moe">교육부 8월 모의평가 변경 안내 (2025.4.24.)</a><br><small>최종 확인: 2026.12.12. 모의평가의 정확한 날짜는 공식 시행계획 확인 후 추가합니다.</small></p>
-</details></section><div id="my-page"></div>
+</details></section>
+<section id="educationInstitutions" aria-labelledby="educationInstitutionsHeading">
+<h2 id="educationInstitutionsHeading">이청 Edu 교육기관</h2>
+<p>각 교육기관의 독립 학습관리 서비스입니다. 기존 계정으로 이용할 수 있습니다.</p>
+<div class="edu-institution-grid">
+<article class="edu-institution-card">
+<h3>독학재수 청라</h3>
+<p>자기주도학습 · 재원생 학습관리 · 입시코칭</p>
+<a href="https://logincj74-bit.github.io/cheongla-coaching/">청라 학습코칭앱 바로가기 →</a>
+</article>
+<article class="edu-institution-card">
+<h3>청재영어전문학원</h3>
+<p>맞춤형 영어교육 · 학습기록 · 학생별 학습관리</p>
+<a href="https://cheongjae-english-academy.logincj.chatgpt.site">청재영어전문학원 앱 바로가기 →</a>
+</article>
+</div>
+</section>
+<div id="my-page"></div>
 <section id="deletionComplete" hidden tabindex="-1" aria-labelledby="deletionCompleteTitle">
 <h2 id="deletionCompleteTitle">회원 탈퇴가 완료됐습니다</h2>
 <p id="deletionCompleteMessage" role="status"></p>
