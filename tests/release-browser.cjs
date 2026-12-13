@@ -70,7 +70,7 @@ const sdk=require('./fixture-sdk.cjs');
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:'artifacts/edu-home-mobile-'+(process.env.EDU_BROWSER||'chromium')+'.png',fullPage:true});
   await page.setViewportSize({width:1280,height:900});await page.screenshot({path:'artifacts/edu-home-desktop-'+(process.env.EDU_BROWSER||'chromium')+'.png',fullPage:true});
   await page.goto('https://pilot.invalid/#my-page');
-  await page.waitForSelector('#coachingCategory');
+  await page.waitForSelector('#coachingCategory',{state:'attached'});
   assert(await page.locator('#loginForm').isVisible());
   await page.locator('#email').fill('synthetic@example.invalid');await page.locator('#pw').fill('synthetic-password');
   await page.locator('[data-password-toggle="pw"]').click();assert.equal(await page.locator('#pw').getAttribute('type'),'text');
