@@ -42,7 +42,7 @@
     const url=new URL(a.href,location.href);
     if(url.origin!==location.origin||url.pathname!==location.pathname||url.search!==location.search||!url.hash||url.href===location.href)return;
     const target=document.getElementById(decodeURIComponent(url.hash.slice(1)));if(!target)return;
-    e.preventDefault();history.pushState(history.state,'',url.href);target.scrollIntoView();window.dispatchEvent(new HashChangeEvent('hashchange'));
+    e.preventDefault();history.pushState(history.state,'',url.href);window.dispatchEvent(new HashChangeEvent('hashchange'));target.scrollIntoView();
   });
   const edited=new WeakSet();
   document.addEventListener('input',e=>{if(e.isTrusted&&e.target?.matches('input,textarea,select')&&e.target.closest('form'))edited.add(e.target);},true);

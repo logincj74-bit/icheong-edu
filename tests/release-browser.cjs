@@ -19,6 +19,10 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.locator('.menu-card').count(),11);
   assert.equal(await page.locator('.edu-nav a').count(),5);
   assert(await page.locator('#dashboard').isVisible());assert(!(await page.locator('#exams').isVisible()));
+  await page.locator('.edu-nav a[href="#admissions"]').click();
+  assert(await page.locator('#admissions').isVisible());
+  assert(await page.locator('#admissions').evaluate(e=>e.getBoundingClientRect().top>=0));
+  await page.locator('.edu-nav a[href="#home"]').click();
   for(const size of [320,390,768,1280]){
    await page.setViewportSize({width:size,height:900});
    for(const route of ['home','admissions','briefings','calendar','scores','analysis','universities','coaching','materials','educationInstitutions','notices','my-page']){

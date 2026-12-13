@@ -64,7 +64,7 @@
     document.getElementById('scoreLoginHint').hidden=!document.getElementById('exams').hidden;
     document.dispatchEvent(new CustomEvent('edu:screen',{detail:route}));
   }
-  const go=(id,push=true)=>{if(push&&location.hash!=='#'+id)history.pushState(history.state,'','#'+id);render();};
+  const go=(id,push=true)=>{if(push&&location.hash!=='#'+id)history.pushState(history.state,'','#'+id);render();if(push)window.scrollTo(0,0);};
   window.EduShell={go,refresh:render};
   addEventListener('hashchange',render);addEventListener('popstate',render);
   new MutationObserver(render).observe(document.getElementById('recovery'),{attributes:true,attributeFilter:['hidden']});
