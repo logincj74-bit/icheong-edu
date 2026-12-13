@@ -22,7 +22,10 @@
   previous.onclick=()=>step(-1);next.onclick=()=>step(1);
   history.pushState=function(state,title,url){const next={id:journal.id,index:current.index+1};const result=originalPush({...state,[FIELD]:next},title,url);current=next;journal.end=current.index;currentUrl=location.href;write();sync();return result;};
   history.replaceState=function(state,title,url){const result=originalReplace({...state,[FIELD]:current},title,url);currentUrl=location.href;sync();return result;};
-  function changed(){
+  function changed(event){
+    const expected=moving;
+    const destination=history.state?.[FIELD];
+    if(event?.type==='popstate'&&!expected&&valid(destination)&&destination.index!==current.index&&window.EduDrafts?.dirty()&&!window.EduDrafts.confirmLeave()){moving=true;history.go(current.index-destination.index);return;}
     moving=false;
     const saved=read();if(saved?.id===journal.id)journal=saved;
     const state=history.state?.[FIELD];
