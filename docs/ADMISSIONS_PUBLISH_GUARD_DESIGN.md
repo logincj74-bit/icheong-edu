@@ -58,3 +58,14 @@
   - 트리거를 제거하고, 함수 5개를 이전 정의로 되돌립니다.
   - 검토·출처 정보가 든 열은 유지합니다. 정보가 없을 때만 열을 지웁니다.
   - 전형·출처 행은 지우지 않습니다.
+
+## 운영 적용 준비 확인 (C3, 2026-12-14)
+- 적용 직전 `supabase/inspect/publish_guard_precheck.sql`(읽기 전용) 실행 → ok 가 모두 true 여야 적용
+  1. 아직 미적용(검토 열·트리거 없음). 이미 적용됐으면 다시 실행하지 않는다
+  2. 바뀔 함수 5개가 저장소 기준 지문과 같음. 다르면 운영 함수가 저장소와 다른 상태(drift)이므로 적용 중단 후 원인 확인
+  3. 선행 테이블·관리자 확인 함수 존재
+  4·5. 게시 전형 수, 전형·출처·변경 수 기록 → 적용 후 `publish_guard_check.sql` 값과 비교
+- 되돌리기 후 함수 5개가 적용 전 지문과 정확히 같아짐을 검사(`publish_guard_upgrade_test.sh`).
+- Work PR #65 호환: 화면이 보내는 모양 그대로 서버를 호출하는 `supabase/tests/pr65_contract_test.sql` 통과
+  - 전체 칸 + 빈 칸 null, 오류 코드(review_evidence_required, review_hold, source_file_changed), `record.review_reset`, review_confirmed, 기능 확인 질의
+- 서버 코드 변경 없음(기능 확대 없음).

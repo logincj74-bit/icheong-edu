@@ -48,3 +48,37 @@ const ok=t.skipped===48&&t.conflict===2&&t.imported===1&&c.same.includes("type:I
 console.log("청재 비교: 동일",c.same.length,"/ 다름",c.different.length,"/ 청재에만",c.only_cheongjae.length,"/ 예측",JSON.stringify({i:t.imported,s:t.skipped,c:t.conflict}));
 if(!ok)process.exit(1);' "$tmp/r2/report.json"
 echo "mbti migration e2e: PASS"
+
+# ── 이전 전후 대조(개수·지문)와 되돌리기 ───────────────────────────────────────────
+psql -X -q -At -v ON_ERROR_STOP=1 -d "$cdb" -f "$root/supabase/inspect/cheongla_mbti_counts.sql" > "$tmp/counts.json"
+psql -X -q -At -v ON_ERROR_STOP=1 -d "$cdb" -f "$root/supabase/inspect/cheongla_mbti_manifest.sql" > "$tmp/manifest.json"
+psql -X -q -At -v ON_ERROR_STOP=1 -d "$edu" -f "$root/supabase/inspect/edu_mbti_import_manifest.sql" > "$tmp/edu-manifest.json"
+v="$root/scripts/mbti-migration-verify.mjs"
+node "$v" --counts "$tmp/counts.json" --manifest "$tmp/manifest.json" --cheongla "$tmp/cheongla.json" --edu-manifest "$tmp/edu-manifest.json" --out "$tmp/v" >/dev/null \
+  || { cat "$tmp/v/verify.md"; echo "FAIL: 전후 대조"; exit 1; }
+node -e 'const r=require(process.argv[1]);const ok=r.counts.source_docs===28&&r.counts.source_sections===293&&r.import.matched===48;
+console.log("전후 대조: 원본",r.counts.source_docs,"문서",r.counts.source_sections,"항목 / 일치",r.import.matched);if(!ok)process.exit(1)' "$tmp/v/verify.json"
+# 누락·변형 감지: 원본 항목 수가 더 많음 / 저장 파일 잘림 / Edu 본문 변형
+python3 - "$tmp" <<'PY'
+import json,sys; t=sys.argv[1]
+c=json.load(open(t+'/counts.json')); c['library_sections']+=1; json.dump(c,open(t+'/counts-bad.json','w'))
+x=json.load(open(t+'/cheongla.json')); x[0]['content']['sections'].pop(); json.dump(x[:-1],open(t+'/cheongla-bad.json','w'))
+PY
+psql -X -q -d "$edu" -c "update public.edu_mbti_contents set content = jsonb_set(content, '{sections,0,body}', '\"변형\"') where source_ref = 'cheongla:mbti_library:INTJ'"
+psql -X -q -At -v ON_ERROR_STOP=1 -d "$edu" -f "$root/supabase/inspect/edu_mbti_import_manifest.sql" > "$tmp/edu-bad.json"
+node "$v" --counts "$tmp/counts-bad.json" --manifest "$tmp/manifest.json" --cheongla "$tmp/cheongla-bad.json" --edu-manifest "$tmp/edu-bad.json" --out "$tmp/vb" >/dev/null && { echo "FAIL: 불일치 미검출"; exit 1; }
+node -e 'const r=require(process.argv[1]);
+const ok=r.counts.issues.some(i=>i.includes("원본 항목"))&&r.export.issues.some(i=>i.includes("항목 본문 지문"))&&r.export.issues.some(i=>i.includes("내보낸 파일에 없음"))
+ &&r.import.issues.some(i=>i.startsWith("cheongla:mbti_library:INTJ:")&&i.includes("content 지문"));
+console.log("불일치 감지: 개수",r.counts.issues.length,"/ 파일",r.export.issues.length,"/ Edu",r.import.issues.length);if(!ok)process.exit(1)' "$tmp/vb/verify.json"
+psql -X -q -d "$edu" -c "update public.edu_mbti_contents set content = jsonb_set(content, '{sections,0,body}', to_jsonb((select c->'content'->'sections'->0->>'body' from jsonb_array_elements('$(sed "s/'/''/g" "$tmp/cheongla.json")'::jsonb) c where c->>'source_ref' = 'cheongla:mbti_library:INTJ'))), version = version + 1 where source_ref = 'cheongla:mbti_library:INTJ'"
+# 되돌리기: 손대지 않은 초안만 휴지통, 원장이 고친 1개(INTJ, version 2)는 남김, 다른 MBTI 콘텐츠 보존
+psql -X -q -d "$edu" -c "insert into public.edu_mbti_contents(kind, slug, title, content, source) values ('introduction', 'edu-own', 'Edu 자체', '{}', 'edu')"
+psql -X -q -v ON_ERROR_STOP=1 -d "$edu" -f "$root/supabase/rollback/mbti_import_rollback.sql" >/dev/null
+row="$(psql -X -At -d "$edu" -c "select count(*) filter (where state='trashed'), count(*) filter (where state='draft' and source='cheongla'),
+  count(*) filter (where source='edu' and state='draft') from public.edu_mbti_contents")"
+[ "$row" = "47|1|1" ] || { echo "FAIL: 되돌리기 $row"; exit 1; }
+again="$(imp "$tmp/r/batch-001.json")"
+[ "$again" = "0/48/0" ] || { echo "FAIL: 휴지통 후 재가져오기 $again"; exit 1; }
+echo "되돌리기: 손대지 않은 초안 47 휴지통, 수정본·Edu 자체 콘텐츠 보존, 재가져오기는 skipped(중복 없음)"
+echo "mbti migration verify: PASS"

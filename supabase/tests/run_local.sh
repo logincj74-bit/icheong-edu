@@ -120,6 +120,8 @@ echo "== 18. 입시자료 게시 안전장치 (보류 게시 거부·우회 차�
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/publish_guard_test.sql"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/pr65_contract_test.sql"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 bash "$here/publish_guard_e2e.sh" "$db"
 fresh; psql_q < "$baseline"; for m in $(later_migrations | grep -v publish_guard); do psql_q < "$m"; done
 bash "$here/publish_guard_upgrade_test.sh" "$db"
