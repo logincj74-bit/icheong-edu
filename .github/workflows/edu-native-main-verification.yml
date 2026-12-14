@@ -1,0 +1,75 @@
+name: Edu deployed main native verification
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/edu-native-main-verification.yml']
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: 'Existing source commit or branch to compile (default main)'
+        default: main
+        required: true
+permissions:
+  contents: read
+jobs:
+  android-main:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.event.pull_request.base.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools, log-accepted-android-sdk-licenses: false}
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - run: npm ci --ignore-scripts
+      - run: npm run native:sync
+      - run: npm test
+      - run: bash gradlew --no-daemon assembleDebug
+        working-directory: android
+      - name: Verify and identify exact source
+        run: |
+          mkdir -p artifacts/android-main
+          git rev-parse HEAD > artifacts/android-main/source-commit.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/android-main/icheong-edu-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs artifacts/android-main/*.apk > artifacts/android-main/signature.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging artifacts/android-main/*.apk > artifacts/android-main/package.txt
+          cd artifacts/android-main
+          sha256sum *.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with: {name: edu-deployed-main-android-debug, path: artifacts/android-main/, retention-days: 14, if-no-files-found: error}
+  ios-simulator-main:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.event.pull_request.base.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm}
+      - name: Select available Xcode 26
+        shell: bash
+        run: |
+          selected_xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          test -n "$selected_xcode"
+          sudo xcode-select -s "$selected_xcode/Contents/Developer"
+          xcodebuild -version
+      - run: npm ci --ignore-scripts
+      - run: npm run native:sync
+      - run: npm test
+      - name: Compile existing iOS project for simulator without signing
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath artifacts/ios-derived CODE_SIGNING_ALLOWED=NO build
+      - name: Identify simulator build
+        run: |
+          mkdir -p artifacts/ios-simulator
+          git rev-parse HEAD > artifacts/ios-simulator/source-commit.txt
+          xcodebuild -version > artifacts/ios-simulator/xcode.txt
+          ditto -c -k --sequesterRsrc --keepParent artifacts/ios-derived/Build/Products/Debug-iphonesimulator/App.app artifacts/ios-simulator/App-simulator.zip
+          cd artifacts/ios-simulator
+          shasum -a 256 App-simulator.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with: {name: edu-deployed-main-ios-simulator-unsigned, path: artifacts/ios-simulator/, retention-days: 14, if-no-files-found: error}

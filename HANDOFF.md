@@ -1,3 +1,7 @@
+## 2026-12-14 배포 main 네이티브 재현 검사
+
+기준 main 469013a. 기존 Android debug APK와 iOS unsigned simulator 앱을 정확한 base ref로 컴파일하는 workflow 추가. 실제 기기·출시 서명과 구분한다. docs/release/NATIVE_DEVICE_QA.md에 미검증 기기 항목·서명 업데이트 제한·AAB/TestFlight 전제 기록. 운영 DB/main/배포/결제/스토어 제출 변경 없음.
+
 ## 2026-12-14 출시 준비 통합 검증 후보
 
 Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인계/스타일 충돌을 해결한 검증 브랜치. 로컬 native sync·단위 18개 통과. 최종 병합·운영 적용·배포는 일반 ChatGPT 담당. docs/release/FINAL_INTEGRATION_HANDOFF.md 참조. 운영 main/DB/도메인 변경 없음.
