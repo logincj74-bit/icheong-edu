@@ -8,8 +8,8 @@
     "test": "node --test tests/release-unit.test.mjs supabase/functions/icheong-sso/handler.test.mjs",
     "test:browser": "node tests/pilot-browser.cjs && node tests/navigation-browser.cjs && node tests/release-browser.cjs",
     "native:sync": "npm run build && npm run native:assets && cap sync",
-    "native:android": "npm run build && cap add android && cap sync android",
-    "native:ios": "npm run build && cap add ios && cap sync ios",
+    "native:android": "npm run build && npm run native:assets && cap sync android",
+    "native:ios": "npm run build && npm run native:assets && cap sync ios",
     "native:assets": "node scripts/native-assets.mjs"
   },
   "dependencies": {

@@ -1,3 +1,7 @@
+## 2026-12-14 Android 시험용 APK 빌드 준비
+
+기준 main 1dd14d5. 기존 Capacitor 재사용, native sync/로고 자산 생성/단위 10개 통과. Android SDK 36·Java 21 CI 컴파일 및 APK 서명/체크섬 artifact 추가. 실제 CI 결과는 PR에서 확인해야 하며 생성·동기화를 APK 빌드 완료로 보고하지 않는다. iOS는 macOS/Xcode/개발자 서명 및 실기기 필요. 서버·Auth·운영 배포 변경 없음. docs/release/NATIVE_BUILD_HANDOFF.md 참조.
+
 # 이청 Edu 개발 인계서
 
 ## 홈페이지 복귀·이동 도구 (2026-12-13)
