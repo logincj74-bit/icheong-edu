@@ -75,3 +75,61 @@ Claude 작성. 기존의 대학·출처·전형·변경 테이블과 `edu_admin_
 - 값이 다른 행은 conflict로 보고하고 덮어쓰지 않는다.
 - 오류가 있는 행이 섞이면 전체가 취소된다.
 - 일반 회원은 차단된다.
+
+## 품질 검증 보고서 (2026-12-14 추가)
+
+`scripts/admissions-quality-report.mjs`는 DB에 접속하지 않고, 자료를 고치지 않습니다. 기존 변환기의 오류·참고를 그대로 포함하며, 아래 검사를 추가합니다.
+
+```bash
+node scripts/admissions-quality-report.mjs --programs 전형.csv [--changes 변경.csv] [--totals 합계.csv] \
+  --out-json report.json --out-md report.md     # 오류가 있으면 종료 코드 1
+```
+
+### 전형 CSV 선택 열 (DB로 보내지 않음)
+
+| 열 | 값 | 용도 |
+|---|---|---|
+| quota_kind | 정원내 / 정원외 | 합계를 정원 내·외로 나눠 계산. 비어 있으면 어느 합계에도 확정 반영하지 않음 |
+| review_status | 검증 완료 / 미확인 / 원문 불일치 / 대학 확인 필요 / 정정 발표 확인 / 변경 자료 반영 | 비어 있으면 미확인 |
+| source_page | 12, 12-13, 14,31 | PDF 쪽 번호 |
+| source_excerpt | 원문 표현 그대로 | 원문 불일치·대학 확인 필요일 때 필수 |
+| doc_version | 예: 1차, 정정본 | 문서 버전 |
+| correction_notice | 예 / 아니오 | 정정 공지 여부 |
+| review_note | 자유 기재 | 검토 메모 |
+
+### 합계 CSV (`--totals`)
+
+열: `university, admission_year, campus, doc_stage, scope(전체|수시|정시|전형|모집단위), scope_value, quota_kind, declared_quota, complete(예|아니오), source_url, source_page, note`
+
+- 원문에 적힌 합계와 행에서 더한 값을 비교합니다.
+- `complete=예`이고, 빈 모집인원과 정원구분 미표시가 없을 때만 **합계 불일치(확정)**로 봅니다. 그 외에는 **참고(자료 미완성)**로 표시합니다.
+
+### 검사 항목과 판정
+
+| 검사 | 판정 |
+|---|---|
+| 모집인원 합계(대학 전체·수시·정시·전형·모집단위, 정원 내·외 분리) | 위 규칙 |
+| 학년도 혼용(출처 제목의 학년도 ≠ admission_year, 같은 출처의 여러 학년도) | 오류 |
+| 같은 전형 중복(완전 일치는 기존 오류, 공백·괄호·“전형” 차이는 확인) | 오류 / 확인 |
+| 캠퍼스 누락(같은 대학의 다른 행에는 있음), 캠퍼스 표기 중복(서울 / 서울캠퍼스) | 확인 |
+| 전형방법 반영비율: 단계별 % 합 ≠ 100, 100% 초과 | 확인 |
+| 수능최저 표현: 등급 1~9, 영역 수 1~6, “합” 뒤 숫자, 합의 범위 | 확인 |
+| 공식 출처 누락 | 오류 |
+| 발표일·확인일 누락 | 확인 |
+| 원문 불일치·대학 확인 필요 | **게시 보류**(쪽 번호·원문 표현이 없으면 오류) |
+
+- 수능최저 검사는 표현 형식만 봅니다. 서로 다른 원문 표현 가운데 어느 쪽이 맞는지는 판단하지 않습니다(예: 원문 두 곳의 표현이 다른 경우).
+- 분류:
+  - 행: `ok`(정상) / `review`(미확인·확인 필요) / `hold`(게시 보류)
+  - 요약 항목: 전체 대학 수, 전형 수, 정상, 미확인, 중복, 충돌, 합계 불일치, 출처 누락, 게시 보류
+- 자동 수정은 하지 않습니다. 빈 값은 null로 유지합니다.
+
+### 게시 보류 운영안 (DB 변경 없음)
+
+1. 보고서의 오류가 0일 때만 `edu_admin_import_admissions(p_dry_run => true)`를 실행합니다.
+2. 가져온 자료는 모두 초안으로 들어갑니다. `hold` 행은 원문을 다시 대조하기 전까지 `publish`하지 않습니다.
+3. 새 발표 자료는 기존 행을 덮어쓰지 않고 `changes` CSV(변경 전후)로 기록합니다. 시행계획(plan)과 모집요강(guideline)은 별도 행으로 둡니다. 변경 내용은 월요일 브리핑 JSON의 `source_links[].change_type`(new / changed / correction)으로 연결할 수 있습니다.
+
+DB에서 게시를 강제로 막는 방안은 승인 후 별도 PR로 진행하는 변경안입니다. 이번에는 적용하지 않았습니다.
+- 내용: `edu_admission_programs`에 `review_status`·`source_page`·`source_excerpt`를 추가하고, `edu_admin_admission_action('publish')`에서 `source_conflict`·`needs_university`이면 22023 오류로 거부합니다.
+- 보고서만으로 보류를 관리하기 어려워질 때 적용합니다.

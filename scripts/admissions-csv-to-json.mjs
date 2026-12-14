@@ -7,7 +7,9 @@ import {readFileSync, writeFileSync} from 'node:fs';
 
 export const PROGRAM_COLUMNS = ['university', 'region', 'homepage_url', 'admission_url', 'admission_year', 'campus', 'unit', 'round',
   'program_type', 'program_name', 'quota', 'method', 'csat_minimum', 'essay_date', 'interview_date', 'schedule_note', 'doc_stage',
-  'verified_on', 'source_title', 'source_url', 'announced_on', 'verified_at', 'publisher', 'doc_kind'];
+  'verified_on', 'source_title', 'source_url', 'announced_on', 'verified_at', 'publisher', 'doc_kind',
+  // 품질 검증용 선택 열(DB로 보내지 않음): scripts/admissions-quality-report.mjs
+  'quota_kind', 'review_status', 'source_page', 'source_excerpt', 'doc_version', 'correction_notice', 'review_note'];
 export const CHANGE_COLUMNS = ['university', 'admission_year', 'campus', 'unit', 'program_name', 'doc_stage', 'field', 'before_value',
   'after_value', 'source_url', 'announced_on', 'note'];
 const ALIASES = {
@@ -48,7 +50,7 @@ export function parseCsv(text) {
   return rows;
 }
 
-function records(text, columns, label, errors) {
+export function records(text, columns, label, errors) {
   const [head, ...body] = parseCsv(text);
   if (!head) { errors.push(`${label}: 비어 있음`); return []; }
   const names = head.map(h => h.trim());

@@ -1,0 +1,5 @@
+university,admission_year,campus,doc_stage,scope,scope_value,quota_kind,declared_quota,complete,source_url,source_page,note
+합성대학교,2028,서울,시행계획,수시,,정원내,23,예,https://ipsi.synth.invalid/2028-plan.pdf,5,합성 검증용
+합성대학교,2028,,시행계획,정시,,정원내,40,예,https://ipsi.synth.invalid/2028-plan.pdf,5,합성 검증용
+합성대학교,2028,,시행계획,전형,학생부교과,정원내,15,예,https://ipsi.synth.invalid/2028-plan.pdf,6,합성 검증용
+합성대학교,2028,,시행계획,모집단위,경영학과,정원외,3,아니오,https://ipsi.synth.invalid/2028-plan.pdf,6,합성 검증용
