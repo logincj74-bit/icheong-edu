@@ -21,6 +21,8 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert(await page.locator('#dashboard').isVisible());assert(!(await page.locator('#exams').isVisible()));
   await page.locator('.edu-nav a[href="#admissions"]').click();
   assert(await page.locator('#admissions').isVisible());
+  assert.equal(await page.title(),'대학입시 정보 · 이청 Edu');
+  assert.equal(await page.evaluate(()=>document.activeElement?.closest('[data-screen]')?.id),'admissions');
   assert(await page.locator('#admissions').evaluate(e=>e.getBoundingClientRect().top>=0));
   await page.locator('.edu-nav a[href="#home"]').click();
   for(const size of [320,390,768,1280]){
@@ -50,6 +52,8 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.waitForSelector('#planForm input[name="university"]');
   await page.locator('#planForm input[name="university"]').fill('가상대학교');
   await page.locator('#planForm input[name="department"]').fill('가상학과');
+  await page.evaluate(()=>window.EduShell.refresh());
+  assert(await page.locator('#planForm input[name="department"]').evaluate(e=>e===document.activeElement));
   await page.locator('#planForm select[name="priority"]').selectOption('1');
   await page.locator('#planForm select[name="program_type"]').selectOption('school_record');
   await page.getByRole('button',{name:'지원 계획 저장',exact:true}).click();
