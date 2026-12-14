@@ -8,6 +8,21 @@ export function empty(parent,text){parent.replaceChildren(node('p',text,'empty-s
 export const unavailable=error=>['PGRST202','42883','42P01','PGRST205'].includes(error?.code);
 export const programTypes=[['','전체 전형'],['school_record','학생부교과'],['comprehensive','학생부종합'],['essay','논술'],['practical','실기'],['special','특별'],['csat','정시 수능'],['other','기타']];
 
+export const admissionReviewLabels = {
+ verified: '검증 완료',
+ unconfirmed: '미확인',
+ source_conflict: '원문 불일치',
+ needs_university: '대학 확인 필요',
+ correction_confirmed: '정정 발표 확인',
+ change_applied: '변경 자료 반영'
+};
+export const sourceRelationLabels = {
+ unconfirmed: '관계 미확인',
+ correction: '정정본',
+ replacement: '대체 문서',
+ separate: '별도 문서'
+};
+
 export function setupAdmissions(db,saveFavorite){
  const parent=$('admissions'),form=node('form',undefined,'filters');form.id='admissionFilters';
  const query=field(form,'universitySearch','대학명 검색','search');query.maxLength=100;
@@ -27,6 +42,18 @@ export function setupAdmissions(db,saveFavorite){
    for(const row of records.filter(x=>!legacy||!query.value.trim()||`${x.university||''} ${x.title||''}`.includes(query.value.trim()))){const article=node('article',undefined,'content-record');article.append(node('h3',legacy?row.title:`${row.university} · ${row.unit}`),node('p',`${row.admission_year}학년도 · ${row.campus||''} ${row.round==='susi'?'수시':row.round==='jeongsi'?'정시':''} · ${row.doc_stage==='plan'?'시행계획':row.doc_stage==='guideline'?'모집요강':''}`));
     if(!legacy)for(const[key,label]of [['program_name','전형명'],['quota','모집인원'],['method','전형방법'],['csat_minimum','수능최저'],['essay_date','논술 일정'],['interview_date','면접 일정'],['schedule_note','일정 안내']])article.append(node('p',`${label}: ${row[key]??'미확인'}`));
     const src=legacy?row:row.source||{};article.append(node('p',`발표일: ${src.announced_on||'미확인'} · 최종 확인: ${row.verified_on||src.verified_at?.slice(0,10)||'미확인'}`,'source-note'));source(article,src.source_url);
+    if(!legacy){
+     const review = admissionReviewLabels[row.review_status];
+     article.append(node('p', !review || row.review_status === 'unconfirmed' ? '공식 원문 확인 중' : review, 'source-note'));
+     if(row.source_page)article.append(node('p','원문 쪽 '+row.source_page,'source-note'));
+     const documentVersion = row.doc_version || src.doc_version;
+     if(documentVersion)article.append(node('p','문서 버전 '+documentVersion,'source-note'));
+     if(row.correction_notice === true || src.corrected_on){
+      article.append(node('p',src.corrected_on ? '정정 발표일 '+src.corrected_on : '정정 공지 있음','source-note'));
+     }
+     const relation = sourceRelationLabels[src.supersede_relation];
+     if(relation)article.append(node('p',relation,'source-note'));
+    }
     for(const change of row.changes||[]){const d=node('details');d.append(node('summary','변경 전후 · '+change.field),node('p','변경 전: '+(change.before_value??'미확인')),node('p','변경 후: '+(change.after_value??'미확인')));if(change.announced_on)d.append(node('p','발표일: '+change.announced_on));if(change.note)d.append(node('p',change.note));source(d,change.source?.source_url,'변경 공식 출처');article.append(d);}
     if(row.university){const b=node('button','관심 대학 저장');b.type='button';b.onclick=()=>saveFavorite(row.university,row.admission_year,b);article.append(b);}output.append(article);
    }

@@ -1,9 +1,59 @@
 const base=require('./fixture-sdk.cjs');
-module.exports=base.replace("async rpc(name, args = {}) {",`async rpc(name, args = {}) {
+const program={
+ id:'test-program',university_id:'test-university',university:'가상대학교',admission_year:2028,
+ unit:'가상학과',round:'susi',program_type:'school_record',program_name:'검사용 전형',
+ quota:0,method:null,csat_minimum:null,essay_date:'2027-11-19',interview_date:null,doc_stage:'guideline',
+ verified_on:'2026-12-13',source_id:'test-source',state:'draft',version:2,
+ source:{source_url:'javascript:alert(1)',announced_on:'2026-12-13',verified_at:'2026-12-13'},
+ changes:[{field:'수능최저',before_value:'가상 변경 전',after_value:'가상 변경 후',source:{source_url:'https://example.invalid/source'}}]
+};
+module.exports=base.replace("from(name){", `from(name){
+  if(name==='edu_admission_sources')return {select:column=>{
+   if(column!=='supersede_relation')throw Error('unexpected probe query');
+   return {limit:()=>({error:window.admissionsLegacy?{code:'42703'}:null})};
+  }};
+`).replace("async rpc(name, args = {}) {",`async rpc(name, args = {}) {
   window.releaseCalls??=[];
   if(name.startsWith('edu_public_')||name.startsWith('edu_admin_save_')||name==='edu_admin_list_mbti')window.releaseCalls.push({name,args});
   if(name==='edu_public_list_universities')return {data:{records:[{id:'test-university',name:'가상대학교',region:'전북',homepage_url:null,admission_url:null}],has_more:false}};
-  if(name==='edu_public_list_programs')return {data:{records:[{id:'test-program',university_id:'test-university',university:'가상대학교',admission_year:2028,unit:'가상학과',round:'susi',program_type:'school_record',program_name:'검사용 전형',quota:0,method:null,csat_minimum:null,essay_date:'2027-11-19',interview_date:null,doc_stage:'guideline',verified_on:'2026-12-13',source:{source_url:'javascript:alert(1)',announced_on:'2026-12-13',verified_at:'2026-12-13'},changes:[{field:'수능최저',before_value:'가상 변경 전',after_value:'가상 변경 후',source:{source_url:'https://example.invalid/source'}}]}],has_more:false}};
+  const program=${JSON.stringify(program)};
+  if(name==='edu_public_list_programs'){
+   const row=window.admissionsLegacy?program:{
+    ...program,review_status:'unconfirmed',source_page:'14,31',doc_version:'가상 v2',correction_notice:true,
+    source_excerpt:'공개 금지 가상 원문',source:{...program.source,supersede_relation:'unconfirmed'}
+   };
+   return {data:{records:[row],has_more:false}};
+  }
+  if(name==='edu_admin_list_admissions'){
+   const source={id:'test-source',university:'가상대학교',admission_year:2028,title:'가상 출처',source_url:'https://example.invalid/source',publisher:'university',doc_kind:'guideline',version:1};
+   const records={
+    university:[{id:'test-university',name:'가상대학교'}],
+    source:[source,{...source,id:'old-source',title:'이전 출처'}],
+    program:window.admissionsLegacy?[program]:[
+     {...program,review_status:'verified',source_page:'12-13',source_excerpt:'원장 전용 근거',doc_version:'가상 v1'},
+     {...program,id:'hold-1',unit:'불일치 학과',review_status:'source_conflict'},
+     {...program,id:'hold-2',unit:'확인 필요 학과',review_status:'needs_university'},
+     {...program,id:'unknown',unit:'미확인 학과',review_status:'unconfirmed'}
+    ]
+   };
+   return {data:{records:records[args.p_kind],has_more:false}};
+  }
+  if(name==='edu_admin_save_admission'){
+   const p=args.p_values;
+   if(window.admissionsLegacy&&Object.hasOwn(p,'review_status'))throw Error('legacy received unsupported keys');
+   const review_reset=args.p_kind==='program'&&p.quota!==0&&!p.review_confirmed&&!window.admissionsLegacy;
+   return {data:{status:'ok',record:{review_reset}}};
+  }
+  if(name==='edu_admin_admission_action'){
+   window.releaseCalls.push({name,args});
+   return args.p_id==='unknown'?{error:{message:'review_hold',code:'22023'}}:{data:{status:'ok'}};
+  }
+  if(name==='edu_admin_import_admissions'){
+   window.releaseCalls.push({name,args});
+   return {data:{status:'invalid',errors:[{section:'sources',row:1,message:'source_file_changed',
+    detail:{stored_sha256:'a'.repeat(64),input_sha256:'b'.repeat(64)}}],
+    conflicts:[{section:'programs',row:1,fields:['review_status','source_excerpt','file_sha256']}]}};
+  }
   if(name==='edu_public_search_briefings')return {data:{records:[],has_more:false}};
   if(name==='edu_public_list_mbti')return window.contentMissing?{error:{code:'PGRST202'}}:{data:{records:[{id:'test-mbti',kind:args.p_kind,slug:args.p_kind==='type'?'INTJ':'intro',title:'가상 콘텐츠 · 자동 검사 전용',audience:'public',sort_order:1,updated_at:'2026-12-13'}],has_more:false}};
   if(name==='edu_public_get_mbti')return {data:{record:{id:'test-mbti',title:'가상 콘텐츠 · 자동 검사 전용',kind:args.p_kind,slug:args.p_slug,content:{format:'text',body:'<script>window.injected=true</script>\\n둘째 문단',subjects:{국어:'가상 과목 전략'},coaching:[{title:'시간관리',body:'가상 시간관리 설명'}]},updated_at:'2026-12-13'}}};
