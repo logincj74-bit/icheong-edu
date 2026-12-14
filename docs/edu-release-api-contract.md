@@ -117,6 +117,22 @@ db.rpc('edu_admin_briefing_action', { p_id, p_action: 'publish'|'unpublish'|'tra
   - `locked`: 원장이 저장·게시·휴지통 처리한 주여서 덮어쓰지 않았다.
 - 결과는 언제나 비공개 초안이다. 원장이 검토하고 게시해야 공개된다.
 
+### 자동화 수신 경로 (C2) — 자세한 내용은 `docs/BRIEFING_AUTOMATION.md`
+
+- 자동화(서버 호출 가능 시): `POST /functions/v1/edu-briefing-ingest`, `Authorization: Bearer <EDU_INGEST_TOKEN>`, 본문 `{request_id, briefing}`.
+  - Edge Function 이 service_role 로 `edu_ingest_briefing(p_request_id, p_payload)` 를 호출한다. 브라우저용이 아니다(CORS 없음).
+- 원장 수동 경로(서버 호출 불가 시): 관리자 화면에서 자동화 결과 JSON 을 붙여 넣는다.
+```js
+db.rpc('edu_admin_ingest_briefing', { p_request_id: 'wk-2028-2027-01-04', p_payload: briefing })
+// → {status: created|updated|unchanged|locked|failed, id, version?, code?, message?, request_id, attempts, replayed}
+db.rpc('edu_admin_list_ingest_log', { p_limit: 20, p_offset: 0 })
+// → {records:[{request_id, channel: edge|manual, week_start, status, briefing_id, error_code, error_message, attempts, created_at, updated_at}], has_more}
+```
+- 같은 `request_id` + 같은 내용 → 이전 결과(`replayed: true`, 중복 없음). 같은 `request_id` + 다른 내용 → `failed / request_id_reused`.
+- 등록 실패(`failed`)는 기록만 남고 브리핑은 바뀌지 않는다. 같은 `request_id` 로 다시 보내면 재시도된다(`attempts` 증가).
+- `source_links` 항목에 선택으로 `publisher`(university·kcue·moe·adiga·kice·other), `announced_on`(발표일), `verified_at`(확인일),
+  `change_type`(new 신규·changed 변경·correction 정정·reference 참고), `note`(500자) 를 넣을 수 있다. 원장 저장에도 같은 규칙.
+
 ## 3. 목표 대학·성적 분석
 
 ### 목표·관심 대학: `edu_target_universities` (직접 조회, 본인 행만 RLS)

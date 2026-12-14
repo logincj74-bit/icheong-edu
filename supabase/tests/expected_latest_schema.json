@@ -53,6 +53,14 @@
       "config": [
         "search_path=\"\""
       ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_ingest_briefing(p_request_id text, p_payload jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return public.edu_briefing_ingest_run(p_request_id, p_payload, 'manual');\nend;\n$function$\n",
+      "name": "edu_admin_ingest_briefing",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_admin_key_uuid(p_key jsonb, p_field text)\n RETURNS uuid\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\nbegin\n  return (p_key ->> p_field)::uuid;\nexception when others then\n  raise exception using errcode = '22023', message = 'invalid_key';\nend;\n$function$\n",
       "name": "edu_admin_key_uuid",
       "security_definer": false
@@ -71,6 +79,14 @@
       ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_briefings(p_state text, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 50);\n  v_rows  jsonb;\nbegin\n  perform public.edu_admin_require();\n  if p_state is null or p_state not in ('draft', 'published', 'trashed') then\n    raise exception using errcode = '22023', message = 'invalid_state';\n  end if;\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by b.week_start desc, b.id) ord, public.edu_briefing_record(b) r\n    from public.edu_briefings b\n    where case p_state when 'published' then b.published\n                       when 'trashed' then b.trashed_at is not null\n                       else not b.published and b.trashed_at is null end\n    order by b.week_start desc, b.id\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;\n$function$\n",
       "name": "edu_admin_list_briefings",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_ingest_log(p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 100);\n  v_rows  jsonb;\nbegin\n  perform public.edu_admin_require();\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by g.updated_at desc, g.id) ord, jsonb_build_object('request_id', g.request_id,\n      'channel', g.channel, 'week_start', g.week_start, 'status', g.status, 'briefing_id', g.briefing_id,\n      'error_code', g.error_code, 'error_message', g.error_message, 'attempts', g.attempts,\n      'created_at', g.created_at, 'updated_at', g.updated_at) r\n    from public.edu_briefing_ingest_log g\n    order by g.updated_at desc, g.id\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;\n$function$\n",
+      "name": "edu_admin_list_ingest_log",
       "security_definer": true
     },
     {
@@ -197,9 +213,17 @@
       "config": [
         "search_path=\"\""
       ],
-      "def": "CREATE OR REPLACE FUNCTION public.edu_briefing_check(v jsonb)\n RETURNS void\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\ndeclare l jsonb; u jsonb;\nbegin\n  perform public.edu_require_keys(v, array['week_start', 'title', 'body', 'source_links', 'admission_year', 'universities']);\n  if v->>'week_start' is null or extract(isodow from (v->>'week_start')::date) <> 1 then\n    raise exception using errcode = '23514', message = 'week_start_monday', hint = '\uc8fc\uac04 \ube0c\ub9ac\ud551 \ub0a0\uc9dc\ub294 \uc6d4\uc694\uc77c\uc774\uc5b4\uc57c \ud569\ub2c8\ub2e4.';\n  end if;\n  if char_length(btrim(coalesce(v->>'title', ''))) not between 1 and 120 then\n    raise exception using errcode = '23514', message = 'title_length';\n  end if;\n  if coalesce(v->>'body', '') !~ '\\S' or char_length(v->>'body') > 20000 then\n    raise exception using errcode = '23514', message = 'body_length';\n  end if;\n  if v ? 'source_links' then\n    if jsonb_typeof(v->'source_links') <> 'array' or jsonb_array_length(v->'source_links') > 30 then\n      raise exception using errcode = '23514', message = 'invalid_source_links';\n    end if;\n    for l in select value from jsonb_array_elements(v->'source_links') loop\n      if jsonb_typeof(l) <> 'object' or coalesce(l->>'url', '') !~ '^https://' or char_length(l->>'url') > 2000\n         or char_length(btrim(coalesce(l->>'title', ''))) not between 1 and 200 then\n        raise exception using errcode = '23514', message = 'invalid_source_links', hint = '\ucd9c\ucc98\ub294 \uc81c\ubaa9\uacfc https \uc8fc\uc18c\uac00 \ud544\uc694\ud569\ub2c8\ub2e4.';\n      end if;\n    end loop;\n  end if;\n  perform (v->>'admission_year')::integer;\n  if v ? 'universities' and v->'universities' <> 'null'::jsonb then\n    if jsonb_typeof(v->'universities') <> 'array' or jsonb_array_length(v->'universities') > 30 then\n      raise exception using errcode = '23514', message = 'invalid_universities';\n    end if;\n    for u in select value from jsonb_array_elements(v->'universities') loop\n      if jsonb_typeof(u) <> 'string' or char_length(btrim(u #>> '{}')) not between 1 and 80 then\n        raise exception using errcode = '23514', message = 'invalid_universities';\n      end if;\n    end loop;\n  end if;\nexception when invalid_datetime_format or datetime_field_overflow or invalid_text_representation then\n  raise exception using errcode = '22023', message = 'invalid_value';\nend;\n$function$\n",
+      "def": "CREATE OR REPLACE FUNCTION public.edu_briefing_check(v jsonb)\n RETURNS void\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\ndeclare l jsonb; u jsonb;\nbegin\n  perform public.edu_require_keys(v, array['week_start', 'title', 'body', 'source_links', 'admission_year', 'universities']);\n  if v->>'week_start' is null or extract(isodow from (v->>'week_start')::date) <> 1 then\n    raise exception using errcode = '23514', message = 'week_start_monday', hint = '\uc8fc\uac04 \ube0c\ub9ac\ud551 \ub0a0\uc9dc\ub294 \uc6d4\uc694\uc77c\uc774\uc5b4\uc57c \ud569\ub2c8\ub2e4.';\n  end if;\n  if char_length(btrim(coalesce(v->>'title', ''))) not between 1 and 120 then\n    raise exception using errcode = '23514', message = 'title_length';\n  end if;\n  if coalesce(v->>'body', '') !~ '\\S' or char_length(v->>'body') > 20000 then\n    raise exception using errcode = '23514', message = 'body_length';\n  end if;\n  if v ? 'source_links' then\n    if jsonb_typeof(v->'source_links') <> 'array' or jsonb_array_length(v->'source_links') > 30 then\n      raise exception using errcode = '23514', message = 'invalid_source_links';\n    end if;\n    for l in select value from jsonb_array_elements(v->'source_links') loop\n      if jsonb_typeof(l) <> 'object' or coalesce(l->>'url', '') !~ '^https://' or char_length(l->>'url') > 2000\n         or char_length(btrim(coalesce(l->>'title', ''))) not between 1 and 200 then\n        raise exception using errcode = '23514', message = 'invalid_source_links', hint = '\ucd9c\ucc98\ub294 \uc81c\ubaa9\uacfc https \uc8fc\uc18c\uac00 \ud544\uc694\ud569\ub2c8\ub2e4.';\n      end if;\n      -- \uc120\ud0dd \ud56d\ubaa9: \ubc1c\ud589 \uae30\uad00\u00b7\ubc1c\ud45c\uc77c\u00b7\ud655\uc778\uc77c\u00b7\uc790\ub8cc \uad6c\ubd84(new \uc2e0\uaddc / changed \ubcc0\uacbd / correction \uc815\uc815 / reference \ucc38\uace0)\u00b7\uba54\ubaa8\n      if exists (select 1 from jsonb_object_keys(l) k\n                 where k not in ('title', 'url', 'publisher', 'announced_on', 'verified_at', 'change_type', 'note'))\n         or (l ? 'publisher' and l->>'publisher' is not null\n             and l->>'publisher' not in ('university', 'kcue', 'moe', 'adiga', 'kice', 'other'))\n         or (l ? 'change_type' and l->>'change_type' is not null\n             and l->>'change_type' not in ('new', 'changed', 'correction', 'reference'))\n         or char_length(coalesce(l->>'note', '')) > 500 then\n        raise exception using errcode = '23514', message = 'invalid_source_links',\n          hint = '\ucd9c\ucc98 \ud56d\ubaa9\uc740 title\u00b7url\u00b7publisher\u00b7announced_on\u00b7verified_at\u00b7change_type\u00b7note \ub9cc \uc4f8 \uc218 \uc788\uc2b5\ub2c8\ub2e4.';\n      end if;\n      perform (l->>'announced_on')::date, (l->>'verified_at')::timestamptz;\n    end loop;\n  end if;\n  perform (v->>'admission_year')::integer;\n  if v ? 'universities' and v->'universities' <> 'null'::jsonb then\n    if jsonb_typeof(v->'universities') <> 'array' or jsonb_array_length(v->'universities') > 30 then\n      raise exception using errcode = '23514', message = 'invalid_universities';\n    end if;\n    for u in select value from jsonb_array_elements(v->'universities') loop\n      if jsonb_typeof(u) <> 'string' or char_length(btrim(u #>> '{}')) not between 1 and 80 then\n        raise exception using errcode = '23514', message = 'invalid_universities';\n      end if;\n    end loop;\n  end if;\nexception when invalid_datetime_format or datetime_field_overflow or invalid_text_representation then\n  raise exception using errcode = '22023', message = 'invalid_value';\nend;\n$function$\n",
       "name": "edu_briefing_check",
       "security_definer": false
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_briefing_ingest_run(p_request_id text, p_payload jsonb, p_channel text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_hash text := encode(sha256(convert_to(coalesce(p_payload::text, ''), 'UTF8')), 'hex');\n  g      public.edu_briefing_ingest_log%rowtype;\n  r      jsonb;\n  v_code text;\n  v_msg  text;\n  v_week date;\nbegin\n  if p_request_id is null or p_request_id !~ '^[A-Za-z0-9._:-]{8,100}$' then\n    raise exception using errcode = '22023', message = 'invalid_request_id', hint = 'request_id \ub294 \uc601\ubb38\u00b7\uc22b\uc790\u00b7._:- 8~100\uc790\uc785\ub2c8\ub2e4.';\n  end if;\n  perform pg_advisory_xact_lock(hashtext('edu_briefing_ingest'), hashtext(p_request_id));\n  select * into g from public.edu_briefing_ingest_log where request_id = p_request_id for update;\n  if found and g.payload_hash <> v_hash then\n    return jsonb_build_object('status', 'failed', 'code', 'request_id_reused', 'request_id', p_request_id,\n                              'message', '\uac19\uc740 request_id \ub85c \ub2e4\ub978 \ub0b4\uc6a9\uc774 \uc654\uc2b5\ub2c8\ub2e4. \uc0c8 request_id \ub97c \uc4f0\uc138\uc694.');\n  end if;\n  if found and g.status <> 'failed' then\n    return jsonb_build_object('status', g.status, 'id', g.briefing_id, 'request_id', p_request_id,\n                              'attempts', g.attempts, 'replayed', true);\n  end if;\n  begin\n    v_week := (p_payload->>'week_start')::date;\n  exception when others then v_week := null;\n  end;\n  begin\n    r := public.edu_ingest_briefing_draft(p_payload);\n  exception when others then\n    get stacked diagnostics v_code = returned_sqlstate, v_msg = message_text;\n    r := jsonb_build_object('status', 'failed', 'code', v_code, 'message', left(v_msg, 500));\n  end;\n  insert into public.edu_briefing_ingest_log as l (request_id, channel, week_start, status, briefing_id, error_code, error_message, payload_hash)\n    values (p_request_id, p_channel, v_week, r->>'status', (r->>'id')::uuid, r->>'code', r->>'message', v_hash)\n  on conflict (request_id) do update set channel = excluded.channel, week_start = excluded.week_start, status = excluded.status,\n    briefing_id = excluded.briefing_id, error_code = excluded.error_code, error_message = excluded.error_message,\n    attempts = l.attempts + 1, updated_at = now()\n  returning * into g;\n  return r || jsonb_build_object('request_id', p_request_id, 'attempts', g.attempts, 'replayed', false);\nend;\n$function$\n",
+      "name": "edu_briefing_ingest_run",
+      "security_definer": true
     },
     {
       "config": [
@@ -224,6 +248,14 @@
       "def": "CREATE OR REPLACE FUNCTION public.edu_import_row(p_row jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\nbegin\n  if jsonb_typeof(p_row) is distinct from 'object' then raise exception using errcode = '22023', message = 'invalid_row'; end if;\n  return (select coalesce(jsonb_object_agg(e.key, case when e.value = '\"\"'::jsonb then 'null'::jsonb else e.value end), '{}')\n          from jsonb_each(p_row) e);\nend;\n$function$\n",
       "name": "edu_import_row",
       "security_definer": false
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_ingest_briefing(p_request_id text, p_payload jsonb)\n RETURNS jsonb\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select public.edu_briefing_ingest_run(p_request_id, p_payload, 'edge')\n$function$\n",
+      "name": "edu_ingest_briefing",
+      "security_definer": true
     },
     {
       "config": [
@@ -1126,6 +1158,174 @@
           "with_check": null
         }
       ],
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
+    "edu_briefing_ingest_log": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": "gen_random_uuid()",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "request_id",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "channel",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "week_start",
+          "not_null": false,
+          "type": "date"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "status",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "briefing_id",
+          "not_null": false,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "error_code",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "error_message",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "payload_hash",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": "1",
+          "generated": null,
+          "identity": null,
+          "name": "attempts",
+          "not_null": true,
+          "type": "integer"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "updated_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "CHECK ((attempts >= 1))",
+          "name": "edu_briefing_ingest_log_attempts_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((channel = ANY (ARRAY['edge'::text, 'manual'::text])))",
+          "name": "edu_briefing_ingest_log_channel_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((error_message IS NULL) OR (char_length(error_message) <= 500)))",
+          "name": "edu_briefing_ingest_log_error_check",
+          "type": "c"
+        },
+        {
+          "def": "PRIMARY KEY (id)",
+          "name": "edu_briefing_ingest_log_pkey",
+          "type": "p"
+        },
+        {
+          "def": "CHECK ((request_id ~ '^[A-Za-z0-9._:-]{8,100}$'::text))",
+          "name": "edu_briefing_ingest_log_request_check",
+          "type": "c"
+        },
+        {
+          "def": "UNIQUE (request_id)",
+          "name": "edu_briefing_ingest_log_request_key",
+          "type": "u"
+        },
+        {
+          "def": "CHECK ((status = ANY (ARRAY['created'::text, 'updated'::text, 'unchanged'::text, 'locked'::text, 'failed'::text])))",
+          "name": "edu_briefing_ingest_log_status_check",
+          "type": "c"
+        }
+      ],
+      "grants": {
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_briefing_ingest_log_pkey ON public.edu_briefing_ingest_log USING btree (id)",
+          "name": "edu_briefing_ingest_log_pkey"
+        },
+        {
+          "def": "CREATE INDEX edu_briefing_ingest_log_recent_idx ON public.edu_briefing_ingest_log USING btree (updated_at DESC)",
+          "name": "edu_briefing_ingest_log_recent_idx"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_briefing_ingest_log_request_key ON public.edu_briefing_ingest_log USING btree (request_id)",
+          "name": "edu_briefing_ingest_log_request_key"
+        }
+      ],
+      "owner": "postgres",
+      "policies": null,
       "rls_enabled": true,
       "rls_forced": false,
       "triggers": null

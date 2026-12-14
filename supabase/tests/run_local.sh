@@ -94,5 +94,10 @@ bash "$here/mbti_migration_e2e.sh" "$db"
 echo "== 13. 공식 입시자료 일괄 등록 (합성 자료)"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 bash "$here/admissions_import_e2e.sh" "$db"
+
+echo "== 14. 주간 브리핑 자동화 수신"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/briefing_ingest_test.sql"
+bash "$here/concurrent_ingest_test.sh" "$db"
 dropdb "$db"
 echo "== 모든 테스트 통과"
