@@ -16,6 +16,20 @@ bad=$(echo "$res" | awk -F'|' '$3=="f"')
 total=$(echo "$res" | grep -c '|t|')
 after=$(q -c "select count(*) from storage.objects; select count(*) from public.edu_materials;" | tr '\n' ' ')
 [ "$before" = "$after" ] || { echo "FAIL: 점검이 데이터를 바꿈 ($before → $after)"; exit 1; }
+# 같은 DB 의 이청닷컴 공개 조회 함수(정확한 서명)는 허용, 서명이 다르거나 새 함수는 검출
+q -c "create function public.home_image_readable(p text) returns boolean language sql stable set search_path = '' as \$\$ select false \$\$;
+      create function public.home_public_read() returns jsonb language sql stable set search_path = '' as \$\$ select '{}'::jsonb \$\$;
+      grant execute on function public.home_image_readable(text), public.home_public_read() to anon;" >/dev/null
+res=$(q -F '|' < "$root/inspect/production_launch_check.sql")
+bad=$(echo "$res" | awk -F'|' '$3=="f"')
+[ -z "$bad" ] || { echo "FAIL: 허용된 홈 함수가 실패로 나옴"; echo "$bad"; exit 1; }
+q -c "create function public.home_public_read(p integer) returns jsonb language sql stable set search_path = '' as \$\$ select '{}'::jsonb \$\$;
+      create function public.home_secret_dump() returns jsonb language sql stable set search_path = '' as \$\$ select '{}'::jsonb \$\$;
+      grant execute on function public.home_public_read(integer), public.home_secret_dump() to anon;" >/dev/null
+row=$(q -F '|' < "$root/inspect/production_launch_check.sql" | awk -F'|' 'index($2,"anon 실행 가능 함수")==1')
+case "$row" in *"|f|"*home_public_read\(integer\)*home_secret_dump\(\)*|*"|f|"*home_secret_dump\(\)*home_public_read\(integer\)*) ;;
+  *) echo "FAIL: 미승인 함수 누락: $row"; exit 1;; esac
+q -c "drop function public.home_public_read(integer), public.home_secret_dump();" >/dev/null
 # 일부러 망가뜨리기: 버킷 공개 + 익명 실행 권한 + 업로드 허용 정책
 q -c "update storage.buckets set public = true where id = 'edu-materials';
       grant execute on function public.edu_admin_member_label(uuid) to anon;
@@ -25,4 +39,4 @@ for want in 'Storage 버킷 edu-materials 비공개' 'anon 실행 가능 함수'
   echo "$res" | awk -F'|' -v w="$want" 'index($2,w)==1 && $3=="f"{f=1} END{exit !f}' || { echo "FAIL: '$want' 를 잡지 못함"; exit 1; }
 done
 [ "$(q -c "select count(*) from storage.objects where name like '%00000000-0000-0000-0000-000000000000%'")" = 0 ] || { echo "FAIL: 업로드 시험 행이 남음"; exit 1; }
-echo "launch check: PASS (정상 ${total}항목 ok, 망가뜨린 4항목 검출, 데이터 변경 없음)"
+echo "launch check: PASS (정상 ${total}항목 ok, 홈 공개 함수 2개 허용·다른 서명/새 함수 검출, 망가뜨린 4항목 검출, 데이터 변경 없음)"

@@ -3,6 +3,21 @@
 기준 main `469013a` (v0.4.7 체험판, #59 병합, 출시 마이그레이션 4개 운영 적용 완료).
 이 문서의 모든 운영 작업(SQL 실행, 설정 변경, DNS, 게시)은 일반 ChatGPT가 원장 승인 후 수행한다.
 
+## 0. 필수 준수 사항 (원장 지시, 2026-12-14)
+
+1. 운영 DB 백업은 schema / data-only / role-only를 각각 따로 만들고, Storage 첨부파일도 따로 보존한다(5-1).
+2. DB 비밀번호와 실제 백업 파일은 GitHub와 대화창에 남기지 않는다.
+3. 도메인 전환 전에 Supabase Redirect URLs에 `https://edu.icheong.com/`을 정확히 추가한다. 기존 Site URL은 유지한다(4-1 ①).
+4. 순서를 지킨다: GitHub Verified domains TXT 소유권 확인 → CNAME 설정 → Pages Custom domain → Enforce HTTPS(4-1 ②~④).
+5. 도메인 전환과 같은 날 이청닷컴의 Edu 연결 주소를 바꾸고, 실제 SSO를 검증한다(4-1 ⑥).
+6. 도메인 변경 후 기존 사용자에게 재로그인 방법과 홈 화면 앱 재설치 방법을 안내한다(4-2).
+7. 네이티브 인증 2단계는 실제 Play 앱 서명 SHA-256과 Apple Team ID가 발급된 뒤에 진행한다. .well-known 제공 방식과 Apple CDN 수용 여부를 확인한다(4-3).
+8. Supabase 유료 요금제 전환은 원장 승인 없이 하지 않는다. 무료 요금제에서 쓸 수 있는 비밀번호 보호 강화 방안을 검토한다(2-3).
+9. 화면 롤백과 DB 롤백을 구분한다. 화면 롤백을 위해 운영 데이터를 삭제하지 않는다(5-2).
+10. 롤백 SQL의 데이터 보호 조건을 유지한다. 기존 마이그레이션은 재실행하지 않는다(5-2).
+11. 운영 기능 검증에 쓴 합성 자료와 테스트 계정은 검증이 끝나면 안전하게 정리한다(6).
+12. 아직 접근할 수 없는 MBTI 원문과 공식 입시자료는 추정하지 않는다(1).
+
 ## 1. 항목별 상태
 
 | 항목 | 이번 결과 | 남은 일 |
@@ -32,6 +47,9 @@
   - 회원과 인증 정보를 만들거나 바꾸지 않는다.
   - 업로드 차단 확인은 하위 트랜잭션 안에서 하고 즉시 되돌린다.
   - 출력에는 건수와 가림 형식만 있다.
+- 운영 첫 실행 결과(2026-12-14, 일반 ChatGPT): 33개 중 32개 통과. 남은 1개는 같은 DB를 쓰는 이청닷컴의 공개 조회 함수
+  `home_image_readable(text)`, `home_public_read()`였다. 이 둘만 **정확한 서명**으로 허용 목록에 추가했다(권한은 그대로).
+  서명이 다르거나 새로 생긴 함수는 계속 실패로 잡힌다(`launch_check_test.sh` 회귀 검사).
 - 스키마 대조: 기존 `supabase/inspect/edu_schema_inspect.sql` 결과를 `supabase/tests/compare_schema.py`로 `expected_latest_schema.json`과 비교한다.
 
 ### 2-2. 원장 권한 쓰기 점검 (승인된 합성 계정, 화면에서)
@@ -66,7 +84,7 @@
 
 ## 3. 브리핑 자동화 (C3)
 - 현재 운영: 수동 경로. 원장이 관리자 화면에 자동화 결과 JSON을 붙여 넣는다 → `edu_admin_ingest_briefing` → 비공개 초안 → 원장이 게시한다.
-- Edge Function `edu-briefing-ingest`는 소스만 있다(`supabase/functions/edu-briefing-ingest`). 배포 여부는 `supabase functions list`로 확인한다. 수동 경로만 쓰는 동안에는 배포하지 않아도 된다.
+- Edge Function `edu-briefing-ingest`는 운영에 **미배포**다(2026-12-14 일반 ChatGPT 확인). 소스는 `supabase/functions/edu-briefing-ingest`에 있다. 수동 경로만 쓰는 동안에는 배포하지 않아도 된다.
   - 배포한다면 `EDU_INGEST_TOKEN`(32자 이상)을 Secrets에만 설정하고 `--no-verify-jwt`로 배포한다.
   - 토큰이 없으면 함수는 모든 요청을 503으로 거부한다.
 - 운영 확인 SQL(읽기 전용)
@@ -124,7 +142,16 @@
   - 백업 파일에는 회원 개인정보가 있다. 원장 PC 등 비공개 장소에만 보관하고, GitHub에 올리지 않는다.
 - Storage 파일(`edu-materials`)은 DB 덤프에 들어가지 않는다.
   - 대시보드에서 내려받거나, `supabase storage cp -r ss:///edu-materials ./edu-materials-backup --experimental`로 백업한다.
-- 백업 확인: 로컬 PostgreSQL에 `roles → schema → data` 순서로 복원해 행 수를 비교한다.
+- 필요한 권한: 프로젝트 Owner/Administrator만 DB 비밀번호(Project Settings → Database → Connection string)를 쓸 수 있다.
+  비밀번호를 모르면 재설정해야 하는데, 재설정하면 그 비밀번호를 쓰는 다른 연결이 끊긴다. 재설정은 원장 승인 후에만 한다.
+  Free 요금제에서는 대시보드 백업 다운로드가 없으므로 CLI dump가 유일한 전체 백업 방법이다.
+- 백업 확인
+  1. 운영에서 `supabase/inspect/backup_verify.sql`을 실행한다. 읽기 전용이다. 테이블별 행 수와 내용 지문(md5)을 만들고, auth는 id·인증일·가입일만, Storage는 파일 목록만 본다. 이메일은 출력하지 않는다.
+  2. 백업을 로컬 PostgreSQL에 `roles → schema → data` 순서로 복원한다.
+  3. 복원한 DB에서 같은 SQL을 실행한다.
+  4. 두 결과 표가 한 줄도 다르지 않아야 한다.
+  - 이 절차는 로컬에서 검증했다(`backup_verify_test.sh`: pg_dump 복원 후 25개 지문 일치, 한 행만 바꿔도 불일치 검출).
+- Storage 파일 내용은 내려받은 파일 수·크기를 위 목록 지문과 대조한다.
 
 ### 5-2. 되돌리기
 - **화면 문제**: Pages만 되돌린다(병합 커밋 revert). DB와 운영 데이터는 그대로 둔다. 새 API는 화면이 부르지 않으면 영향이 없다.

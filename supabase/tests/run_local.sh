@@ -106,6 +106,7 @@ echo "== 15. 학습자료·회원 관리·운영 통계"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/management_api_test.sql"
 bash "$here/launch_check_test.sh" "$db"
+bash "$here/backup_verify_test.sh" "$db"
 
 echo "== 16. 최종 DB 권한 점검"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
