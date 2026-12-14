@@ -13,6 +13,8 @@
 # 11) 출시 준비 서버: 입시 DB·브리핑·목표 대학·MBTI, 동시 요청
 # 12) MBTI 콘텐츠 이전: 청라 모형 내보내기 → 검증 도구 → 가져오기 (node 필요)
 # 13) 공식 입시자료 일괄 등록: CSV 변환 → 미리보기 → 적용 → 재실행 → 충돌 → 오류 시 전체 취소 (node 필요)
+# 14) 주간 브리핑 자동화 수신  15) 학습자료·회원 관리·통계 + 운영 점검 스크립트 자체 검증  16) 최종 권한 점검
+# 17) 출시 마이그레이션 4개 되돌리기 → 기존 데이터 보존 → 다시 적용
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/.."
 db="${EDU_TEST_DB:-edu_baseline_test}"
@@ -103,9 +105,14 @@ bash "$here/concurrent_ingest_test.sh" "$db"
 echo "== 15. 학습자료·회원 관리·운영 통계"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/management_api_test.sql"
+bash "$here/launch_check_test.sh" "$db"
 
 echo "== 16. 최종 DB 권한 점검"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/security_audit_test.sql"
+
+echo "== 17. 출시 마이그레이션 되돌리기·기존 데이터 보존"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+(cd /tmp && bash "$here/rollback_test.sh" "$db")
 dropdb "$db"
 echo "== 모든 테스트 통과"
