@@ -124,12 +124,39 @@ node scripts/admissions-quality-report.mjs --programs 전형.csv [--changes 변�
   - 요약 항목: 전체 대학 수, 전형 수, 정상, 미확인, 중복, 충돌, 합계 불일치, 출처 누락, 게시 보류
 - 자동 수정은 하지 않습니다. 빈 값은 null로 유지합니다.
 
-### 게시 보류 운영안 (DB 변경 없음)
+### 가져오기 차단 규칙 (PR #63 보완)
 
-1. 보고서의 오류가 0일 때만 `edu_admin_import_admissions(p_dry_run => true)`를 실행합니다.
-2. 가져온 자료는 모두 초안으로 들어갑니다. `hold` 행은 원문을 다시 대조하기 전까지 `publish`하지 않습니다.
-3. 새 발표 자료는 기존 행을 덮어쓰지 않고 `changes` CSV(변경 전후)로 기록합니다. 시행계획(plan)과 모집요강(guideline)은 별도 행으로 둡니다. 변경 내용은 월요일 브리핑 JSON의 `source_links[].change_type`(new / changed / correction)으로 연결할 수 있습니다.
+- 오류가 하나라도 있으면 가져오기 입력(payload)을 만들지 않습니다(`summary.importable=false`, `payload=null`). 여기서 오류는 변환기 오류와 품질 검사 오류를 모두 포함합니다.
+  - 품질 검사 오류의 예: 학년도 불일치, 확정 합계 불일치, 합계 단계 혼합, 원문 불일치 자료의 쪽 번호·원문 표현 누락, 잘못된 합계 CSV
+- 보고서 JSON(`--out-json`)에는 payload를 넣지 않습니다.
+- 가져오기 입력은 `--out-payload`로만 받으며, 오류가 0일 때만 파일을 씁니다.
+- 게시 보류 행(원문 불일치·대학 확인 필요)은 가져오기 입력에서 빠집니다.
+  - 이 행에 딸린 변경 전후 기록도 함께 빠집니다.
+  - 보류 행은 `--out-held` 파일(보류 묶음)로 따로 남기며, 이 파일은 가져오기 입력이 아닙니다.
+- `admissions-csv-to-json.mjs`를 직접 실행해도 보류 상태 행이 있으면 오류로 멈춥니다. 보류 행을 섞어서 가져올 수 있는 경로가 없습니다.
 
-DB에서 게시를 강제로 막는 방안은 승인 후 별도 PR로 진행하는 변경안입니다. 이번에는 적용하지 않았습니다.
-- 내용: `edu_admission_programs`에 `review_status`·`source_page`·`source_excerpt`를 추가하고, `edu_admin_admission_action('publish')`에서 `source_conflict`·`needs_university`이면 22023 오류로 거부합니다.
-- 보고서만으로 보류를 관리하기 어려워질 때 적용합니다.
+### 합계 규칙
+
+- 합계 CSV의 `quota_kind`는 필수입니다: 정원내 / 정원외 / 전체(정원내+정원외).
+  - 각 행은 한쪽 합계에만 들어갑니다.
+  - 정원구분이 없는 행은 어느 합계에도 넣지 않고 "미완성"으로 처리합니다.
+- `doc_stage`를 비워 두었는데 시행계획 행과 모집요강 행이 섞여 있으면 "단계 혼합(계산 불가)" 오류가 됩니다. 두 단계를 섞어서 더하지 않습니다.
+- `complete=예`인데 해당 행이 없으면 "확인" 대상이 됩니다(누락 여부 점검). 확정 오류는 아닙니다.
+- 모집인원이 빈 칸(null, 미확인)인 경우와 0명인 경우를 구분합니다.
+  - 0은 값으로 더합니다.
+  - null이 있으면 합계를 "미완성"으로 봅니다.
+  - 합계마다 `missing_quota`와 `zero_quota`를 따로 표시합니다.
+
+### 운영 절차
+
+```bash
+node scripts/admissions-quality-report.mjs --programs 전형.csv --changes 변경.csv --totals 합계.csv \
+  --out-md report.md --out-json report.json --out-payload payload.json --out-held held.json
+```
+
+1. `report.md`를 확인합니다. 오류가 0이 아니면 `payload.json`이 만들어지지 않습니다.
+2. `payload.json`으로 `edu_admin_import_admissions(p_dry_run => true)`를 실행한 뒤 실제로 가져옵니다. 가져온 자료는 모두 초안이며, 보류 행은 들어가지 않습니다.
+3. `held.json`의 행은 원문을 다시 대조합니다. 해소되면 CSV의 `review_status`를 고친 뒤 1번부터 다시 진행합니다.
+4. 새 발표 자료는 기존 행을 덮어쓰지 않고 `changes` CSV(변경 전후)로 기록합니다. 변경 내용은 월요일 브리핑의 `source_links[].change_type`과 연결할 수 있습니다.
+
+DB에서 게시를 강제로 막는 설계안: `docs/ADMISSIONS_PUBLISH_GUARD_DESIGN.md` (승인 전 적용하지 않음)

@@ -74,7 +74,10 @@ function code(r, key, label, errors, required) {
   return v;
 }
 
-export function convert({programs, changes = ''}) {
+// 게시 보류 검토 상태(원문 불일치·대학 확인 필요)가 적힌 행은 가져오기 입력에 넣지 않는다.
+// 품질 보고서(admissions-quality-report.mjs)가 보류 행을 따로 떼어 낸 뒤 나머지만 넘긴다.
+const HELD = /^(원문\s*불일치|대학\s*확인\s*필요|source_conflict|needs_university)$/;
+export function convert({programs, changes = '', allowHeld = false}) {
   const errors = [], warnings = [];
   const universities = new Map(), sources = new Map(), out = [], keys = new Set();
   for (const r of records(programs, PROGRAM_COLUMNS, 'programs', errors)) {
@@ -90,6 +93,8 @@ export function convert({programs, changes = ''}) {
     const round = code(r, 'round', L, errors, true), type = code(r, 'program_type', L, errors, true);
     const stage = code(r, 'doc_stage', L, errors, true), publisher = code(r, 'publisher', L, errors, false);
     const kind = code(r, 'doc_kind', L, errors, false);
+    if (!allowHeld && r.review_status != null && HELD.test(r.review_status.trim()))
+      errors.push(`${L}: 게시 보류 자료(${r.review_status})는 가져올 수 없음 — admissions-quality-report.mjs --out-payload 로 분리`);
 
     if (r.university) {
       const u = {name: r.university, region: r.region, homepage_url: r.homepage_url, admission_url: r.admission_url};

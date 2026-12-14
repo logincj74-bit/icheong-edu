@@ -98,3 +98,109 @@ test('기존 변환기 픽스처와 호환', () => {
   const b = qualityReport({programs: old});
   assert.deepEqual(b.payload, a.errors.length ? null : a.payload);
 });
+
+// ── PR #63 보완 회귀 검사 ──────────────────────────────────────────────
+const T2 = 'university,admission_year,doc_stage,scope,scope_value,quota_kind,declared_quota,complete\n';
+const blocked = r => { assert.ok(r.summary.errors >= 1); assert.equal(r.summary.importable, false); assert.equal(r.payload, null); };
+
+test('품질 오류: 학년도 불일치 → payload null', () => {
+  blocked(qualityReport({programs: csv(row({source_title: '2027학년도 시행계획(합성)'}))}));
+});
+
+test('품질 오류: 확정 합계 불일치 → payload null', () => {
+  blocked(qualityReport({programs: csv(row()), totals: T2 + '합성대학교,2028,시행계획,수시,,정원내,11,예'}));
+});
+
+test('품질 오류: 원문 불일치인데 쪽 번호 또는 원문 표현 누락 → payload null', () => {
+  blocked(qualityReport({programs: csv(row({review_status: '원문 불일치', source_page: '', source_excerpt: '3쪽 A'}))}));
+  blocked(qualityReport({programs: csv(row({review_status: '원문 불일치', source_excerpt: ''}))}));
+});
+
+test('정상 자료는 기존과 같은 payload', () => {
+  const programs = csv(row(), row({unit: '나학과'}));
+  const r = qualityReport({programs});
+  assert.equal(r.summary.importable, true);
+  assert.deepEqual(r.payload, convert({programs}).payload);
+});
+
+test('보고서 JSON 에 payload 가 남지 않음(CLI)', async () => {
+  const {execFileSync} = await import('node:child_process');
+  const {mkdtempSync, writeFileSync: w, readFileSync: rd, existsSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const d = mkdtempSync(tmpdir() + '/aq-');
+  w(d + '/p.csv', csv(row(), row({unit: '나학과', review_status: '대학 확인 필요', source_excerpt: '5쪽 원문'})));
+  const script = new URL('../scripts/admissions-quality-report.mjs', import.meta.url).pathname;
+  execFileSync('node', [script, '--programs', d + '/p.csv', '--out-json', d + '/r.json', '--out-payload', d + '/pay.json', '--out-held', d + '/held.json']);
+  const rep = JSON.parse(rd(d + '/r.json'));
+  assert.equal('payload' in rep, false);
+  const pay = JSON.parse(rd(d + '/pay.json'));
+  assert.deepEqual(pay.programs.map(p => p.unit), ['가학과']);                 // 보류 행 제외
+  assert.deepEqual(JSON.parse(rd(d + '/held.json')).rows.map(x => x.unit), ['나학과']);
+  // 오류가 있으면 payload 파일을 만들지 않음
+  w(d + '/bad.csv', csv(row({source_title: '2027학년도 시행계획(합성)'})));
+  assert.throws(() => execFileSync('node', [script, '--programs', d + '/bad.csv', '--out-json', d + '/r2.json', '--out-payload', d + '/pay2.json'], {stdio: 'pipe'}));
+  assert.equal(existsSync(d + '/pay2.json'), false);
+  assert.equal(JSON.parse(rd(d + '/r2.json')).summary.importable, false);
+});
+
+test('보류 행은 가져오기 입력에서 분리, 변환기 직접 사용은 차단', () => {
+  const programs = csv(row(), row({unit: '나학과', review_status: '원문 불일치', source_excerpt: '3쪽 A / 9쪽 B'}));
+  const r = qualityReport({programs});
+  assert.equal(r.summary.importable, true);
+  assert.deepEqual(r.payload.programs.map(p => p.unit), ['가학과']);
+  assert.equal(r.held.length, 1);
+  assert.equal(r.held[0].source_excerpt, '3쪽 A / 9쪽 B');
+  assert.equal(r.summary.held_excluded, 1);
+  const direct = convert({programs});
+  assert.ok(direct.errors.some(e => /게시 보류 자료/.test(e)));       // 변환기만으로는 못 넘김
+  // 보류 전형에 딸린 변경 전후 기록도 함께 제외
+  const changes = 'university,admission_year,campus,unit,program_name,doc_stage,field,before_value,after_value,source_url\n'
+    + '합성대학교,2028,본교,나학과,교과우수,시행계획,quota,5,6,https://ipsi.synth.invalid/p.pdf\n'
+    + '합성대학교,2028,본교,가학과,교과우수,시행계획,quota,9,10,https://ipsi.synth.invalid/p.pdf';
+  assert.deepEqual(qualityReport({programs, changes}).payload.changes.map(c => c.unit), ['가학과']);
+});
+
+test('합계: 시행계획·모집요강 혼합 방지', () => {
+  const programs = csv(row(), row({doc_stage: '모집요강', source_title: '2028학년도 모집요강(합성)', source_url: 'https://ipsi.synth.invalid/g.pdf'}));
+  const mixed = qualityReport({programs, totals: T2 + '합성대학교,2028,,수시,,정원내,20,예'});
+  assert.equal(mixed.sums[0].status, 'stage_mixed');
+  assert.equal(mixed.payload, null);
+  const plan = qualityReport({programs, totals: T2 + '합성대학교,2028,시행계획,수시,,정원내,10,예'});
+  assert.equal(plan.sums[0].status, 'match');
+});
+
+test('합계: 정원 내·외 중복 집계 방지, 정원구분 필수', () => {
+  const programs = csv(row(), row({unit: '나학과', quota: '3', quota_kind: '정원외'}));
+  const s = t => qualityReport({programs, totals: T2 + t}).sums[0];
+  assert.equal(s('합성대학교,2028,시행계획,전체,,정원내,10,예').status, 'match');
+  assert.equal(s('합성대학교,2028,시행계획,전체,,정원외,3,예').status, 'match');
+  assert.equal(s('합성대학교,2028,시행계획,전체,,전체,13,예').status, 'match');
+  assert.equal(s('합성대학교,2028,시행계획,전체,,전체,16,예').status, 'mismatch');
+  const noKind = qualityReport({programs, totals: T2 + '합성대학교,2028,시행계획,전체,,,13,예'});
+  assert.equal(noKind.sums.length, 0);
+  assert.ok(noKind.summary.errors >= 1);
+  // 정원구분 없는 행은 어느 합계에도 넣지 않고 미완성
+  const unk = csv(row(), row({unit: '나학과', quota: '3', quota_kind: ''}));
+  assert.equal(qualityReport({programs: unk, totals: T2 + '합성대학교,2028,시행계획,전체,,전체,13,예'}).sums[0].status, 'incomplete');
+});
+
+test('합계: complete=예인데 대상 행 없음 → 확인, 미완성과 확정 오류 구분', () => {
+  const r = qualityReport({programs: csv(row()), totals: T2 + '합성대학교,2028,시행계획,정시,,정원내,30,예'});
+  assert.equal(r.sums[0].status, 'no_rows');
+  assert.equal(r.summary.sum_no_rows, 1);
+  assert.ok(r.findings.some(f => f.category === 'sum' && f.severity === 'warning'));
+  assert.equal(r.summary.importable, true);       // 확정 오류 아님
+  const r2 = qualityReport({programs: csv(row()), totals: T2 + '합성대학교,2028,시행계획,정시,,정원내,30,아니오'});
+  assert.ok(r2.findings.some(f => f.category === 'sum' && f.severity === 'info'));
+});
+
+test('합계: 모집인원 null 과 0 구분', () => {
+  const zero = csv(row(), row({unit: '나학과', quota: '0'}));
+  const z = qualityReport({programs: zero, totals: T2 + '합성대학교,2028,시행계획,수시,,정원내,10,예'}).sums[0];
+  assert.equal(z.status, 'match'); assert.equal(z.zero_quota, 1); assert.equal(z.missing_quota, 0);
+  const nul = csv(row(), row({unit: '나학과', quota: ''}));
+  const n = qualityReport({programs: nul, totals: T2 + '합성대학교,2028,시행계획,수시,,정원내,10,예'}).sums[0];
+  assert.equal(n.status, 'incomplete'); assert.equal(n.missing_quota, 1); assert.equal(n.zero_quota, 0);
+  assert.equal(qualityReport({programs: nul}).payload.programs[1].quota, null);
+  assert.equal(qualityReport({programs: zero}).payload.programs[1].quota, 0);
+});

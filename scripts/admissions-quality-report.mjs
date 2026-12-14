@@ -18,6 +18,8 @@ export const REVIEW = {
 const REVIEW_ALIAS = Object.fromEntries(Object.entries(REVIEW).flatMap(([k, v]) => [[k, k], [v, k], [v.replace(/\s/g, ''), k]]));
 export const HOLD_REVIEW = ['source_conflict', 'needs_university'];
 const QUOTA_KIND = {정원내: 'in', 정원외: 'out', in: 'in', out: 'out'};
+// 합계 CSV 의 정원 구분: 정원내·정원외·전체(정원내+정원외). 비우면 어느 쪽을 더했는지 모호하므로 받지 않는다.
+const TOTAL_KIND = {...QUOTA_KIND, 전체: 'all', 정원내외: 'all', all: 'all'};
 const SCOPE = {전체: 'all', 대학: 'all', all: 'all', 수시: 'susi', 정시: 'jeongsi', susi: 'susi', jeongsi: 'jeongsi',
   전형: 'program', program: 'program', 모집단위: 'unit', unit: 'unit'};
 const ROUND = {수시: 'susi', 정시: 'jeongsi', susi: 'susi', jeongsi: 'jeongsi'};
@@ -62,7 +64,7 @@ export function checkCsat(text) {
 }
 
 export function qualityReport({programs, changes = '', totals = ''}) {
-  const base = convert({programs, changes});
+  const base = convert({programs, changes, allowHeld: true});
   const parseErrors = [];
   const rows = records(programs, PROGRAM_COLUMNS, 'programs', parseErrors);
   const findings = []; // {line, university, program, category, severity, message}
@@ -123,35 +125,42 @@ export function qualityReport({programs, changes = '', totals = ''}) {
   // 합계: 행에서 계산한 값과 원문이 밝힌 합계(--totals) 비교. complete=예 이고 빈 모집인원이 없을 때만 확정 불일치.
   const sums = [];
   if (totals) for (const t of records(totals, TOTAL_COLUMNS, 'totals', parseErrors)) {
-    const scope = SCOPE[t.scope], kind = t.quota_kind == null ? null : QUOTA_KIND[t.quota_kind.replace(/\s/g, '')];
+    const scope = SCOPE[t.scope], kind = t.quota_kind == null ? null : TOTAL_KIND[t.quota_kind.replace(/\s/g, '')];
     const stage = t.doc_stage == null ? null : STAGE[t.doc_stage];
-    if (!scope || (t.quota_kind != null && !kind) || (t.doc_stage != null && !stage) || !/^\d+$/.test(t.declared_quota ?? '')) {
-      parseErrors.push(`totals ${t.__line}행: scope·quota_kind·doc_stage·declared_quota 확인`); continue;
+    if (!scope || !kind || (t.doc_stage != null && !stage) || !/^\d+$/.test(t.declared_quota ?? '')
+        || t.university == null || t.admission_year == null) {
+      parseErrors.push(`totals ${t.__line}행: university·admission_year·scope·quota_kind(정원내|정원외|전체)·doc_stage·declared_quota 확인`); continue;
     }
     if ((scope === 'program' || scope === 'unit') && t.scope_value == null) { parseErrors.push(`totals ${t.__line}행: scope_value 필요`); continue; }
     const match = rows.filter(r => r.university === t.university && String(r.admission_year) === String(t.admission_year)
       && (t.campus == null || norm(r.campus) === norm(t.campus)) && (stage == null || r.__stage === stage)
       && (scope === 'all' || (scope === 'susi' || scope === 'jeongsi' ? r.__round === scope
         : scope === 'program' ? normProgram(r.program_name) === normProgram(t.scope_value) : r.unit === t.scope_value)));
-    const scoped = kind ? match.filter(r => r.__kind === kind) : match;
-    const unknownKind = kind ? match.filter(r => r.__kind == null).length : 0;
-    const missing = scoped.filter(r => r.quota == null).length;
+    // 정원 내·외: 각 행은 한쪽에만 더한다. 정원구분이 없는 행은 어느 합계에도 넣지 않고 미완성으로 본다.
+    const scoped = kind === 'all' ? match.filter(r => r.__kind != null) : match.filter(r => r.__kind === kind);
+    const unknownKind = match.filter(r => r.__kind == null).length;
+    const missing = scoped.filter(r => r.quota == null).length;   // null(미확인)과 0(모집 없음)은 다르게 센다
+    const zero = scoped.filter(r => r.quota != null && Number(r.quota) === 0).length;
+    const stages = new Set(match.map(r => r.__stage));
     const computed = scoped.reduce((a, r) => a + (r.quota == null ? 0 : Number(r.quota)), 0);
     const declared = Number(t.declared_quota);
     let status;
-    if (!scoped.length) status = 'no_rows';
+    if (stage == null && stages.size > 1) status = 'stage_mixed';    // 시행계획·모집요강을 섞어 더하지 않는다
+    else if (!scoped.length) status = 'no_rows';
     else if (computed === declared && !missing && !unknownKind) status = 'match';
     else if (!YES(t.complete) || missing || unknownKind) status = 'incomplete';
     else status = 'mismatch';
     const s = {line: t.__line, university: t.university, admission_year: Number(t.admission_year), campus: t.campus, doc_stage: stage,
-      scope, scope_value: t.scope_value, quota_kind: kind, declared, computed, rows: scoped.length, missing_quota: missing,
+      scope, scope_value: t.scope_value, quota_kind: kind, declared, computed, rows: scoped.length, missing_quota: missing, zero_quota: zero,
       unknown_quota_kind: unknownKind, complete: YES(t.complete), status, source_url: t.source_url, source_page: t.source_page};
     sums.push(s);
     const label = `${t.university} ${t.admission_year} ${t.scope}${t.scope_value ? `(${t.scope_value})` : ''}${t.quota_kind ? ` ${t.quota_kind}` : ''}`;
     if (status === 'mismatch') add(null, 'sum', 'error', `합계 불일치: ${label} 원문 ${declared} ≠ 행 합 ${computed}`);
     else if (status === 'incomplete' && computed !== declared)
       add(null, 'sum', 'info', `합계 참고(자료 미완성): ${label} 원문 ${declared}, 현재 행 합 ${computed}, 빈 모집인원 ${missing}, 정원구분 미표시 ${unknownKind}`);
-    else if (status === 'no_rows') add(null, 'sum', 'info', `합계 참고: ${label} 에 해당하는 행이 아직 없음`);
+    else if (status === 'stage_mixed') add(null, 'sum', 'error', `합계 계산 불가: ${label} 에 시행계획·모집요강 행이 섞여 있음(doc_stage 지정 필요)`);
+    else if (status === 'no_rows') add(null, 'sum', YES(t.complete) ? 'warning' : 'info',
+      `합계 확인: ${label} 원문 ${declared}명인데 해당 행이 없음${YES(t.complete) ? '(complete=예 → 누락 여부 확인)' : ''}`);
   }
 
   // 변환기 결과 반영
@@ -185,13 +194,34 @@ export function qualityReport({programs, changes = '', totals = ''}) {
     duplicates: cat('duplicate'),
     conflicts: cat('conflict') + cat('year') + cat('campus'),
     sum_mismatch: sums.filter(s => s.status === 'mismatch').length,
-    sum_incomplete: sums.filter(s => s.status === 'incomplete' || s.status === 'no_rows').length,
+    sum_incomplete: sums.filter(s => s.status === 'incomplete').length,
+    sum_no_rows: sums.filter(s => s.status === 'no_rows').length,
+    sum_stage_mixed: sums.filter(s => s.status === 'stage_mixed').length,
     source_missing: findings.filter(f => f.category === 'source' && f.severity !== 'info').length,
     hold: list.filter(x => x.status === 'hold').length,
     errors: findings.filter(f => f.severity === 'error').length,
-    importable: convErrors.length === 0,
   };
-  return {summary, programs: list, sums, findings, payload: convErrors.length ? null : base.payload};
+  // 가져오기: 오류가 하나라도 있으면 payload 를 만들지 않는다(변환기 오류 + 품질 검사 오류 전체).
+  // 오류가 없으면 게시 보류(원문 불일치·대학 확인 필요) 행을 빼고 만들며, 보류 행은 held 묶음으로만 따로 남긴다.
+  summary.importable = summary.errors === 0;
+  const heldLines = new Set(list.filter(x => x.status === 'hold').map(x => x.line));
+  const payload = summary.importable ? withoutHeld(base.payload, rows, heldLines) : null;
+  summary.payload_programs = payload ? payload.programs.length : 0;
+  summary.held_excluded = payload ? heldLines.size : 0;
+  const held = list.filter(x => x.status === 'hold');
+  return {summary, programs: list, sums, findings, payload, held};
+}
+
+const progKey = p => [p.university, Number(p.admission_year), p.campus ?? '', p.unit, p.program_name, p.doc_stage].join('\u0000');
+function withoutHeld(payload, rows, heldLines) {
+  // convert() 는 CSV 행 순서대로 programs 를 하나씩 만든다.
+  const programs = payload.programs.filter((_, i) => !heldLines.has(rows[i].__line));
+  const heldKeys = new Set(payload.programs.filter((_, i) => heldLines.has(rows[i].__line)).map(progKey));
+  const changes = payload.changes.filter(c => !heldKeys.has(progKey(c)));
+  const urls = new Set([...programs, ...changes].map(x => x.source_url));
+  const names = new Set([...programs, ...changes].map(x => x.university));
+  return {universities: payload.universities.filter(u => names.has(u.name)),
+    sources: payload.sources.filter(x => urls.has(x.source_url)), programs, changes};
 }
 
 export function toMarkdown(rep, title = '입시자료 품질 검증 보고서') {
@@ -200,8 +230,8 @@ export function toMarkdown(rep, title = '입시자료 품질 검증 보고서') 
   L.push('| 항목 | 값 |', '|---|---|');
   for (const [k, v] of [['전체 대학 수', s.universities], ['전체 전형 수', s.programs], ['정상 자료', s.normal], ['미확인 자료', s.unconfirmed],
     ['확인 필요', s.needs_review], ['중복 의심', s.duplicates], ['충돌(학년도·캠퍼스·출처)', s.conflicts], ['합계 불일치(확정)', s.sum_mismatch],
-    ['합계 참고(자료 미완성)', s.sum_incomplete], ['출처·발표일·확인일 누락', s.source_missing], ['게시 보류 대상', s.hold],
-    ['가져오기(dry-run) 입력 생성', s.importable ? '가능' : '불가(오류 수정 필요)']]) L.push(`| ${k} | ${v} |`);
+    ['합계 참고(자료 미완성)', s.sum_incomplete], ['합계 대상 행 없음', s.sum_no_rows], ['합계 단계 혼합', s.sum_stage_mixed], ['출처·발표일·확인일 누락', s.source_missing], ['게시 보류 대상', s.hold],
+    ['가져오기(dry-run) 입력 생성', s.importable ? `가능(${s.payload_programs}행, 보류 ${s.held_excluded}행 제외)` : '불가(오류 수정 필요)']]) L.push(`| ${k} | ${v} |`);
   const hold = rep.programs.filter(p => p.status === 'hold');
   if (hold.length) {
     L.push('', '## 게시 보류 대상', '', '| 행 | 대학 | 전형 | 검토 상태 | 원문 쪽 | 사유 |', '|---|---|---|---|---|---|');
@@ -210,8 +240,8 @@ export function toMarkdown(rep, title = '입시자료 품질 검증 보고서') 
   if (rep.sums.length) {
     L.push('', '## 모집인원 합계', '', '| 대학 | 범위 | 정원 | 원문 | 행 합 | 빈 모집인원 | 판정 |', '|---|---|---|---|---|---|---|');
     const SCOPE_KO = {all: '전체', susi: '수시', jeongsi: '정시', program: '전형', unit: '모집단위'};
-    const ST = {match: '일치', mismatch: '불일치(확정)', incomplete: '참고(미완성)', no_rows: '행 없음'};
-    for (const x of rep.sums) L.push(`| ${x.university} ${x.admission_year} | ${SCOPE_KO[x.scope]}${x.scope_value ? ` ${x.scope_value}` : ''} | ${x.quota_kind === 'in' ? '정원내' : x.quota_kind === 'out' ? '정원외' : '전체'} | ${x.declared} | ${x.computed} | ${x.missing_quota} | ${ST[x.status]} |`);
+    const ST = {match: '일치', mismatch: '불일치(확정)', incomplete: '참고(미완성)', no_rows: '행 없음', stage_mixed: '단계 혼합(계산 불가)'};
+    for (const x of rep.sums) L.push(`| ${x.university} ${x.admission_year} | ${SCOPE_KO[x.scope]}${x.scope_value ? ` ${x.scope_value}` : ''} | ${{in: '정원내', out: '정원외', all: '전체'}[x.quota_kind]} | ${x.declared} | ${x.computed} | ${x.missing_quota} | ${ST[x.status]} |`);
   }
   const other = rep.findings.filter(f => f.severity === 'error' || f.severity === 'warning');
   if (other.length) {
@@ -223,10 +253,17 @@ export function toMarkdown(rep, title = '입시자료 품질 검증 보고서') 
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, arr) => (v.startsWith('--') ? acc.concat([[v.slice(2), arr[i + 1]]]) : acc), []));
-  if (!a.programs) { console.error('사용: --programs 전형.csv [--changes 변경.csv] [--totals 합계.csv] [--out-json r.json] [--out-md r.md]'); process.exit(2); }
+  if (!a.programs) { console.error('사용: --programs 전형.csv [--changes 변경.csv] [--totals 합계.csv] [--out-json r.json] [--out-md r.md] [--out-payload p.json] [--out-held h.json]'); process.exit(2); }
   const rd = f => (f ? readFileSync(f, 'utf8') : '');
   const rep = qualityReport({programs: rd(a.programs), changes: rd(a.changes), totals: rd(a.totals)});
-  if (a['out-json']) writeFileSync(a['out-json'], JSON.stringify(rep, null, 2));
+  // 보고서 JSON 에는 가져오기 입력을 넣지 않는다. 가져오기 입력은 --out-payload 로만, 오류 0일 때만 쓴다.
+  const {payload, ...report} = rep;
+  if (a['out-json']) writeFileSync(a['out-json'], JSON.stringify(report, null, 2));
+  if (a['out-payload']) {
+    if (payload) writeFileSync(a['out-payload'], JSON.stringify(payload, null, 2));
+    else console.error('가져오기 입력을 만들지 않았습니다: 오류를 먼저 고치세요');
+  }
+  if (a['out-held'] && rep.held.length) writeFileSync(a['out-held'], JSON.stringify({note: '게시 보류 묶음 — 가져오기 입력 아님. 원문 재대조 후 review_status 를 고쳐 다시 검사', rows: rep.held}, null, 2));
   if (a['out-md']) writeFileSync(a['out-md'], toMarkdown(rep));
   console.log(JSON.stringify(rep.summary));
   process.exit(rep.summary.errors ? 1 : 0);
