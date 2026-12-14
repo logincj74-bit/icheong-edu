@@ -52,7 +52,8 @@
   const aliases={trendHeading:'analysis',scoreHeading:'scores',privacy:'my-page','privacy-notice':'my-page','privacy-requests':'my-page',adminPanel:'my-page',noticeAdmin:'my-page',accountDeletion:'my-page'};
   const routes=new Set(['home',...menus.map(m=>m[0])]);let route='home';
   function render(){
-    const hash=decodeURIComponent(location.hash.slice(1));
+    const previousRoute=route;
+    let hash='';try{hash=decodeURIComponent(location.hash.slice(1));}catch{}
     route=aliases[hash]|| (routes.has(hash)?hash:'home');
     // Email recovery tokens must never be copied into navigation links or storage.
     if(document.getElementById('recovery').hidden===false)route='my-page';
@@ -62,6 +63,12 @@
     subnav.replaceChildren(...group.map(id=>{const a=document.createElement('a');a.href='#'+id;a.textContent=menus.find(m=>m[0]===id)[1];if(id===route)a.setAttribute('aria-current','page');return a;}));
     subnav.hidden=!group.length;
     document.getElementById('scoreLoginHint').hidden=!document.getElementById('exams').hidden;
+    document.title=(menus.find(m=>m[0]===route)?.[1]||'홈')+' · 이청 Edu';
+    if(previousRoute!==route){
+      const panel=Array.from(main.querySelectorAll('[data-screen]')).find(e=>e.dataset.screen===route&&!e.hidden);
+      const heading=panel?.querySelector('h2');
+      if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+    }
     document.dispatchEvent(new CustomEvent('edu:screen',{detail:route}));
   }
   const go=(id,push=true)=>{if(push&&location.hash!=='#'+id)history.pushState(history.state,'','#'+id);render();if(push)window.scrollTo(0,0);};

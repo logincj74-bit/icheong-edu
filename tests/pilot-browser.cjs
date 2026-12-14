@@ -26,7 +26,7 @@ const sdk = require('./fixture-sdk.cjs');
     await page.route('https://pilot.invalid/**', route => {
       const requested = new URL(route.request().url()).pathname.split('/').pop();
       const file = requested || 'index.html';
-      if (!['index.html','app.js','scores.js','admin.js','curriculum.js','notices.js','icheong-one-id.js','icheong-one-id.css','icheong-sso.js','navigation.js','score-chart.js'].includes(file)) return route.abort();
+      if (!['index.html','app.js','native-auth-config.js','scores.js','admin.js','curriculum.js','notices.js','icheong-one-id.js','icheong-one-id.css','icheong-sso.js','navigation.js','score-chart.js'].includes(file)) return route.abort();
       return route.fulfill({contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html',
         body:readFileSync(join(__dirname,'..',file))});
     });

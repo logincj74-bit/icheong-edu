@@ -1,3 +1,4 @@
+import {setupMaterials} from './release-materials.js?v=management1';
 import {setupCalendar} from './release-calendar.js?v=release1';
 import {$,node,field,resultBox,empty,setupAdmissions,setupBriefings,setupCoaching} from './release-data.js?v=release1';
 export {safeSource} from './release-data.js?v=release1';
@@ -5,9 +6,9 @@ export function setupReleaseContent(db){
   document.querySelectorAll('.initial-content-state').forEach(e=>e.remove());
   let user=null,epoch=0;const loaded=new Set();
   const {query,year,search}=setupAdmissions(db,saveFavorite);
-  const goals=$('universities');goals.append(node('p','관심 대학은 계정에 저장됩니다. 학과·희망 전형·지원 계획은 서버 연결 완료 후 저장할 수 있습니다. 합격 확률은 제공하지 않습니다.'));
+  const goals=$('universities');goals.append(node('p','관심 대학과 학과·희망 전형·지원 계획을 계정에 저장할 수 있습니다. 합격 확률은 제공하지 않습니다.'));
   const favForm=node('form');favForm.id='favoriteForm';const uni=field(favForm,'favoriteUniversity','관심 대학명');uni.required=true;uni.maxLength=100;
-  const favYear=field(favForm,'favoriteYear','지원 학년도','number');favYear.min=2027;favYear.max=2100;favYear.value=2028;favYear.required=true;
+  const favYear=field(favForm,'favoriteYear','지원 학년도','number');favYear.min=2027;favYear.max=2100;favYear.defaultValue='2028';favYear.required=true;
   favForm.append(node('button','관심 대학 저장'));goals.append(favForm);const favoriteStatus=resultBox(goals,'favoriteStatus'),favoriteRows=resultBox(goals,'favoriteRows');
 const scoreLink=node('a','현재 성적과 과목별 목표 비교 →');scoreLink.href='#analysis';goals.append(scoreLink);
   let favoriteToken=0;
@@ -16,10 +17,11 @@ const scoreLink=node('a','현재 성적과 과목별 목표 비교 →');scoreLi
   favForm.onsubmit=e=>{e.preventDefault();if(favForm.reportValidity())saveFavorite(uni.value,favYear.value,favForm.querySelector('button'));};
   setupCalendar(db);
   const loadBriefings=setupBriefings(db),coaching=setupCoaching(db);
-  const materials=$('materials');materials.append(node('p','검증된 학습자료의 공개 목록은 아직 연동되지 않았습니다. 학습코칭의 과목별 학습전략은 공개된 유형 자료에서 확인할 수 있습니다.','empty-state'));const resourceLink=node('a','과목별 학습전략 열기');resourceLink.href='#coaching';resourceLink.onclick=()=>{$('coachingCategory').value='subjects';coaching.load();};materials.append(resourceLink);
+  setupMaterials(db,$('materials'));
   document.addEventListener('edu:screen',e=>{if(loaded.has(e.detail))return;loaded.add(e.detail);if(e.detail==='admissions')search();if(e.detail==='universities')loadFavorites();if(e.detail==='coaching')coaching.load();if(e.detail==='briefings')loadBriefings();});
   function setUser(next){if(next?.id===user?.id)return;user=next;++epoch;++favoriteToken;favoriteStatus.textContent='';favForm.reset();window.EduDrafts?.saved(favForm);loadFavorites();coaching.clear();loaded.delete('coaching');if(location.hash==='#coaching')coaching.load();}
   let authSequence=0;document.addEventListener('edu:auth',e=>{++authSequence;setUser(e.detail);});const initialAuth=authSequence;
+  import('./release-management.js?v=management1').then(({setupManagement})=>setupManagement(db,$('adminPanel'))).catch(()=>{});
   import('./release-admin.js?v=release1').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
   import('./release-plans.js?v=release1').then(({setupPlans})=>setupPlans(db,goals)).catch(()=>{});
   db.auth.getUser().then(r=>{if(initialAuth===authSequence)setUser(r.data?.user||null);}).catch(()=>{});

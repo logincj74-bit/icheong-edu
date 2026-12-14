@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["<APPLE_TEAM_ID>.com.icheong.edu"],
+        "components": [
+          { "/": "/auth/confirm.html", "comment": "이메일 인증 복귀" },
+          { "/": "/auth/reset.html", "comment": "비밀번호 재설정 복귀" }
+        ]
+      }
+    ]
+  }
+}

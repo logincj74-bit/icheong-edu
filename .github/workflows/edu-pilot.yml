@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: bash scripts/ci/browser-apt-sources.sh
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: |
           node --input-type=module --check < app.js
