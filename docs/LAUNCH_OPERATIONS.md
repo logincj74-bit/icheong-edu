@@ -120,6 +120,18 @@
 | 네이티브 앱 | 앱 번들은 로컬 파일이라 영향이 없다 | 없음 |
 | `.well-known` | 이 저장소에는 `.nojekyll`이 없다. Jekyll은 점(.)으로 시작하는 폴더를 배포하지 않는다 | 2단계(App Links)에서 `.nojekyll`을 추가하거나 `_config.yml`에 `include: [".well-known"]`을 넣는다. Jekyll 문법을 쓰는 파일이 없는지 확인한 뒤 적용한다 |
 
+### 4-4. 전환 호환성 재점검 (2026-12-14, 소스 변경 없음)
+- 자동 검사 `tests/domain-compat.test.mjs`(npm test 포함)
+  - 웹 인증 복귀 주소가 두 주소 모두 그 주소의 루트로 계산된다.
+  - manifest `start_url`·`scope`·아이콘과 서비스워커가 상대 경로다.
+  - 화면 파일에 `/icheong-edu/` 고정 경로가 없다(예외: SSO 허용 목록, 네이티브 복귀 주소).
+  - SSO 허용 목록이 화면·DB 함수·Edge Function 에서 두 주소를 같게 허용하고 와일드카드가 없다.
+- 서비스워커: 화면 이동은 네트워크 우선이라 옛 주소에 남은 서비스워커도 301 이동을 따라간다. 옛 캐시는 공개 화면 파일뿐(성적·토큰 없음)이며 옛 출처에 남아도 위험이 없다. 실제 기기 확인은 전환 당일 필요하다.
+- 메일 링크: 기본(implicit) 방식이라 토큰이 주소의 # 뒤에 붙는다. 301 이동에서도 브라우저가 # 부분을 유지한다. 전환 전 받은 메일 링크는 Redirect URLs 에 옛 주소가 남아 있어야 동작하므로 **옛 주소를 지우지 않는다**.
+- 실패 시 복구: Pages Custom domain 을 비우면 github.io 주소로 돌아간다(main 의 `CNAME` 파일 삭제 커밋 포함). DNS·Redirect URLs 는 추가만 했으므로 그대로 둬도 기존 주소에 영향이 없다. 이청닷컴 링크만 옛 주소로 되돌린다. DB 는 건드리지 않는다.
+- 이청 Trip·이청닷컴: 이 저장소 변경이 없으므로 영향 없음. 공용 Supabase 의 Redirect URLs 추가는 다른 서비스 주소를 바꾸지 않는다.
+- 토큰 노출: 복귀 주소에 비밀번호·service role 키를 넣는 경로는 없다. SSO 는 일회용 코드 + PKCE, 정확한 주소 일치만 허용한다(기존 검증 유지).
+
 ### 4-3. App Links / Universal Links 2단계 적용 조건
 아래가 **모두** 갖춰져야 적용할 수 있다. 하나라도 없으면 1단계(웹에서 메일 처리)를 유지한다.
 1. `https://edu.icheong.com`이 HTTPS로 응답하고, 리디렉트 없이 `/.well-known/*`이 200을 돌려준다.
@@ -152,6 +164,18 @@
   4. 두 결과 표가 한 줄도 다르지 않아야 한다.
   - 이 절차는 로컬에서 검증했다(`backup_verify_test.sh`: pg_dump 복원 후 25개 지문 일치, 한 행만 바꿔도 불일치 검출).
 - Storage 파일 내용은 내려받은 파일 수·크기를 위 목록 지문과 대조한다.
+- 보완(C2): 데이터 지문만으로는 RLS·정책·함수·권한이 빠진 복원을 찾지 못한다. 아래 두 가지를 함께 한다.
+  1. `supabase/inspect/schema_fingerprint.sql` 을 운영·복원 DB 에서 실행해 11줄(테이블·RLS, 열, 제약, 인덱스, 정책 public/storage, 함수 본문·definer·설정, 함수 권한, 테이블 권한, 트리거, 버킷)이 모두 같은지 본다.
+     - 식은 괄호를 빼고 비교한다(복원 때 AND 괄호만 바뀌는 정상 차이).
+     - role-only 백업을 먼저 복원하지 않으면 8·9번 권한 줄이 달라진다. 그것이 role 백업 누락 신호다.
+  2. Storage: 운영에서 `supabase/inspect/storage_manifest.sql` → storage.json, 내려받은 폴더와 `node scripts/storage-backup-verify.mjs --manifest storage.json --dir 폴더 --out storage-verify.json`.
+     - 빠진 파일, 목록에 없는 파일, 크기, MD5(단일 업로드 eTag 일 때만)를 확인하고 파일별 SHA-256 을 기록한다. 이 기록은 원장 PC 에만 둔다(파일 이름 포함).
+  - 판정 기준: 데이터 지문(backup_verify.sql) + 스키마 지문 + Storage 대조가 모두 일치해야 "백업 검증 완료"다. 하나라도 빠지면 부분 복원으로 본다.
+- 검증 범위의 한계
+  - 합성 검증만 끝났다(`backup_verify_test.sh`: pg_dump 복원 일치, 데이터 변경·테이블 누락·정책 삭제·함수 권한 회수·RLS 해제 감지). **실제 운영 백업과 복원 검증은 아직 없다.** Work 가 실제로 하기 전까지 "복구 검증 완료"로 쓰지 않는다.
+  - auth 는 id·인증일·가입일만 비교한다. 비밀번호 해시·세션·토큰 일치는 확인하지 않으며 출력하지도 않는다. 복원 후 실제 로그인 1회로 확인한다.
+  - DB 밖에 있는 설정은 백업에 없다: Auth 설정(Site URL·Redirect URLs·메일 템플릿·SMTP), Edge Function 코드와 비밀 값(SSO 서명 키 등), Pages·DNS. 코드는 GitHub 에, 설정 값은 화면 캡처나 목록으로 원장 비공개 보관한다. 비밀 값 자체는 적지 않고 "있음"만 기록한다.
+  - Storage eTag 가 여러 조각 업로드 형식이면 MD5 를 비교할 수 없어 크기·SHA-256 기록만 남는다.
 
 ### 5-2. 되돌리기
 - **화면 문제**: Pages만 되돌린다(병합 커밋 revert). DB와 운영 데이터는 그대로 둔다. 새 API는 화면이 부르지 않으면 영향이 없다.

@@ -58,3 +58,22 @@ Claude 작성. 학원 원문은 GitHub에 올리지 않는다. 이 문서·도�
   - 휴지통 항목은 제외
   - 원장 전용은 21개
   - 청재 비교: 동일·다름·청재에만 있음을 판별
+
+## 이전 전후 대조와 되돌리기 (C1 보완)
+
+원문 본문은 GitHub·대화창에 올리지 않고 지문(SHA-256)과 개수만 비교한다.
+
+1. 청라 DB에서 읽기 전용으로 세 개를 실행해 로컬(비공개 폴더)에 저장
+   - `supabase/inspect/cheongla_mbti_counts.sql` → counts.json (원본 문서·항목 수: 실제 운영 기준 library 20/240, article 8/54)
+   - `supabase/inspect/cheongla_mbti_manifest.sql` → manifest.json (후보별 title·content·항목 지문, 청라 DB가 계산)
+   - `supabase/inspect/cheongla_mbti_export.sql` → cheongla.json (기존 내보내기, 후보 CTE 는 manifest 와 같아야 하며 단위 검사가 확인)
+2. 가져오기 전: `node scripts/mbti-migration-verify.mjs --counts counts.json --manifest manifest.json --cheongla cheongla.json --out v1`
+   - 원본 28문서·294항목이 후보 48개(원문서 28·항목 294)로 모두 들어갔는지, 내보낸 파일이 잘리거나 바뀌지 않았는지 확인
+3. 기존 보고서·배치(`mbti-migration-report.mjs`)로 초안 가져오기 (원장 승인 후)
+4. 가져온 뒤: Edu 에서 `supabase/inspect/edu_mbti_import_manifest.sql` → edu-manifest.json, 위 명령에 `--edu-manifest edu-manifest.json`(청재가 있으면 `--cheongjae`) 추가
+   - 후보마다 개수·제목·항목 본문·content 지문·공개 범위(원장 전용)가 같아야 통과. 하나라도 다르면 종료 코드 1 → 게시 중단
+5. 실패 시 되돌리기: `supabase/rollback/mbti_import_rollback.sql`
+   - 0단계 미리보기 → 1단계: 손대지 않은 학원 초안만 휴지통(복원 가능), 원장이 고친 것·Edu 자체 콘텐츠는 그대로
+   - 2단계(주석, 원장 별도 승인): 다시 가져오려면 1단계에서 옮긴 행만 영구삭제. 가져오기는 휴지통 행도 skipped 로 보므로 이 단계 없이 재가져오기는 중복 없이 건너뛴다
+
+검사: `tests/mbti-verify.test.mjs`(단위), `supabase/tests/mbti_migration_e2e.sh`(합성 청라 DB → 대조 → 변형 감지 → 되돌리기). 합성 자료는 보관 항목 1개를 빼서 293항목이다.
