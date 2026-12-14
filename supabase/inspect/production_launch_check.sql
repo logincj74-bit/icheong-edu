@@ -55,9 +55,13 @@ from pg_proc p where pronamespace = 'public'::regnamespace and prosecdef
   and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%');
 
 insert into launch_check(check_name, ok, detail)
+-- 허용: Edu 공개 조회(edu_public_*), 첨부 읽기 정책 함수, 같은 DB 를 쓰는 이청닷컴의 공개 조회 2개(정확한 서명만).
+-- 이름이 같아도 서명이 다르면(예: home_public_read(integer)) 허용하지 않는다.
 select 'anon 실행 가능 함수 = 공개 조회만', count(*) = 0, coalesce(string_agg(p.oid::regprocedure::text, ', '), '정상')
 from pg_proc p where pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')
-  and proname not like 'edu\_public\_%' and proname <> 'edu_material_file_readable' and prorettype <> 'trigger'::regtype;
+  and proname not like 'edu\_public\_%' and prorettype <> 'trigger'::regtype
+  and p.oid::regprocedure::text not in ('edu_material_file_readable(text)',
+    'home_image_readable(text)', 'home_public_read()');  -- 이청닷컴: 공개 이미지 확인, 게시된 홈 설정 조회
 
 insert into launch_check(check_name, ok, detail)
 select '내부 함수 회원 실행 차단', count(*) = 0, coalesce(string_agg(p.oid::regprocedure::text, ', '), '정상')

@@ -32,6 +32,9 @@
   - 회원과 인증 정보를 만들거나 바꾸지 않는다.
   - 업로드 차단 확인은 하위 트랜잭션 안에서 하고 즉시 되돌린다.
   - 출력에는 건수와 가림 형식만 있다.
+- 운영 첫 실행 결과(2026-12-14, 일반 ChatGPT): 33개 중 32개 통과. 남은 1개는 같은 DB를 쓰는 이청닷컴의 공개 조회 함수
+  `home_image_readable(text)`, `home_public_read()`였다. 이 둘만 **정확한 서명**으로 허용 목록에 추가했다(권한은 그대로).
+  서명이 다르거나 새로 생긴 함수는 계속 실패로 잡힌다(`launch_check_test.sh` 회귀 검사).
 - 스키마 대조: 기존 `supabase/inspect/edu_schema_inspect.sql` 결과를 `supabase/tests/compare_schema.py`로 `expected_latest_schema.json`과 비교한다.
 
 ### 2-2. 원장 권한 쓰기 점검 (승인된 합성 계정, 화면에서)
@@ -66,7 +69,7 @@
 
 ## 3. 브리핑 자동화 (C3)
 - 현재 운영: 수동 경로. 원장이 관리자 화면에 자동화 결과 JSON을 붙여 넣는다 → `edu_admin_ingest_briefing` → 비공개 초안 → 원장이 게시한다.
-- Edge Function `edu-briefing-ingest`는 소스만 있다(`supabase/functions/edu-briefing-ingest`). 배포 여부는 `supabase functions list`로 확인한다. 수동 경로만 쓰는 동안에는 배포하지 않아도 된다.
+- Edge Function `edu-briefing-ingest`는 운영에 **미배포**다(2026-12-14 일반 ChatGPT 확인). 소스는 `supabase/functions/edu-briefing-ingest`에 있다. 수동 경로만 쓰는 동안에는 배포하지 않아도 된다.
   - 배포한다면 `EDU_INGEST_TOKEN`(32자 이상)을 Secrets에만 설정하고 `--no-verify-jwt`로 배포한다.
   - 토큰이 없으면 함수는 모든 요청을 503으로 거부한다.
 - 운영 확인 SQL(읽기 전용)
@@ -124,7 +127,16 @@
   - 백업 파일에는 회원 개인정보가 있다. 원장 PC 등 비공개 장소에만 보관하고, GitHub에 올리지 않는다.
 - Storage 파일(`edu-materials`)은 DB 덤프에 들어가지 않는다.
   - 대시보드에서 내려받거나, `supabase storage cp -r ss:///edu-materials ./edu-materials-backup --experimental`로 백업한다.
-- 백업 확인: 로컬 PostgreSQL에 `roles → schema → data` 순서로 복원해 행 수를 비교한다.
+- 필요한 권한: 프로젝트 Owner/Administrator만 DB 비밀번호(Project Settings → Database → Connection string)를 쓸 수 있다.
+  비밀번호를 모르면 재설정해야 하는데, 재설정하면 그 비밀번호를 쓰는 다른 연결이 끊긴다. 재설정은 원장 승인 후에만 한다.
+  Free 요금제에서는 대시보드 백업 다운로드가 없으므로 CLI dump가 유일한 전체 백업 방법이다.
+- 백업 확인
+  1. 운영에서 `supabase/inspect/backup_verify.sql`을 실행한다. 읽기 전용이다. 테이블별 행 수와 내용 지문(md5)을 만들고, auth는 id·인증일·가입일만, Storage는 파일 목록만 본다. 이메일은 출력하지 않는다.
+  2. 백업을 로컬 PostgreSQL에 `roles → schema → data` 순서로 복원한다.
+  3. 복원한 DB에서 같은 SQL을 실행한다.
+  4. 두 결과 표가 한 줄도 다르지 않아야 한다.
+  - 이 절차는 로컬에서 검증했다(`backup_verify_test.sh`: pg_dump 복원 후 25개 지문 일치, 한 행만 바꿔도 불일치 검출).
+- Storage 파일 내용은 내려받은 파일 수·크기를 위 목록 지문과 대조한다.
 
 ### 5-2. 되돌리기
 - **화면 문제**: Pages만 되돌린다(병합 커밋 revert). DB와 운영 데이터는 그대로 둔다. 새 API는 화면이 부르지 않으면 영향이 없다.
