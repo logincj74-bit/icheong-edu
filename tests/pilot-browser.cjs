@@ -32,7 +32,7 @@ const sdk = require('./fixture-sdk.cjs');
     });
     await page.route('https://cdn.jsdelivr.net/**', route => route.fulfill({contentType:'application/javascript',body:sdk}));
     await page.goto('https://pilot.invalid/');
-    await page.getByRole('link',{name:'체험판 개인정보 안내',exact:true}).click();
+    await page.getByRole('link',{name:'개인정보 안내',exact:true}).click();
     assert.equal(new URL(page.url()).hash,'#privacy-notice');
     assert.match(await page.getByRole('link',{name:'운영자에게 이메일 보내기'}).getAttribute('href'),/^mailto:/);
     const copyContact=page.getByRole('button',{name:'문의 이메일 주소 복사'});
