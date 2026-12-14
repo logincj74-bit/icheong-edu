@@ -1,6 +1,6 @@
 # 이청 Edu DB 권한·보안 점검 (C6)
 
-기준: main `1dd14d5`에 C1~C4 마이그레이션(#48~#51)을 더한 상태.
+기준: main `1dd14d5`에 C1~C4 마이그레이션(#48·#49·#50·#55)을 더한 상태.
 자동 점검: `supabase/tests/security_audit_test.sql` (run_local phase 16). 모든 마이그레이션 적용 후 PostgreSQL에서 실행한다.
 
 ## 1. 자동 점검 항목 (모두 통과)
