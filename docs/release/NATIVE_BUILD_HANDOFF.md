@@ -12,7 +12,11 @@
 
 ## 빌드 상태
 
-로컬 Linux에 Java 21은 있으나 Android SDK/sdkmanager/adb와 Xcode가 없다. 로컬 APK 컴파일 완료로 보고하지 않는다. GitHub APK 실행 결과는 PR 검사에서 확인 후 기록한다. debug 서명은 배포용 서명과 다르며 스토어 제출용으로 사용하지 않는다.
+로컬 Linux에 Java 21은 있으나 Android SDK/sdkmanager/adb와 Xcode가 없다. 로컬 APK 컴파일 완료로 보고하지 않는다. GitHub CI 49187690310에서 기존 Android 프로젝트 assembleDebug 성공(1분 2초), apksigner 검증과 APK 업로드 완료. 실행 커밋 7e57035c3b63c33c2af654c697ee6e147bd6ffde. 최초 SDK 설치는 폐지된 tools 패키지 때문에 실패했고 platform-tools만 요청하도록 수정한 뒤 통과했다.
+
+시험용 APK·서명 결과·패키지 정보·SHA256 다운로드: https://github.com/logincj74-bit/icheong-edu/actions/runs/49187690310/artifacts/16707166710 (2026-12-28 만료, GitHub 로그인 필요). artifact ZIP 크기 4,012,741 bytes. 이는 ZIP SHA256이며 APK 자체 SHA256과 구분한다: 5f765a959e5900e5f9052724cbd2b532ff65f9fe88b40f713c577d02032cbf1d. APK 체크섬은 내부 SHA256SUMS에 있다.
+
+같은 커밋의 release package checks 49187690302와 pilot checks 49187690313도 성공했다. 브라우저 화면 검사는 Chromium/WebKit 가상 서비스 기반이며 실제 네이티브 기기 검증이 아니다. debug 서명은 배포용 서명과 다르며 스토어 제출용으로 사용하지 않는다.
 
 ## 출시 차단 항목
 
@@ -26,3 +30,4 @@
 ## 실행과 롤백
 
 npm ci --ignore-scripts → npm run native:sync → npm test → cd android && bash gradlew assembleDebug. CI artifact APK는 보안 허용된 시험 기기에만 설치한다. 이 PR은 서버 변경이 없으며 revert로 빌드/manifest/script 변경을 되돌릴 수 있다. 기존 운영 PWA 배포에는 영향을 주지 않는다.
+
