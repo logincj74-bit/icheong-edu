@@ -21,9 +21,11 @@ alter table public.edu_admission_programs
     ('verified', 'unconfirmed', 'source_conflict', 'needs_university', 'correction_confirmed', 'change_applied')),
   add constraint edu_admission_programs_source_page_check check (source_page is null
     or (char_length(source_page) <= 40 and source_page ~ '^[0-9]+(\s*[-~,]\s*[0-9]+)*$')),
+  -- 공백(스페이스·탭·줄바꿈·전각 공백 등)만 있는 값은 근거·버전으로 인정하지 않는다
   add constraint edu_admission_programs_source_excerpt_check check (source_excerpt is null
-    or char_length(source_excerpt) between 1 and 2000),
-  add constraint edu_admission_programs_doc_version_check check (doc_version is null or char_length(doc_version) between 1 and 80),
+    or (source_excerpt !~ '^[\s\u00a0\u3000]*$' and char_length(source_excerpt) <= 2000)),
+  add constraint edu_admission_programs_doc_version_check check (doc_version is null
+    or (doc_version !~ '^[\s\u00a0\u3000]*$' and char_length(doc_version) <= 80)),
   add constraint edu_admission_programs_review_evidence_check check (review_status not in ('source_conflict', 'needs_university')
     or (source_page is not null and source_excerpt is not null));
 
@@ -40,8 +42,10 @@ alter table public.edu_admission_sources
   add column supersede_relation   text,
   add constraint edu_admission_sources_supersedes_fkey foreign key (supersedes_source_id)
     references public.edu_admission_sources(id) on delete restrict,
-  add constraint edu_admission_sources_attachment_check check (attachment_id is null or char_length(attachment_id) between 1 and 200),
-  add constraint edu_admission_sources_doc_version_check check (doc_version is null or char_length(doc_version) between 1 and 80),
+  add constraint edu_admission_sources_attachment_check check (attachment_id is null
+    or (attachment_id !~ '^[\s\u00a0\u3000]*$' and char_length(attachment_id) <= 200)),
+  add constraint edu_admission_sources_doc_version_check check (doc_version is null
+    or (doc_version !~ '^[\s\u00a0\u3000]*$' and char_length(doc_version) <= 80)),
   add constraint edu_admission_sources_sha256_check check (file_sha256 is null or file_sha256 ~ '^[0-9a-f]{64}$'),
   add constraint edu_admission_sources_relation_check check (supersede_relation is null
     or supersede_relation in ('unconfirmed', 'correction', 'replacement', 'separate')),
@@ -62,6 +66,50 @@ $$;
 revoke all on function public.edu_admission_publish_guard() from public, anon, authenticated;
 create trigger edu_admission_publish_guard before insert or update on public.edu_admission_programs
   for each row execute function public.edu_admission_publish_guard();
+
+-- 3-1. 재검토: 검증된 전형(verified·correction_confirmed·change_applied)의 핵심 입시정보가 바뀌면 미확인으로 돌린다.
+--   원장이 같은 저장에서 review_status 와 review_confirmed=true 를 함께 보내 재검증을 확인한 경우만 상태를 유지한다
+--   (edu_admin_save_admission 이 트랜잭션 설정 edu.review_confirmed 로 알려 준다). 바뀐 것이 없으면 상태 유지.
+create function public.edu_admission_review_reset() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if old.review_status in ('verified', 'correction_confirmed', 'change_applied')
+     and new.review_status = old.review_status
+     and coalesce(current_setting('edu.review_confirmed', true), '') <> 'on'
+     and (new.university_id, new.admission_year, new.campus, new.unit, new.round, new.program_type, new.program_name,
+          new.quota, new.method, new.csat_minimum, new.essay_date, new.interview_date, new.schedule_note, new.doc_stage,
+          new.source_id, new.doc_version, new.source_page, new.source_excerpt)
+         is distinct from
+         (old.university_id, old.admission_year, old.campus, old.unit, old.round, old.program_type, old.program_name,
+          old.quota, old.method, old.csat_minimum, old.essay_date, old.interview_date, old.schedule_note, old.doc_stage,
+          old.source_id, old.doc_version, old.source_page, old.source_excerpt) then
+    new.review_status := 'unconfirmed';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.edu_admission_review_reset() from public, anon, authenticated;
+create trigger edu_admission_review_reset before update on public.edu_admission_programs
+  for each row execute function public.edu_admission_review_reset();
+
+-- 3-2. 출처 문서가 바뀌면(주소·첨부 식별자·문서 버전·파일 지문) 그 출처를 쓰는 검증된 전형을 미확인으로 돌린다.
+--   게시 상태는 바꾸지 않는다(내리지 않음). 처음 지문·버전을 채우는 것(null → 값)은 문서 변경으로 보지 않는다.
+create function public.edu_admission_source_review_reset() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.source_url is distinct from old.source_url
+     or (old.attachment_id is not null and new.attachment_id is distinct from old.attachment_id)
+     or (old.doc_version is not null and new.doc_version is distinct from old.doc_version)
+     or (old.file_sha256 is not null and new.file_sha256 is distinct from old.file_sha256) then
+    update public.edu_admission_programs set review_status = 'unconfirmed', version = version + 1, updated_at = now()
+      where source_id = new.id and review_status in ('verified', 'correction_confirmed', 'change_applied');
+  end if;
+  return null;
+end;
+$$;
+revoke all on function public.edu_admission_source_review_reset() from public, anon, authenticated;
+create trigger edu_admission_source_review_reset after update on public.edu_admission_sources
+  for each row execute function public.edu_admission_source_review_reset();
 
 -- 4. 함수 교체 (같은 서명) -------------------------------------------------------------
 create or replace function public.edu_source_record(s public.edu_admission_sources) returns jsonb
@@ -101,6 +149,7 @@ $$;
 create or replace function public.edu_admin_save_admission(p_kind text, p_id uuid, p_values jsonb, p_expected_version bigint) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
+  prev_review text;
   v    jsonb := p_values;
   cur  bigint;
   st   text;
@@ -167,8 +216,8 @@ begin
                                                  corrected_on, supersedes_source_id, supersede_relation)
           values (nullif(btrim(v->>'university'), ''), (v->>'admission_year')::integer, btrim(v->>'title'),
                   btrim(v->>'source_url'), (v->>'announced_on')::date, (v->>'verified_at')::timestamptz,
-                  v->>'publisher', v->>'doc_kind', false, nullif(btrim(v->>'attachment_id'), ''),
-                  nullif(btrim(v->>'doc_version'), ''), lower(nullif(btrim(v->>'file_sha256'), '')),
+                  v->>'publisher', v->>'doc_kind', false, (case when v->>'attachment_id' ~ '^[\s\u00a0\u3000]*$' then null else btrim(v->>'attachment_id') end),
+                  (case when v->>'doc_version' ~ '^[\s\u00a0\u3000]*$' then null else btrim(v->>'doc_version') end), lower(nullif(btrim(v->>'file_sha256'), '')),
                   (v->>'corrected_on')::date, (v->>'supersedes_source_id')::uuid, v->>'supersede_relation')
           returning * into s;
       else
@@ -177,8 +226,8 @@ begin
           announced_on = (v->>'announced_on')::date, verified_at = (v->>'verified_at')::timestamptz,
           publisher = v->>'publisher', doc_kind = v->>'doc_kind',
           -- 문서 버전 정보: 키가 없으면 기존 값 유지(이전 화면 호환)
-          attachment_id = case when v ? 'attachment_id' then nullif(btrim(v->>'attachment_id'), '') else attachment_id end,
-          doc_version = case when v ? 'doc_version' then nullif(btrim(v->>'doc_version'), '') else doc_version end,
+          attachment_id = case when v ? 'attachment_id' then (case when v->>'attachment_id' ~ '^[\s\u00a0\u3000]*$' then null else btrim(v->>'attachment_id') end) else attachment_id end,
+          doc_version = case when v ? 'doc_version' then (case when v->>'doc_version' ~ '^[\s\u00a0\u3000]*$' then null else btrim(v->>'doc_version') end) else doc_version end,
           file_sha256 = case when v ? 'file_sha256' then lower(nullif(btrim(v->>'file_sha256'), '')) else file_sha256 end,
           corrected_on = case when v ? 'corrected_on' then (v->>'corrected_on')::date else corrected_on end,
           supersedes_source_id = case when v ? 'supersedes_source_id' then (v->>'supersedes_source_id')::uuid else supersedes_source_id end,
@@ -192,7 +241,11 @@ begin
     elsif p_kind = 'program' then
       perform public.edu_require_keys(v, array['university_id', 'admission_year', 'campus', 'unit', 'round', 'program_type',
         'program_name', 'quota', 'method', 'csat_minimum', 'essay_date', 'interview_date', 'schedule_note', 'doc_stage',
-        'source_id', 'verified_on', 'review_status', 'source_page', 'source_excerpt', 'doc_version', 'correction_notice']);
+        'source_id', 'verified_on', 'review_status', 'source_page', 'source_excerpt', 'doc_version', 'correction_notice',
+        'review_confirmed']);
+      if v ? 'review_confirmed' and jsonb_typeof(v->'review_confirmed') <> 'boolean' then
+        raise exception using errcode = '22023', message = 'invalid_value', detail = 'review_confirmed';
+      end if;
       if p_id is null then
         insert into public.edu_admission_programs(university_id, admission_year, campus, unit, round, program_type,
           program_name, quota, method, csat_minimum, essay_date, interview_date, schedule_note, doc_stage, source_id, verified_on,
@@ -202,11 +255,15 @@ begin
           nullif(btrim(v->>'method'), ''), nullif(btrim(v->>'csat_minimum'), ''), (v->>'essay_date')::date,
           (v->>'interview_date')::date, nullif(btrim(v->>'schedule_note'), ''), v->>'doc_stage',
           (v->>'source_id')::uuid, (v->>'verified_on')::date,
-          coalesce(nullif(v->>'review_status', ''), 'unconfirmed'), nullif(btrim(v->>'source_page'), ''),
-          nullif(btrim(v->>'source_excerpt'), ''), nullif(btrim(v->>'doc_version'), ''),
+          coalesce(nullif(v->>'review_status', ''), 'unconfirmed'), (case when v->>'source_page' ~ '^[\s\u00a0\u3000]*$' then null else btrim(v->>'source_page') end),
+          (case when v->>'source_excerpt' ~ '^[\s\u00a0\u3000]*$' then null else btrim(v->>'source_excerpt') end), (case when v->>'doc_version' ~ '^[\s\u00a0\u3000]*$' then null else btrim(v->>'doc_version') end),
           coalesce((v->>'correction_notice')::boolean, false))
         returning * into p;
       else
+        select review_status into prev_review from public.edu_admission_programs where id = p_id;
+        -- 재검증 확인: review_status 와 review_confirmed=true 를 함께 보낸 저장만(트랜잭션 안에서만 유효)
+        perform set_config('edu.review_confirmed',
+          case when v ? 'review_status' and coalesce((v->>'review_confirmed')::boolean, false) then 'on' else '' end, true);
         update public.edu_admission_programs set university_id = (v->>'university_id')::uuid,
           admission_year = (v->>'admission_year')::integer, campus = nullif(btrim(v->>'campus'), ''), unit = btrim(v->>'unit'),
           round = v->>'round', program_type = v->>'program_type', program_name = btrim(v->>'program_name'),
@@ -216,14 +273,20 @@ begin
           doc_stage = v->>'doc_stage', source_id = (v->>'source_id')::uuid, verified_on = (v->>'verified_on')::date,
           -- 검토 정보: 키가 없으면 기존 값 유지(이전 화면 호환). 수정하면 기존 규칙대로 초안으로 돌아간다.
           review_status = case when v ? 'review_status' then coalesce(nullif(v->>'review_status', ''), 'unconfirmed') else review_status end,
-          source_page = case when v ? 'source_page' then nullif(btrim(v->>'source_page'), '') else source_page end,
-          source_excerpt = case when v ? 'source_excerpt' then nullif(btrim(v->>'source_excerpt'), '') else source_excerpt end,
-          doc_version = case when v ? 'doc_version' then nullif(btrim(v->>'doc_version'), '') else doc_version end,
+          source_page = case when v ? 'source_page' then (case when v->>'source_page' ~ '^[\s\u00a0\u3000]*$' then null else btrim(v->>'source_page') end) else source_page end,
+          source_excerpt = case when v ? 'source_excerpt' then (case when v->>'source_excerpt' ~ '^[\s\u00a0\u3000]*$' then null else btrim(v->>'source_excerpt') end) else source_excerpt end,
+          doc_version = case when v ? 'doc_version' then (case when v->>'doc_version' ~ '^[\s\u00a0\u3000]*$' then null else btrim(v->>'doc_version') end) else doc_version end,
           correction_notice = case when v ? 'correction_notice' then coalesce((v->>'correction_notice')::boolean, false) else correction_notice end,
           state = 'draft', published_at = null, version = version + 1, updated_at = now()
         where id = p_id returning * into p;
+        perform set_config('edu.review_confirmed', '', true);
       end if;
       rid := p.id; rec := public.edu_program_record(p, true);
+      -- 핵심 정보 변경으로 검증 상태가 미확인으로 돌아갔으면 알린다
+      if prev_review in ('verified', 'correction_confirmed', 'change_applied') and p.review_status = 'unconfirmed'
+         and not (v ? 'review_status' and v->>'review_status' = 'unconfirmed') then
+        rec := rec || jsonb_build_object('review_reset', true, 'previous_review_status', prev_review);
+      end if;
 
     else -- change
       perform public.edu_require_keys(v, array['program_id', 'field', 'before_value', 'after_value', 'source_id',
@@ -348,6 +411,8 @@ declare
   k       text;
   v_status text;
   v_hash  text;
+  v_detail text;
+  v_blocked text[] := array[]::text[];
 begin
   perform public.edu_admin_require();
   if jsonb_typeof(p_payload) is distinct from 'object' then
@@ -402,18 +467,23 @@ begin
         select id, file_sha256 into v_id, v_hash from public.edu_admission_sources
           where source_url = btrim(it->>'source_url') and admission_year = (it->>'admission_year')::integer;
         if v_id is not null then
-          v_counts := jsonb_set(v_counts, '{sources,existing}', to_jsonb((v_counts#>>'{sources,existing}')::int + 1));
-          -- 같은 주소의 파일 지문이 달라졌으면 덮어쓰지 않고 충돌로 알린다(정정본 여부는 사람이 판단).
+          -- 같은 주소인데 파일 지문이 다르면 다른 문서다. 기존(확인된) 출처로 오인해 새 전형·변경 기록이 연결되지 않도록
+          -- 행 오류로 처리한다 → 기존 규칙대로 묶음 전체 취소(미리보기도 같은 결과). 기존 출처·전형은 그대로 둔다.
           if it->>'file_sha256' is not null and v_hash is not null and v_hash <> lower(it->>'file_sha256') then
-            v_conflicts := v_conflicts || jsonb_build_object('section', 'sources', 'row', n, 'id', v_id,
-              'key', it->>'source_url', 'fields', jsonb_build_array('file_sha256'));
+            raise exception using errcode = '22023', message = 'source_file_changed',
+              detail = jsonb_build_object('source_id', v_id, 'source_url', it->>'source_url',
+                                          'stored_sha256', v_hash, 'input_sha256', lower(it->>'file_sha256'))::text;
           end if;
+          v_counts := jsonb_set(v_counts, '{sources,existing}', to_jsonb((v_counts#>>'{sources,existing}')::int + 1));
         else
           perform public.edu_admin_save_admission('source', null, it, null);
           v_counts := jsonb_set(v_counts, '{sources,created}', to_jsonb((v_counts#>>'{sources,created}')::int + 1));
         end if;
       exception when others then
-        v_errors := v_errors || jsonb_build_object('section', 'sources', 'row', n, 'code', sqlstate, 'message', sqlerrm);
+        get stacked diagnostics v_detail = pg_exception_detail;
+        v_errors := v_errors || (jsonb_build_object('section', 'sources', 'row', n, 'code', sqlstate, 'message', sqlerrm)
+          || case when sqlerrm = 'source_file_changed' then jsonb_build_object('detail', v_detail::jsonb) else '{}'::jsonb end);
+        if sqlerrm = 'source_file_changed' then v_blocked := v_blocked || btrim(it->>'source_url'); end if;
       end;
     end loop;
 
@@ -424,6 +494,10 @@ begin
         -- 게시 보류 자료는 일괄 등록에 섞지 않는다(품질 보고서의 보류 묶음으로 따로 검토 → 원장 개별 저장).
         if it->>'review_status' in ('source_conflict', 'needs_university') then
           raise exception using errcode = '22023', message = 'review_hold_not_importable', detail = it->>'review_status';
+        end if;
+        -- 파일 지문이 충돌한 출처에는 새 전형을 연결하지 않는다
+        if btrim(it->>'source_url') = any (v_blocked) then
+          raise exception using errcode = '22023', message = 'source_file_changed', detail = it->>'source_url';
         end if;
         select id into v_uid from public.edu_universities where name = btrim(it->>'university');
         if v_uid is null then
@@ -484,6 +558,9 @@ begin
           where u.name = btrim(it->>'university') and pr.admission_year = (it->>'admission_year')::integer
             and coalesce(pr.campus, '') = coalesce(nullif(btrim(it->>'campus'), ''), '') and pr.unit = btrim(it->>'unit')
             and pr.program_name = btrim(it->>'program_name') and pr.doc_stage = it->>'doc_stage' and pr.state <> 'trashed';
+        if btrim(it->>'source_url') = any (v_blocked) then
+          raise exception using errcode = '22023', message = 'source_file_changed', detail = it->>'source_url';
+        end if;
         if v_pid is null then raise exception using errcode = '23503', message = 'program_not_found'; end if;
         select id into v_sid from public.edu_admission_sources
           where source_url = btrim(it->>'source_url') and admission_year = (it->>'admission_year')::integer;

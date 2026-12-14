@@ -75,7 +75,7 @@ echo "되돌리기(빈 열 삭제) ok"
 # 3. 되돌리기: 검토 정보가 있으면 열 유지, 함수·트리거는 이전으로
 v "update public.edu_admission_programs set state = 'draft', published_at = null, review_status = 'source_conflict', source_page = '3', source_excerpt = '3쪽 원문' where id = 'cccccccc-0000-0000-0000-000000000002'" >/dev/null
 q -f "$root/rollback/20261218_publish_guard_rollback.sql" 2>&1 | grep -v "^NOTICE\|^psql.*NOTICE" || true
-[ "$(v "select count(*) from pg_trigger where tgname = 'edu_admission_publish_guard'")" = 0 ] || { echo "FAIL: 트리거 남음"; exit 1; }
+[ "$(v "select count(*) from pg_trigger where tgname in ('edu_admission_publish_guard','edu_admission_review_reset','edu_admission_source_review_reset')")" = 0 ] || { echo "FAIL: 트리거 남음"; exit 1; }
 [ "$(v "select review_status || source_excerpt from public.edu_admission_programs where id = 'cccccccc-0000-0000-0000-000000000002'")" = "source_conflict3쪽 원문" ] \
   || { echo "FAIL: 검토 정보 열이 지워짐"; exit 1; }
 [ "$(v "select count(*) from public.edu_admission_programs")" = 2 ] || { echo "FAIL: 행 수"; exit 1; }

@@ -1,11 +1,15 @@
 -- 20261218090000_edu_admissions_publish_guard 되돌리기 (원장 승인 후 SQL Editor 에서 실행)
--- 1) 함수 5개를 이전 정의로 되돌리고 게시 차단 트리거를 없앤다.
+-- 1) 함수 5개를 이전 정의로 되돌리고 게시 차단·재검토 트리거 3개를 없앤다.
 -- 2) 새 열은 검토·출처 정보가 하나도 없을 때만 지운다. 하나라도 있으면 열·제약을 그대로 두고 알림만 남긴다
 --    (이전 함수는 새 열을 읽거나 덮어쓰지 않으므로 그대로 둬도 동작한다).
 -- 기존 마이그레이션은 다시 실행하지 않는다. 운영 데이터(전형·출처 행)는 지우지 않는다.
 begin;
 drop trigger if exists edu_admission_publish_guard on public.edu_admission_programs;
 drop function if exists public.edu_admission_publish_guard();
+drop trigger if exists edu_admission_review_reset on public.edu_admission_programs;
+drop function if exists public.edu_admission_review_reset();
+drop trigger if exists edu_admission_source_review_reset on public.edu_admission_sources;
+drop function if exists public.edu_admission_source_review_reset();
 
 create or replace function public.edu_source_record(s public.edu_admission_sources) returns jsonb
 language sql stable set search_path = '' as $$

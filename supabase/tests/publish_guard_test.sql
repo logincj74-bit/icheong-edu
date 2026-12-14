@@ -63,6 +63,13 @@ begin
     get stacked diagnostics m = message_text;
     assert m = 'review_evidence_required', '근거 필수 오류 메시지: ' || m;
   end;
+  -- 공백만 있는 원문 표현은 근거가 아님
+  begin perform public.edu_admin_save_admission('program', null, base || '{"review_status":"source_conflict","source_page":"14","source_excerpt":"   \n\t "}', null);
+    raise exception 'FAIL: 공백 원문 표현';
+  exception when check_violation then
+    get stacked diagnostics m = message_text;
+    assert m = 'review_evidence_required', '공백 근거 메시지: ' || m;
+  end;
   begin perform public.edu_admin_save_admission('program', null, base || '{"review_status":"needs_university"}', null);
     raise exception 'FAIL: 근거 없는 대학 확인 필요';
   exception when check_violation then null; end;
@@ -205,10 +212,27 @@ begin
             and x.state = 'draft' from public.t_prog_unit('라학과') x), '전형 검토 정보 전달·초안';
   assert (select x.attachment_id = 'fileSeq=3' and x.corrected_on = '2027-06-10' and x.supersede_relation = 'unconfirmed'
             and x.supersedes_source_id = (select id from ids where k = 's') from public.t_src('https://ipsi.synth.invalid/g.pdf') x), '출처 문서 버전 전달';
-  -- 같은 주소, 다른 파일 지문 → 덮어쓰지 않고 충돌
-  pl := jsonb_set(pl, '{sources,0,file_sha256}', to_jsonb(repeat('d', 64)));
-  r := public.edu_admin_import_admissions(pl, true);
-  assert r->'conflicts' @> '[{"section":"sources","fields":["file_sha256"]}]', '파일 지문 변경 충돌: ' || r::text;
+  -- 같은 주소, 다른 파일 지문 → 행 오류 → 묶음 전체 취소(미리보기·적용 결과 동일). 새 전형·변경 기록은 연결되지 않는다.
+  declare pl2 jsonb; n1 int := public.t_nprog(); r2 jsonb;
+  begin
+    pl2 := jsonb_set(pl, '{sources,0,file_sha256}', to_jsonb(repeat('d', 64)));
+    pl2 := jsonb_set(pl2, '{programs}', (pl2->'programs') || jsonb_build_array(jsonb_set(pl2->'programs'->0, '{unit}', '"바학과"')));
+    pl2 := jsonb_set(pl2, '{changes}', jsonb_build_array(jsonb_build_object('university', '합성대학교', 'admission_year', 2028,
+      'campus', '본교', 'unit', '라학과', 'program_name', '교과', 'doc_stage', 'guideline', 'field', 'quota',
+      'before_value', '0', 'after_value', '3', 'source_url', 'https://ipsi.synth.invalid/g.pdf')));
+    r := public.edu_admin_import_admissions(pl2, true);
+    r2 := public.edu_admin_import_admissions(pl2, false);
+    assert r->>'status' = 'invalid' and r2->>'status' = 'invalid' and not (r2->>'applied')::boolean, '지문 충돌 → 취소: ' || r2::text;
+    assert r->'errors' = r2->'errors', '미리보기·적용 오류 동일';
+    assert r2->'errors' @> '[{"section":"sources","message":"source_file_changed"}]', '지문 충돌 오류';
+    assert r2->'errors'->0->'detail'->>'stored_sha256' = repeat('c', 64), '저장된 지문 표시: ' || r2::text;
+    -- 그 출처를 쓰는 전형 2행·변경 1행도 각각 차단(미리보기에서 생성 예정으로 보이지 않음)
+    assert (select count(*) from jsonb_array_elements(r2->'errors') e where e->>'message' = 'source_file_changed') = 4, '연결 행 차단: ' || r2::text;
+    assert (r2#>>'{counts,programs,created}')::int = 0 and (r2#>>'{counts,changes,created}')::int = 0, '생성 예정 0';
+    assert public.t_nprog() = n1 and (public.t_prog_unit('바학과')).id is null, '새 전형 연결 안 됨';
+    assert (public.t_src('https://ipsi.synth.invalid/g.pdf')).file_sha256 = repeat('c', 64), '기존 출처 지문 그대로';
+    assert (public.t_prog_unit('라학과')).review_status = 'verified', '기존 전형 검토 상태 그대로';
+  end;
   -- 검토 상태가 달라진 재등록은 충돌로 보고(덮어쓰지 않음)
   pl := jsonb_set(pl, '{programs,0,review_status}', '"unconfirmed"');
   r := public.edu_admin_import_admissions(pl, true);
@@ -220,5 +244,91 @@ begin
   assert (public.t_prog_unit('라학과')).review_status = 'verified', '충돌 시 기존 값 유지';
 end $$;
 reset role;
-drop function public.t_prog(uuid), public.t_prog_unit(text), public.t_src(text), public.t_nprog();
 \echo publish_guard_test ok
+
+-- 5. 공백만 있는 근거: 테이블 직접 변경으로도 불가 -------------------------------------------
+do $$
+declare p uuid := (select id from ids where k = 'p');
+begin
+  begin update public.edu_admission_programs set source_excerpt = '   ' where id = p; raise exception 'FAIL: 공백 원문 표현(직접)';
+  exception when check_violation then null; end;
+  begin update public.edu_admission_programs set source_excerpt = E'\n\t\u3000 ' where id = p; raise exception 'FAIL: 줄바꿈·전각 공백 원문 표현';
+  exception when check_violation then null; end;
+  begin update public.edu_admission_programs set doc_version = ' ' where id = p; raise exception 'FAIL: 공백 문서 버전';
+  exception when check_violation then null; end;
+  begin update public.edu_admission_sources set attachment_id = '  ' where id = (select id from ids where k = 's');
+    raise exception 'FAIL: 공백 첨부 식별자';
+  exception when check_violation then null; end;
+end $$;
+
+-- 6. 검증 완료 자료 재검토 ---------------------------------------------------------------
+create function public.t_prog2(p_id uuid) returns public.edu_admission_programs
+language sql security definer set search_path = '' as $$ select * from public.edu_admission_programs where id = p_id $$;
+grant execute on function public.t_prog2(uuid) to authenticated;
+set role authenticated;
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+do $$
+declare r jsonb; u uuid; s uuid; s2 uuid; p uuid; v bigint; base jsonb; st text; f text;
+begin
+  select university_id, source_id into u, s from public.t_prog2((select id from ids where k = 'q'));
+  s2 := (select id from ids where k = 's2');
+  base := jsonb_build_object('university_id', u, 'admission_year', 2028, 'campus', '본교', 'unit', '재검토학과', 'round', 'susi',
+    'program_type', 'school_record', 'program_name', '교과', 'doc_stage', 'plan', 'source_id', s, 'quota', 10,
+    'method', '교과 100%', 'csat_minimum', '없음', 'essay_date', null, 'interview_date', null, 'schedule_note', null);
+  r := public.edu_admin_save_admission('program', null, base || '{"review_status":"verified","source_page":"3","source_excerpt":"3쪽 원문"}', null);
+  p := (r->>'id')::uuid; v := 1;
+  -- 바뀐 것 없음(구 형식 저장) → 검증 상태 유지
+  r := public.edu_admin_save_admission('program', p, base, v); v := v + 1;
+  assert r->'record'->>'review_status' = 'verified' and not (r->'record' ? 'review_reset'), '변경 없음 → 유지';
+  -- 핵심이 아닌 값(정정 공지 표시)만 → 유지
+  r := public.edu_admin_save_admission('program', p, base || '{"correction_notice":true}', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'verified', '비핵심 변경 → 유지';
+  -- 핵심 값마다: 바꾸면 미확인 + review_reset, 원장이 재검증 확인하면 verified 로 되돌림
+  foreach f in array array['quota','unit','method','csat_minimum','essay_date','interview_date','schedule_note','source_id',
+                           'doc_version','source_page','source_excerpt','campus','program_name'] loop
+    r := public.edu_admin_save_admission('program', p, base || jsonb_build_object(f, case f
+      when 'quota' then to_jsonb(11) when 'essay_date' then '"2027-11-21"'::jsonb when 'interview_date' then '"2027-11-28"'::jsonb
+      when 'source_id' then to_jsonb(s2) when 'source_page' then '"4"'::jsonb else to_jsonb('바뀐 값 ' || f) end), v); v := v + 1;
+    assert r->'record'->>'review_status' = 'unconfirmed' and (r->'record'->>'review_reset')::boolean
+       and r->'record'->>'previous_review_status' = 'verified', '핵심 변경 → 재검토: ' || f;
+    -- 폼이 verified 를 그대로 다시 보내도(확인 없이) 재검토 상태 유지 → 아래 줄에서 명시 확인
+    r := public.edu_admin_save_admission('program', p, base || '{"review_status":"verified"}', v); v := v + 1;
+    assert r->'record'->>'review_status' = 'verified', '미확인 → 원장이 verified 지정 가능: ' || f;
+  end loop;
+  -- verified 상태에서 핵심 변경 + review_status 만 보냄(확인 없음) → 재검토
+  r := public.edu_admin_save_admission('program', p, base || '{"quota":12,"review_status":"verified"}', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'unconfirmed', '확인 없는 verified 재전송 → 재검토';
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"verified"}', v); v := v + 1;
+  -- 명시적 재검증: 핵심 변경 + review_status + review_confirmed=true → 유지
+  r := public.edu_admin_save_admission('program', p, base || '{"quota":13,"review_status":"verified","review_confirmed":true}', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'verified' and (r->'record'->>'quota')::int = 13 and not (r->'record' ? 'review_reset'), '명시적 재검증';
+  begin perform public.edu_admin_save_admission('program', p, base || '{"review_confirmed":"yes"}', v); raise exception 'FAIL: review_confirmed 형식';
+  exception when invalid_parameter_value then null; end;
+  -- 확인 설정은 저장 한 번에만: 다음 저장(확인 없음)의 핵심 변경은 다시 재검토
+  r := public.edu_admin_save_admission('program', p, base || '{"quota":14}', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'unconfirmed', '확인은 1회용';
+  -- correction_confirmed·change_applied 도 같은 규칙
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"change_applied"}', v); v := v + 1;
+  r := public.edu_admin_save_admission('program', p, base || '{"method":"교과 90%, 출결 10%"}', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'unconfirmed', 'change_applied 재검토';
+  -- 게시 중 자료: 게시·휴지통 같은 상태 전환은 검증 상태에 영향 없음
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"correction_confirmed"}', v); v := v + 1;
+  r := public.edu_admin_admission_action('program', p, 'publish', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'correction_confirmed' and r->'record'->>'state' = 'published', '게시는 상태 유지';
+  -- 출처 문서가 바뀌면(파일 지문) 그 출처를 쓰는 검증 전형은 재검토, 게시는 유지
+  r := public.edu_admin_save_admission('source', s, jsonb_build_object('university', '합성대학교', 'admission_year', 2028,
+    'title', '2028학년도 시행계획(합성)', 'source_url', 'https://ipsi.synth.invalid/a.pdf', 'file_sha256', repeat('e', 64)),
+    (select (public.t_src('https://ipsi.synth.invalid/a.pdf')).version));
+  assert (public.t_prog2(p)).review_status = 'unconfirmed' and (public.t_prog2(p)).state = 'published'
+     and (public.t_prog2(p)).version = v + 1, '출처 문서 변경 → 재검토(게시 유지, 버전 증가)';
+  -- 지문을 처음 채우는 것(null → 값)은 변경 아님
+  r := public.edu_admin_save_admission('program', p, base || '{"source_id":null}' || jsonb_build_object('source_id', s2,
+    'review_status', 'verified', 'review_confirmed', true), v + 1);
+  r := public.edu_admin_save_admission('source', s2, jsonb_build_object('university', '합성대학교', 'admission_year', 2028,
+    'title', '2028학년도 시행계획(합성) 첨부2', 'source_url', 'https://ipsi.synth.invalid/b.pdf', 'file_sha256', repeat('f', 64)),
+    (select (public.t_src('https://ipsi.synth.invalid/b.pdf')).version));
+  assert (public.t_prog2(p)).review_status = 'verified', '지문 최초 기록은 재검토 아님';
+end $$;
+reset role;
+drop function public.t_prog2(uuid), public.t_prog(uuid), public.t_prog_unit(text), public.t_src(text), public.t_nprog();
+\echo publish_guard_test (재검토·공백 근거) ok

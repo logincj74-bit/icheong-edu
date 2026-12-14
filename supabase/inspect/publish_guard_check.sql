@@ -10,12 +10,14 @@ union all
 select '원문 근거 제약', count(*) = 1, string_agg(conname, ', ') from pg_constraint
 where conname = 'edu_admission_programs_review_evidence_check'
 union all
-select '게시 차단 트리거', count(*) = 1, string_agg(tgname, ', ') from pg_trigger
-where tgname = 'edu_admission_publish_guard' and not tgisinternal and tgenabled <> 'D'
+select '게시 차단·재검토 트리거 3개', count(*) = 3, string_agg(tgname, ', ') from pg_trigger
+where tgname in ('edu_admission_publish_guard', 'edu_admission_review_reset', 'edu_admission_source_review_reset')
+  and not tgisinternal and tgenabled <> 'D'
 union all
 select '게시 RPC 보류 검사', pg_get_functiondef('public.edu_admin_admission_action(text,uuid,text,bigint)'::regprocedure) like '%review_hold%', 'edu_admin_admission_action'
 union all
-select '일괄 등록 보류 거부', pg_get_functiondef('public.edu_admin_import_admissions(jsonb,boolean)'::regprocedure) like '%review_hold_not_importable%', 'edu_admin_import_admissions'
+select '일괄 등록 보류 거부·지문 충돌 차단', pg_get_functiondef('public.edu_admin_import_admissions(jsonb,boolean)'::regprocedure) like '%review_hold_not_importable%'
+  and pg_get_functiondef('public.edu_admin_import_admissions(jsonb,boolean)'::regprocedure) like '%source_file_changed%', 'edu_admin_import_admissions'
 union all
 select '트리거 함수 회원·익명 실행 불가', not has_function_privilege('anon', 'public.edu_admission_publish_guard()', 'execute')
   and not has_function_privilege('authenticated', 'public.edu_admission_publish_guard()', 'execute'), 'edu_admission_publish_guard()'
