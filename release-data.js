@@ -8,6 +8,21 @@ export function empty(parent,text){parent.replaceChildren(node('p',text,'empty-s
 export const unavailable=error=>['PGRST202','42883','42P01','PGRST205'].includes(error?.code);
 export const programTypes=[['','전체 전형'],['school_record','학생부교과'],['comprehensive','학생부종합'],['essay','논술'],['practical','실기'],['special','특별'],['csat','정시 수능'],['other','기타']];
 
+export const admissionReviewLabels = {
+ verified: '검증 완료',
+ unconfirmed: '미확인',
+ source_conflict: '원문 불일치',
+ needs_university: '대학 확인 필요',
+ correction_confirmed: '정정 발표 확인',
+ change_applied: '변경 자료 반영'
+};
+export const sourceRelationLabels = {
+ unconfirmed: '관계 미확인',
+ correction: '정정본',
+ replacement: '대체 문서',
+ separate: '별도 문서'
+};
+
 export function setupAdmissions(db,saveFavorite){
  const parent=$('admissions'),form=node('form',undefined,'filters');form.id='admissionFilters';
  const query=field(form,'universitySearch','대학명 검색','search');query.maxLength=100;
@@ -27,6 +42,18 @@ export function setupAdmissions(db,saveFavorite){
    for(const row of records.filter(x=>!legacy||!query.value.trim()||`${x.university||''} ${x.title||''}`.includes(query.value.trim()))){const article=node('article',undefined,'content-record');article.append(node('h3',legacy?row.title:`${row.university} · ${row.unit}`),node('p',`${row.admission_year}학년도 · ${row.campus||''} ${row.round==='susi'?'수시':row.round==='jeongsi'?'정시':''} · ${row.doc_stage==='plan'?'시행계획':row.doc_stage==='guideline'?'모집요강':''}`));
     if(!legacy)for(const[key,label]of [['program_name','전형명'],['quota','모집인원'],['method','전형방법'],['csat_minimum','수능최저'],['essay_date','논술 일정'],['interview_date','면접 일정'],['schedule_note','일정 안내']])article.append(node('p',`${label}: ${row[key]??'미확인'}`));
     const src=legacy?row:row.source||{};article.append(node('p',`발표일: ${src.announced_on||'미확인'} · 최종 확인: ${row.verified_on||src.verified_at?.slice(0,10)||'미확인'}`,'source-note'));source(article,src.source_url);
+    if(!legacy){
+     const review = admissionReviewLabels[row.review_status];
+     article.append(node('p', !review || row.review_status === 'unconfirmed' ? '공식 원문 확인 중' : review, 'source-note'));
+     if(row.source_page)article.append(node('p','원문 쪽 '+row.source_page,'source-note'));
+     const documentVersion = row.doc_version || src.doc_version;
+     if(documentVersion)article.append(node('p','문서 버전 '+documentVersion,'source-note'));
+     if(row.correction_notice === true || src.corrected_on){
+      article.append(node('p',src.corrected_on ? '정정 발표일 '+src.corrected_on : '정정 공지 있음','source-note'));
+     }
+     const relation = sourceRelationLabels[src.supersede_relation];
+     if(relation)article.append(node('p',relation,'source-note'));
+    }
     for(const change of row.changes||[]){const d=node('details');d.append(node('summary','변경 전후 · '+change.field),node('p','변경 전: '+(change.before_value??'미확인')),node('p','변경 후: '+(change.after_value??'미확인')));if(change.announced_on)d.append(node('p','발표일: '+change.announced_on));if(change.note)d.append(node('p',change.note));source(d,change.source?.source_url,'변경 공식 출처');article.append(d);}
     if(row.university){const b=node('button','관심 대학 저장');b.type='button';b.onclick=()=>saveFavorite(row.university,row.admission_year,b);article.append(b);}output.append(article);
    }
@@ -50,16 +77,39 @@ export function setupBriefings(db){
  form.onsubmit=e=>{e.preventDefault();load();};more.onclick=()=>load(true);return load;
 }
 
+
+ // A4 PDF with locally rendered Korean glyphs; no external service or font download.
+ export function coachingPdf(article){
+ const W=1240,H=1754,M=100,step=39;let canvas,ctx,y,pages=[];
+ function page(){canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#172b25';y=M;}
+ function finish(){const b=atob(canvas.toDataURL('image/jpeg',0.88).split(',')[1]);pages.push(Uint8Array.from(b,ch=>ch.charCodeAt(0)));}
+ page();
+ for(const el of article.querySelectorAll('h3,h4,p')){const bold=el.tagName!=='P';const size=el.tagName==='H3'?39:bold?32:27;const font=(bold?'bold ':'')+size+'px sans-serif';ctx.font=font;
+ for(const paragraph of el.textContent.split('\n')){let line='';const lines=[];for(const ch of paragraph){if(line&&ctx.measureText(line+ch).width>W-2*M){lines.push(line);line=ch;}else line+=ch;}lines.push(line);
+ for(const l of lines){if(y+step>H-M){finish();page();ctx.font=font;}ctx.fillText(l,M,y+size);y+=step;}}
+ y+=bold?16:10;}
+ finish();
+ const enc=new TextEncoder(),parts=[],offset=[0];let length=0;function add(x){const b=typeof x==='string'?enc.encode(x):x;parts.push(b);length+=b.length;}function obj(id,body){offset[id]=length;add(id+' 0 obj\n');add(body);add('\nendobj\n');}
+ add('%PDF-1.4\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>');
+ pages.forEach((jpg,i)=>{const p=3+i*3,img=p+1,stream=p+2;obj(p,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 '+img+' 0 R >> >> /Contents '+stream+' 0 R >>');offset[img]=length;add(img+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+W+' /Height '+H+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n');add(jpg);add('\nendstream\nendobj\n');const body='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';obj(stream,'<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream');});
+ const xref=length;add('xref\n0 '+offset.length+'\n0000000000 65535 f \n');for(let i=1;i<offset.length;i++)add(String(offset[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size '+offset.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');return new Blob(parts,{type:'application/pdf'});
+ }
+
 export function setupCoaching(db){
  const parent=$('coaching');parent.append(node('p','유형은 학습을 돌아보는 참고 자료입니다. 능력·성적·진로를 단정하지 않으며, 공식 MBTI 검사를 제공하지 않습니다.'));
- const categories=[['introduction','MBTI 학습법 소개'],['group','여섯 그룹 학습성향'],['type','16가지 유형별 학습법'],['subjects','과목별 학습전략'],['self','자기주도학습'],['time','시간관리'],['focus','집중력 관리'],['exam','시험 대비'],['parent','학부모 참고자료']];
- const form=node('form',undefined,'filters'),kind=field(form,'coachingCategory','학습코칭 주제','text',categories),type=field(form,'coachingType','나의 유형','text',[['','전체 유형'],...['ISTJ','ISFJ','INFJ','INTJ','ISTP','ISFP','INFP','INTP','ESTP','ESFP','ENFP','ENTP','ESTJ','ESFJ','ENFJ','ENTJ'].map(t=>[t,t])]);form.append(node('button','학습코칭 보기'));parent.append(form);const output=resultBox(parent,'coachingResults'),print=node('button','인쇄 · PDF 저장');print.type='button';print.hidden=true;print.onclick=()=>window.print();parent.append(print);let token=0;
+ const categories=[['introduction','MBTI 학습법 소개'],['group','네 가지 기질별 학습성향'],['type','16가지 유형별 학습법'],['subjects','과목별 학습전략'],['self','자기주도학습'],['time','시간관리'],['focus','집중력 관리'],['exam','시험 대비'],['parent','학부모 참고자료']];
+ const form=node('form',undefined,'filters'),kind=field(form,'coachingCategory','학습코칭 주제','text',categories),type=field(form,'coachingType','나의 유형','text',[['','전체 유형'],...['ISTJ','ISFJ','INFJ','INTJ','ISTP','ISFP','INFP','INTP','ESTP','ESFP','ENFP','ENTP','ESTJ','ESFJ','ENFJ','ENTJ'].map(t=>[t,t])]);form.append(node('button','학습코칭 보기'));parent.append(form);const output=resultBox(parent,'coachingResults'),print=node('button','인쇄 · PDF 저장');print.type='button';print.hidden=true;print.textContent='인쇄';print.onclick=()=>window.print();const pdf=node('button','PDF 저장');pdf.type='button';pdf.hidden=true;const edit=node('button','원장 · 이 자료 편집');edit.type='button';edit.hidden=true;const feedback=resultBox(parent,'coachingActionStatus');parent.append(print,pdf,edit);const choices=node('div');choices.id='coachingChoices';choices.setAttribute('role','group');choices.setAttribute('aria-label','이 주제의 자료');output.before(choices);const typeTopics=['type','subjects','self','time','focus','exam'];let token=0,activeRecord=null,adminToken=0;function hideActions(){print.hidden=pdf.hidden=edit.hidden=true;activeRecord=null;++adminToken;feedback.textContent='';}pdf.onclick=()=>{const article=output.querySelector('article');if(!article)return;try{const blob=coachingPdf(article),url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download='MBTI-'+(activeRecord?.slug||'coaching')+'.pdf';a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);feedback.textContent='PDF를 생성했습니다. iPhone에서는 공유 메뉴에서 파일에 저장할 수 있습니다.';}catch{feedback.textContent='PDF를 만들지 못했습니다. 인쇄 또는 다시 시도를 이용하세요.';}};edit.onclick=()=>{if(activeRecord)document.dispatchEvent(new CustomEvent('edu:edit-mbti',{detail:{id:activeRecord.id}}));};
  function textSections(article,value,heading){if(!value)return;if(heading)article.append(node('h4',heading));if(typeof value==='string')article.append(node('p',value));else if(Array.isArray(value))for(const section of value){if(typeof section==='string')article.append(node('p',section));else if(section&&typeof section==='object'){if(section.title)article.append(node('h4',String(section.title)));if(section.body)article.append(node('p',String(section.body)));}}else if(typeof value==='object')for(const[title,body]of Object.entries(value)){article.append(node('h4',title));textSections(article,body);}}
- function render(record){const article=node('article',undefined,'content-record printable');article.append(node('h3',record.title));const c=record.content||{};if(c.subtitle)article.append(node('p',c.subtitle));if(kind.value==='subjects')textSections(article,c.subjects,'과목별 학습전략');else if(['self','time','focus','exam'].includes(kind.value)){const keywords={self:/자기|계획|자율|자주/,time:/시간|계획|일정/,focus:/집중|환경|주의/,exam:/시험|복습|평가/};const sections=(Array.isArray(c.coaching)?c.coaching:[]).filter(s=>keywords[kind.value].test(`${s.title||''} ${s.body||''}`));if(sections.length)textSections(article,sections);else article.append(node('p','이 자료에 해당 주제의 별도 항목이 없습니다. 유형별 학습법에서 전체 내용을 확인해 주세요.'));}else{if(c.body)textSections(article,c.body);textSections(article,c.overview,'학습성향');textSections(article,c.coaching,'학습코칭');textSections(article,c.subjects,'과목별 학습전략');textSections(article,c.groupIntroductions,'그룹 안내');textSections(article,c.sections);}
-  if(record.updated_at)article.append(node('p','자료 확인: '+record.updated_at.slice(0,10),'source-note'));output.replaceChildren(article);print.hidden=false;}
- async function open(row,current){print.hidden=true;empty(output,'학습자료를 확인하고 있습니다.');try{const r=await db.rpc('edu_public_get_mbti',{p_kind:row.kind,p_slug:row.slug});if(current!==token)return;if(r.error||!r.data?.record)throw r.error||Error('response');render(r.data.record);}catch{if(current===token)empty(output,'자료가 없거나 열람 권한이 없습니다. 로그인 상태와 공개 여부를 확인해 주세요.');}}
- async function load(){const current=++token;print.hidden=true;empty(output,'공개 학습자료를 확인하고 있습니다.');const requested=['subjects','self','time','focus','exam'].includes(kind.value)?'type':kind.value;
-  try{const r=await db.rpc('edu_public_list_mbti',{p_kind:requested});if(current!==token)return;if(unavailable(r.error)){empty(output,'검증된 콘텐츠 이전과 서버 적용을 준비하고 있습니다.');return;}if(r.error)throw r.error;const rows=r.data?.records;if(!Array.isArray(rows))throw Error('response');const selected=rows.filter(row=>requested!=='type'||!type.value||row.slug===type.value);if(!selected.length){empty(output,'선택한 주제·유형의 공개 자료가 없습니다. 회원 전용 자료는 로그인 후 확인할 수 있습니다.');return;}if(selected.length===1){await open(selected[0],current);return;}output.replaceChildren();for(const row of selected){const b=node('button',row.title);b.type='button';b.onclick=()=>open(row,++token);output.append(b);}}
+ function render(record){const article=node('article',undefined,'content-record printable');article.append(node('h3',record.title));const c=record.content||{};if(c.subtitle)article.append(node('p',c.subtitle));const original=Array.isArray(c.sections)?c.sections:[];const visible=original.filter(s=>String(s?.id)!=='12'||record.kind!=='type'&&record.kind!=='group');
+ const subjects=visible.filter(s=>['5','6','7','8','9'].includes(String(s?.id)));
+ if(kind.value==='subjects'){textSections(article,subjects.length?subjects:c.subjects,'과목별 학습전략');}
+ else if(['self','time','focus','exam'].includes(kind.value)){const keywords={self:/자기|계획|자율|자주/,time:/시간|계획|일정/,focus:/집중|환경|주의/,exam:/시험|복습|평가/};const pool=visible.length?visible:Array.isArray(c.coaching)?c.coaching:[];const matches=pool.filter(s=>keywords[kind.value].test(typeof s==='string'?s:`${s.title||''} ${s.body||''}`));if(matches.length){article.append(node('p','원문에서 해당 주제와 관련된 항목을 찾아 표시합니다.','source-note'));textSections(article,matches);}else article.append(node('p','이 자료에 해당 주제의 별도 항목이 없습니다. 유형별 학습법에서 전체 내용을 확인해 주세요.'));}
+ else{if(c.body)textSections(article,c.body);textSections(article,c.overview,'학습성향');textSections(article,c.coaching,'학습코칭');textSections(article,c.subjects,'과목별 학습전략');textSections(article,c.groupIntroductions,'그룹 안내');textSections(article,visible);}
+ if(record.updated_at)article.append(node('p','자료 확인: '+record.updated_at.slice(0,10),'source-note'));for(const p of article.querySelectorAll('p')){p.style.whiteSpace='pre-wrap';p.style.overflowWrap='anywhere';}output.replaceChildren(article);activeRecord=record;print.hidden=pdf.hidden=false;const check=++adminToken;db.rpc('edu_admin_context').then(r=>{if(check===adminToken&&activeRecord===record&&r.data?.is_admin===true)edit.hidden=false;}).catch(()=>{});}
+ async function open(row,current){hideActions();empty(output,'학습자료를 확인하고 있습니다.');try{const r=await db.rpc('edu_public_get_mbti',{p_kind:row.kind,p_slug:row.slug});if(current!==token)return;if(r.error||!r.data?.record)throw r.error||Error('response');render(r.data.record);}catch{if(current===token)empty(output,'자료가 없거나 열람 권한이 없습니다. 로그인 상태와 공개 여부를 확인해 주세요.');}}
+ function loginPrompt(){const box=node('div',undefined,'login-prompt');box.append(node('p','MBTI 학습코칭 자료는 회원 전용입니다. 로그인하면 바로 볼 수 있습니다.'));const go=node('button','로그인하기');go.type='button';go.onclick=()=>window.EduShell.go('my-page');box.append(go);output.replaceChildren(box);}
+ async function load(){const current=++token;hideActions();choices.replaceChildren();type.parentElement.hidden=!typeTopics.includes(kind.value);empty(output,'공개 학습자료를 확인하고 있습니다.');const requested=['subjects','self','time','focus','exam'].includes(kind.value)?'type':kind.value;
+  try{const r=await db.rpc('edu_public_list_mbti',{p_kind:requested});if(current!==token)return;if(unavailable(r.error)){empty(output,'검증된 콘텐츠 이전과 서버 적용을 준비하고 있습니다.');return;}if(r.error)throw r.error;const rows=r.data?.records;if(!Array.isArray(rows))throw Error('response');const selected=rows.filter(row=>requested!=='type'||!type.value||row.slug===type.value);if(!selected.length){const signedIn=await db.auth.getSession().then(x=>!!x.data?.session).catch(()=>false);if(current!==token)return;if(!signedIn){loginPrompt();return;}empty(output,'선택한 주제·유형의 자료가 아직 없습니다.');return;}if(selected.length===1){await open(selected[0],current);return;}const labels={'intro-learning':'MBTI 학습법 소개','intro-letter':'학생에게 전하는 편지'},tabs=[];const pick=(row,b)=>{for(const t of tabs)t.setAttribute('aria-pressed',String(t===b));return open(row,++token);};choices.append(node('p','이 주제의 자료 '+selected.length+'개 · 골라서 볼 수 있습니다.'));for(const row of selected){const b=node('button',labels[row.slug]||row.title);b.type='button';b.setAttribute('aria-pressed','false');b.onclick=()=>pick(row,b);tabs.push(b);choices.append(b);}tabs[0].setAttribute('aria-pressed','true');await open(selected[0],current);}
   catch{if(current===token)empty(output,'학습자료를 불러오지 못했습니다. 연결을 확인하고 다시 조회해 주세요.');}}
- form.onsubmit=e=>{e.preventDefault();load();};return {load,clear:()=>{++token;print.hidden=true;output.replaceChildren();}};
+ kind.onchange=()=>load();type.onchange=()=>load();form.onsubmit=e=>{e.preventDefault();load();};return {load,clear:()=>{++token;hideActions();output.replaceChildren();}};
 }

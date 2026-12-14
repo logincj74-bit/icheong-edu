@@ -1,4 +1,4 @@
-import {node,field,resultBox,safeSource} from './release-data.js?v=release1';
+import {node,field,resultBox,safeSource} from './release-data.js?v=admissions-review1';
 import {categories,managementError,filePath,materialFile} from './release-materials.js?v=management1';
 export function setupManagement(db,parent){
  const root=node('section');root.id='managementCenter';root.append(node('h3','자료·회원·운영 관리'));parent.append(root);

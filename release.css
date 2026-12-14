@@ -8,3 +8,8 @@ textarea:focus-visible,h2[tabindex="-1"]:focus-visible{outline:3px solid #357eab
 
 #materialBody,#briefingImportJson{min-height:12rem;white-space:pre-wrap}#managementList article{overflow-wrap:anywhere}#materialEditor button{min-height:44px}
 @media print{body.material-printing main [data-screen]{display:none!important}body.material-printing #materials{display:block!important}body.material-printing #materials>*{display:none!important}body.material-printing #materials #materialsList{display:block!important}body.material-printing #materialsList>*{display:none!important}body.material-printing #materialsList>[data-material-print]{display:block!important}body.material-printing .network-banner{display:none!important}}
+
+.admission-fingerprints{width:100%;table-layout:fixed}
+.admission-fingerprints th,.admission-fingerprints td{width:50%;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+#coachingChoices{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}#coachingChoices p{flex-basis:100%;margin:0;color:var(--muted);font-size:.95rem}#coachingChoices button{flex:1 1 10rem;min-height:44px;background:#fff;color:var(--accent);border:1px solid var(--accent)}#coachingChoices button[aria-pressed="true"]{background:#e3f0eb;color:var(--ink);font-weight:700;border-width:2px}
+.login-prompt{margin:.75rem 0;padding:1rem;border:1px solid var(--line);border-radius:12px;background:#fff}.login-prompt p{margin:0 0 .75rem}.login-prompt button{width:100%;min-height:44px}
