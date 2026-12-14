@@ -74,7 +74,9 @@ create function public.edu_admission_review_reset() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if old.review_status in ('verified', 'correction_confirmed', 'change_applied')
-     and new.review_status = old.review_status
+     -- 검증 계열 사이의 상태 변경(verified ↔ correction_confirmed ↔ change_applied)도 같은 재검증 확인을 요구한다.
+     -- 보류·미확인으로 바꾸는 것은 그대로 둔다.
+     and new.review_status in ('verified', 'correction_confirmed', 'change_applied')
      and coalesce(current_setting('edu.review_confirmed', true), '') <> 'on'
      and (new.university_id, new.admission_year, new.campus, new.unit, new.round, new.program_type, new.program_name,
           new.quota, new.method, new.csat_minimum, new.essay_date, new.interview_date, new.schedule_note, new.doc_stage,

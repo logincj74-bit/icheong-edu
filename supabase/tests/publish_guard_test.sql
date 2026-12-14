@@ -311,6 +311,29 @@ begin
   r := public.edu_admin_save_admission('program', p, base || '{"review_status":"change_applied"}', v); v := v + 1;
   r := public.edu_admin_save_admission('program', p, base || '{"method":"교과 90%, 출결 10%"}', v); v := v + 1;
   assert r->'record'->>'review_status' = 'unconfirmed', 'change_applied 재검토';
+  -- 검증 계열 사이 상태 변경 + 핵심 변경(확인 없음) → 재검토 (우회 차단)
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"verified"}', v); v := v + 1;
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"correction_confirmed","quota":20}', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'unconfirmed' and (r->'record'->>'review_reset')::boolean, 'verified→correction_confirmed+모집인원 → 재검토';
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"correction_confirmed"}', v); v := v + 1;
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"change_applied","csat_minimum":"3개 합 7"}', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'unconfirmed', 'correction_confirmed→change_applied+수능최저 → 재검토';
+  -- 명시적 재검증 확인이 있으면 상태 변경 허용
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"verified"}', v); v := v + 1;
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"change_applied","quota":21,"review_confirmed":true}', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'change_applied' and (r->'record'->>'quota')::int = 21, '명시적 재검증 + 상태 변경';
+  -- 핵심 변경과 함께 보류 상태로 전환은 정상
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"source_conflict","quota":22,"source_page":"5","source_excerpt":"5쪽 원문"}', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'source_conflict', '검증 → 원문 불일치 전환';
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"verified","review_confirmed":true}', v); v := v + 1;
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"needs_university","quota":23,"source_page":"5","source_excerpt":"5쪽 원문"}', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'needs_university', '검증 → 대학 확인 필요 전환';
+  -- 핵심 변경 없는 상태 변경·유지
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"verified","review_confirmed":true}', v); v := v + 1;
+  r := public.edu_admin_save_admission('program', p, base || '{"review_status":"correction_confirmed"}', v); v := v + 1;
+  assert r->'record'->>'review_status' = 'correction_confirmed', '핵심 변경 없는 검증 계열 변경 허용';
+  r := public.edu_admin_save_admission('program', p, base, v); v := v + 1;
+  assert r->'record'->>'review_status' = 'correction_confirmed' and not (r->'record' ? 'review_reset'), '핵심 변경 없음 → 유지';
   -- 게시 중 자료: 게시·휴지통 같은 상태 전환은 검증 상태에 영향 없음
   r := public.edu_admin_save_admission('program', p, base || '{"review_status":"correction_confirmed"}', v); v := v + 1;
   r := public.edu_admin_admission_action('program', p, 'publish', v); v := v + 1;
