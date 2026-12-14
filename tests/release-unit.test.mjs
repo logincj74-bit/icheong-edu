@@ -31,3 +31,13 @@ test('offline worker excludes private API and authentication callback caching',a
  events.fetch({request:{url:'https://pilot.invalid/icheong-edu/sso.html?code=synthetic-only',method:'GET',mode:'navigate'},respondWith:p=>response=p});await response;
  assert.deepEqual(puts,[]);assert(matches.every(url=>url.endsWith('/offline.html')));
 });
+
+test('material files validate allowed size, format signature and canonical MIME',async()=>{
+ const {materialFile,filePath}=await import('../release-materials.js');
+ assert.equal((await materialFile(new File(['%PDF-1.7 synthetic'], 'sample.pdf'))).mime,'application/pdf');
+ await assert.rejects(materialFile(new File(['<script>bad</script>'],'renamed.pdf')));
+ await assert.rejects(materialFile(new File(['data'],'program.exe')));
+ await assert.rejects(materialFile(new File([],'empty.txt')));
+ assert(filePath('materials/11111111-1111-4111-8111-111111111111/sample.pdf','11111111-1111-4111-8111-111111111111'));
+ assert(!filePath('materials/11111111-1111-4111-8111-111111111111/../other.pdf','11111111-1111-4111-8111-111111111111'));
+});
