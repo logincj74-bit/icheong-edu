@@ -1,0 +1,5 @@
+university,region,homepage_url,admission_url,admission_year,campus,unit,round,program_type,program_name,quota,method,csat_minimum,essay_date,interview_date,schedule_note,doc_stage,verified_on,source_title,source_url,announced_on,verified_at,publisher,doc_kind
+합성대학교,서울,https://www.synth.invalid,https://ipsi.synth.invalid,2028,서울,경영학과,수시,교과,학생부교과,0,"교과 100%, 출결 반영",2개 합 6,,,,모집요강,2027-06-01,2028 수시 모집요강(합성),https://ipsi.synth.invalid/2028.pdf,2027-05-31,2027-06-01T09:00:00+09:00,대학,모집요강
+합성대학교,,,,2028,서울,국어국문학과,수시,논술,논술전형,,,,2027-11-21,,,모집요강,,2028 수시 모집요강(합성),https://ipsi.synth.invalid/2028.pdf,,,,
+합성대학교,,,,2028,서울,경영학과,수시,교과,학생부교과,25,,,,,,시행계획,,2028 시행계획(합성),https://ipsi.synth.invalid/2028-plan.pdf,2026-04-30,,대학,시행계획
+합성대학교,,,,2027,서울,경영학과,수시,교과,학생부교과,30,,,,,,모집요강,,2027 수시 모집요강(합성),https://ipsi.synth.invalid/2027.pdf,2026-05-31,,대학,모집요강

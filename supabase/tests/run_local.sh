@@ -12,6 +12,7 @@
 # 10) 자동 로그인(SSO)
 # 11) 출시 준비 서버: 입시 DB·브리핑·목표 대학·MBTI, 동시 요청
 # 12) MBTI 콘텐츠 이전: 청라 모형 내보내기 → 검증 도구 → 가져오기 (node 필요)
+# 13) 공식 입시자료 일괄 등록: CSV 변환 → 미리보기 → 적용 → 재실행 → 충돌 → 오류 시 전체 취소 (node 필요)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/.."
 db="${EDU_TEST_DB:-edu_baseline_test}"
@@ -89,5 +90,9 @@ bash "$here/concurrent_release_test.sh" "$db"
 echo "== 12. MBTI 콘텐츠 이전 (합성 문서)"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 bash "$here/mbti_migration_e2e.sh" "$db"
+
+echo "== 13. 공식 입시자료 일괄 등록 (합성 자료)"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+bash "$here/admissions_import_e2e.sh" "$db"
 dropdb "$db"
 echo "== 모든 테스트 통과"

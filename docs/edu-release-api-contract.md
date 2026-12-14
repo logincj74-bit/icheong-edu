@@ -75,6 +75,13 @@ db.rpc('edu_admin_admission_action', { p_kind, p_id, p_action, p_expected_versio
 //  university: delete (연결된 전형이 있으면 23503 university_in_use)
 ```
 
+### 일괄 등록 (C3)
+
+```js
+db.rpc('edu_admin_import_admissions', { p_payload: { universities, sources, programs, changes }, p_dry_run: true })
+// 형식·절차·응답: docs/ADMISSIONS_IMPORT.md. CSV 변환: scripts/admissions-csv-to-json.mjs
+```
+
 ## 2. 입시 주간 브리핑
 
 기존 `edu_briefings` 행과 app.js의 직접 조회(`published = true`)는 그대로 동작한다. 추가된 열은 `admission_year, universities(text[]), version, updated_at, trashed_at, origin(admin|automation)`이다.
