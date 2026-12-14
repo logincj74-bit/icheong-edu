@@ -24,6 +24,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -33,6 +34,20 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run native:sync
       - run: npm test
+      - name: Prefer Google-hosted Maven Central mirror (avoid repo.maven.apache.org 429)
+        shell: bash
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-mirror.gradle <<'EOF'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { s ->
+            s.pluginManagement.repositories { maven { url mirror }; gradlePluginPortal() }
+          }
+          allprojects {
+            buildscript { repositories { maven { url mirror } } }
+            repositories { maven { url mirror } }
+          }
+          EOF
       - name: Compile existing Android project
         working-directory: android
         run: bash gradlew --no-daemon assembleDebug

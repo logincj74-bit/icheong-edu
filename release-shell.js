@@ -25,7 +25,7 @@
   };
   const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
   const home = document.createElement('div'); home.id='dashboard'; home.dataset.screen='home';
-  home.innerHTML='<section class="welcome"><p class="eyebrow">ICHEONG EDU</p><h2>오늘의 기록에서,<br>내일의 가능성으로.</h2><p>나의 성적을 기록하고, 변화를 확인하고, 다음 목표를 설계하세요.</p><p class="pilot-note">현재 검증 중인 기능에는 실제 학생 정보와 성적을 입력하지 마세요. 예시 자료로 이용해 주세요.</p><a class="primary-link" href="#scores">모의고사 기록 시작하기 →</a></section><h2 class="menu-heading">무엇을 시작할까요?</h2><div class="menu-grid"></div>';
+  home.innerHTML='<section class="welcome"><p class="eyebrow">ICHEONG EDU</p><h2>오늘의 기록에서,<br>내일의 가능성으로.</h2><p>나의 성적을 기록하고, 변화를 확인하고, 다음 목표를 설계하세요.</p><a class="primary-link" href="#scores">모의고사 기록 시작하기 →</a></section><h2 class="menu-heading">무엇을 시작할까요?</h2><div class="menu-grid"></div>';
   for(const [id,label,symbol,description] of menus){
     const a=document.createElement('a'); a.href='#'+id; a.className='menu-card';
     a.innerHTML=icon(symbol); const title=document.createElement('strong');title.textContent=label;

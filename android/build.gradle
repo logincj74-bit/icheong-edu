@@ -4,6 +4,8 @@ buildscript {
     
     repositories {
         google()
+        // Google이 운영하는 Maven Central 공식 미러 (repo.maven.apache.org 429 회피, 원본은 아래 대체 경로)
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
     }
     dependencies {
@@ -20,6 +22,8 @@ apply from: "variables.gradle"
 allprojects {
     repositories {
         google()
+        // Google이 운영하는 Maven Central 공식 미러 (repo.maven.apache.org 429 회피, 원본은 아래 대체 경로)
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
     }
 }
