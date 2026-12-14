@@ -115,5 +115,13 @@ psql_q < "$here/security_audit_test.sql"
 echo "== 17. 출시 마이그레이션 되돌리기·기존 데이터 보존"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 (cd /tmp && bash "$here/rollback_test.sh" "$db")
+
+echo "== 18. 입시자료 게시 안전장치 (보류 게시 거부·우회 차단·일괄 등록·기존 게시 보존·동시 수정·되돌리기)"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/publish_guard_test.sql"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+bash "$here/publish_guard_e2e.sh" "$db"
+fresh; psql_q < "$baseline"; for m in $(later_migrations | grep -v publish_guard); do psql_q < "$m"; done
+bash "$here/publish_guard_upgrade_test.sh" "$db"
 dropdb "$db"
 echo "== 모든 테스트 통과"

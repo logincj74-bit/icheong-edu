@@ -82,6 +82,89 @@ db.rpc('edu_admin_import_admissions', { p_payload: { universities, sources, prog
 // 형식·절차·응답: docs/ADMISSIONS_IMPORT.md. CSV 변환: scripts/admissions-csv-to-json.mjs
 ```
 
+### 게시 안전장치 (마이그레이션 `20261218090000_edu_admissions_publish_guard`, 운영 적용 전)
+
+새 키는 모두 **선택**입니다. 기존 화면·호출은 그대로 동작합니다. 수정할 때 새 키를 보내지 않으면 기존 값이 유지됩니다. 이 점은 "빠진 키는 null"이라는 기존 규칙의 예외입니다.
+
+**전형 `program` 추가 값**
+
+| 키 | 값 | 기본 |
+|---|---|---|
+| `review_status` | `verified` 검증 완료 · `unconfirmed` 미확인 · `source_conflict` 원문 불일치 · `needs_university` 대학 확인 필요 · `correction_confirmed` 정정 발표 확인 · `change_applied` 변경 자료 반영 | `unconfirmed` |
+| `source_page` | PDF 쪽 번호. `12`, `12-13`, `14,31` 형식, 40자 이하 | null |
+| `source_excerpt` | 원문 표현 그대로, 2000자 이하 (원장 레코드에만 포함) | null |
+| `doc_version` | 문서 버전, 80자 이하 | null |
+| `correction_notice` | 정정 공지 여부 (boolean) | false |
+
+- `source_conflict`·`needs_university`는 `source_page`와 `source_excerpt`가 둘 다 있어야 합니다. 없으면 23514 `review_evidence_required`.
+  - 공백만 있는 값(스페이스·탭·줄바꿈·전각 공백)은 빈 값으로 보며 근거로 인정하지 않습니다. DB 제약도 같습니다.
+- `review_confirmed`(boolean, 저장되지 않음): 원장의 재검증 확인. 아래 "재검토 규칙"을 참고합니다.
+- 공개 레코드에는 `review_status, source_page, doc_version, correction_notice`가 들어갑니다. `source_excerpt`는 원장 레코드에만 들어갑니다.
+
+**출처 `source` 추가 값**
+
+| 키 | 값 |
+|---|---|
+| `attachment_id` | 첨부파일 식별자 (예: `fileSeq=…`), 200자 이하 |
+| `doc_version` | 문서 버전 |
+| `file_sha256` | 파일 SHA-256 지문, 64자리 16진수 (소문자로 저장) |
+| `corrected_on` | 정정 발표일 |
+| `supersedes_source_id` | 이전 문서의 출처 id |
+| `supersede_relation` | 이전 문서와의 관계: `unconfirmed`(관계 미확인) · `correction`(정정본) · `replacement`(대체) · `separate`(별도 문서) |
+
+- 날짜 기준: `announced_on` = 최초 발표일, `corrected_on` = 정정 발표일, `verified_at` = 최종 확인일.
+- `supersedes_source_id`와 `supersede_relation`은 함께 넣어야 합니다. 자기 자신은 지정할 수 없습니다.
+- 정정본인지 확인되지 않은 문서는 `unconfirmed`로 둡니다. 화면에서 "최신"으로 표시하지 않습니다.
+
+**재검토 규칙** (검증 완료·정정 발표 확인·변경 자료 반영 자료)
+
+- 아래 핵심 값이 하나라도 바뀌면 `review_status`가 자동으로 `unconfirmed`(재검토)로 바뀝니다.
+  - 핵심 값: 모집인원, 모집단위, 캠퍼스, 전형명·유형·수시/정시, 학년도·대학, 전형방법, 수능최저, 논술·면접 일정·일정 메모, 문서 단계, 공식 출처(`source_id`), 문서 버전, 원문 쪽 번호, 원문 표현
+  - 저장 응답의 `record`에 `review_reset: true`와 `previous_review_status`가 함께 옵니다.
+- 같은 저장에서 `review_status`와 `review_confirmed: true`를 함께 보낸 경우에만 핵심 값을 바꾸면서 상태를 유지합니다. 이것이 원장의 명시적 재검증입니다.
+  - 폼이 `review_status: 'verified'`를 늘 다시 보내더라도 `review_confirmed`가 없으면 재검토로 바뀝니다.
+  - `review_confirmed`는 그 저장 한 번에만 적용됩니다.
+- 바뀐 값이 없거나 핵심이 아닌 값(정정 공지 표시, 확인일 등)만 바꾸면 상태를 유지합니다.
+- 게시·게시 취소·휴지통·복원은 검토 상태를 바꾸지 않습니다.
+- 출처 문서가 바뀌면 그 출처를 쓰는 검증 상태 전형이 모두 재검토로 바뀝니다. 이때 버전은 +1 되고 게시 상태는 그대로입니다.
+  - 문서가 바뀐 것으로 보는 경우: `source_url` 변경, 또는 기존 `attachment_id`·`doc_version`·`file_sha256` 값의 변경
+  - 처음 값을 채우는 것(null → 값)은 변경으로 보지 않습니다.
+- 이전 화면은 `review_status`를 보내지 않으므로, 핵심 값을 고치면 자동으로 재검토가 됩니다(호환).
+
+**게시 규칙**
+
+- `edu_admin_admission_action('program', id, 'publish', v)`: `review_status`가 `source_conflict`·`needs_university`이면 22023 `review_hold`. 상태와 버전은 바뀌지 않습니다.
+- 같은 규칙이 테이블 트리거에도 걸려 있습니다. SQL 편집기, service_role, 일괄 등록 등 어떤 경로로도 보류 전형은 published가 될 수 없습니다.
+- `unconfirmed`는 기존 자료와의 호환을 위해 서버가 게시를 허용합니다. **Work 화면은 미확인 자료를 게시하기 전에 경고와 원장 확인 창을 반드시 구현해야 합니다.** 확인 없이 publish를 호출하지 않습니다.
+- 게시 중인 전형을 수정하면 기존처럼 초안으로 돌아갑니다. 보류 상태로 바꾸면 다시 게시할 수 없습니다.
+- 휴지통·복원은 기존과 같습니다(복원은 초안).
+- 기존 게시 자료는 마이그레이션으로 내리거나 지우지 않습니다. 모두 `unconfirmed`로 시작합니다.
+
+**일괄 등록**
+
+- `programs[]`에 위 전형 키를 넣을 수 있습니다.
+- `sources[]`에 위 출처 키를 넣을 수 있습니다. 이전 문서는 `supersedes_source_url`(같은 학년도 출처 주소)로 지정하며, 없는 주소이면 행 오류 `supersedes_source_not_found`가 됩니다.
+- 보류 상태 전형 행은 행 오류 `review_hold_not_importable`이 되고, 기존 규칙대로 전체가 취소됩니다. 보류 행은 원장 화면에서 하나씩 저장합니다(초안, 게시 불가).
+- **파일 지문 충돌 = 전체 취소 정책**: 이미 있는 출처와 주소는 같은데 `file_sha256`이 다르면 다른 문서로 봅니다.
+  - 해당 출처 행은 `errors[{section:'sources', message:'source_file_changed', detail:{source_id, source_url, stored_sha256, input_sha256}}]`가 됩니다.
+  - 그 주소를 쓰는 전형·변경 행도 각각 `source_file_changed` 행 오류가 됩니다.
+  - 기존 규칙대로 묶음 전체가 취소되며, 미리보기와 적용의 결과가 같습니다. 기존 출처·전형의 내용, 게시 상태, 검토 상태는 바뀌지 않습니다.
+  - 처리 방법: 원장이 원문을 확인한 뒤 결정합니다.
+    - 새 문서이면 다른 `source_url`(첨부 주소)로 새 출처를 만들고 `supersedes`를 연결합니다.
+    - 같은 문서가 갱신된 것이면 기존 출처를 원장 화면에서 수정합니다. 수정하면 그 출처를 쓰는 검증 전형은 재검토로 바뀝니다.
+    - 그다음 다시 가져옵니다.
+- 이미 있는 전형과 검토 정보가 다르면 `conflicts`의 `fields`에 표시하며, 덮어쓰지 않습니다. 이 비교는 입력에 해당 키가 있을 때만 합니다.
+
+**Work 화면 요구사항**
+
+1. 전형 편집에 검토 상태 선택, 원문 쪽 번호, 원문 표현, 문서 버전, 정정 공지를 추가합니다. 원문 불일치·대학 확인 필요를 고르면 쪽 번호와 원문 표현을 필수로 받습니다.
+2. 목록과 게시 버튼: 보류 상태면 게시 버튼을 막고 사유를 표시합니다. 서버 `review_hold` 오류도 같은 문구로 안내합니다. **미확인이면 경고 문구와 원장 확인 창이 필수입니다.**
+6. 전형 수정: 검증 상태 자료의 핵심 값을 바꿀 때 "재검증 확인" 체크를 둡니다. 체크했을 때만 `review_confirmed: true`를 보냅니다. 응답의 `review_reset`이 true이면 "재검토 필요"를 안내합니다.
+7. 일괄 등록 결과의 `source_file_changed`는 저장된 지문과 입력 지문을 나란히 보여 줍니다.
+3. 출처 편집에 첨부 식별자, 문서 버전, SHA-256, 정정 발표일, 이전 문서 연결, 관계를 추가합니다. 관계가 "미확인"이면 최신 표시를 하지 않습니다.
+4. 공개 화면: `review_status`(검증 완료·정정 발표 확인 등), 원문 쪽 번호, 정정 공지 여부를 출처 옆에 표시합니다. 미확인 자료에는 "공식 원문 확인 중" 표시를 붙입니다.
+5. 일괄 등록 화면: `conflicts`의 `file_sha256`·검토 항목을 별도로 강조합니다.
+
 ## 2. 입시 주간 브리핑
 
 기존 `edu_briefings` 행과 app.js의 직접 조회(`published = true`)는 그대로 동작한다. 추가된 열은 `admission_year, universities(text[]), version, updated_at, trashed_at, origin(admin|automation)`이다.
