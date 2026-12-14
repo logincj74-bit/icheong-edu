@@ -3,7 +3,7 @@ const {chromium,webkit}=require('playwright');
 const fixture=String.raw`
 window.calls=[];window.role=true;window.storageCalls=[];let user={id:'synthetic-admin'};
 const id='11111111-1111-4111-8111-111111111111';
-window.materials=[{id:'22222222-2222-4222-8222-222222222222',title:'합성 학습자료',body:'<script>window.injected=true</script>\n둘째 줄',category:'study',audience:'public',state:'published',version:1,attachments:[{path:'materials/22222222-2222-4222-8222-222222222222/sample.pdf',name:'가상 자료.pdf',size:10,mime:'application/pdf'}]}];
+window.materials=[{id:'22222222-2222-4222-8222-222222222222',title:'합성 학습자료',body:'<script>window.injected=true<\/script>\n둘째 줄',category:'study',audience:'public',state:'published',version:1,attachments:[{path:'materials/22222222-2222-4222-8222-222222222222/sample.pdf',name:'가상 자료.pdf',size:10,mime:'application/pdf'}]}];
 window.db={auth:{async getUser(){return {data:{user}}}},storage:{from(bucket){return {async createSignedUrl(path,ttl){storageCalls.push({bucket,path,ttl});return {data:{signedUrl:'https://files.example.invalid/test?expires=300'}}},async upload(path,file,options){storageCalls.push({action:'upload',path,options});return {}},async remove(paths){storageCalls.push({action:'remove',paths});return window.cleanupFail?{error:{message:'storage failure'}}:{}}}}},async rpc(name,args={}){
  calls.push({name,args});if(name==='edu_admin_context')return {data:{is_admin:role&&!!user}};
  if(name==='edu_public_list_materials')return window.missing?{error:{code:'PGRST202'}}:{data:{records:materials.filter(x=>x.state==='published'),has_more:false}};
