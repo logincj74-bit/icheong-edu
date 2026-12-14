@@ -1996,7 +1996,7 @@
           "type": "c"
         },
         {
-          "def": "CHECK (((kind <> ALL (ARRAY['type'::text, 'operation'::text])) OR (slug ~ '^[IE][NS][TF][JP]$'::text)))",
+          "def": "CHECK ((((kind <> 'type'::text) OR (slug ~ '^[IE][NS][TF][JP]$'::text)) AND ((kind <> 'operation'::text) OR (slug ~ '^[IE][NS][TF][JP]$'::text) OR (slug = ANY (ARRAY['NF'::text, 'NT'::text, 'SJ'::text, 'SP'::text])))))",
           "name": "edu_mbti_contents_type_slug_check",
           "type": "c"
         },

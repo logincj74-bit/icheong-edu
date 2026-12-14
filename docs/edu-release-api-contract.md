@@ -153,12 +153,11 @@ db.from('edu_target_universities').delete().eq('id', id)
   - `group`: 그룹 학습성향
   - `type`: 16유형 학습법. slug는 MBTI 4글자
   - `parent`: 학부모 자료
-  - `operation`: 원장 학습 운영 참고. slug는 MBTI, 항상 원장 전용
+  - `operation`: 원장 상담 가이드·운영 참고. slug는 MBTI 4글자 또는 NF·NT·SJ·SP, 항상 원장 전용
 - `slug`: 영문·숫자·`-`·`_`, 1~60자. 휴지통이 아닌 것 중 같은 `kind`+`slug`는 하나만.
 - `content`: JSON 객체(최대 300KB). 원본 구조를 그대로 담는다.
-  - 청라 유형 학습법(type): `{title, subtitle, overview:[{title,body}], coaching:[{title,body}], subjects:{과목:본문}, groupIntroductions:{...}}`. 청라 `mbti-library.js`가 읽는 형식과 같다.
-  - 소개·그룹·학부모 글: `{format:'text', body, category?}`
-  - 운영 참고: `{sections:[...]}`
+  - 청라 현행 문서: `{title, frontmatter, curriculum, source:{filename,sha256,pages}, sections:[{id,title,body}]}`. 소개·그룹·유형·학부모·운영 모두 같은 구조다.
+  - Edu에서 새로 작성하는 글도 이 구조를 권장한다.
 - `audience`: `public`(비로그인 포함) · `members`(로그인 회원) · `admin`(원장만, operation은 항상 admin)
 - `sort_order`: 정렬 순서. `source`: `cheongla` · `cheongjae` · `edu`
 
@@ -182,23 +181,14 @@ db.rpc('edu_admin_import_mbti', { p_items: [...] })      // 아래 "이전 절�
 
 - 출력용: `edu_public_get_mbti` 또는 관리 목록의 `content`를 그대로 인쇄하거나 PDF로 만든다. 서버가 따로 출력물을 만들지는 않는다.
 
-### 청라 콘텐츠 이전 절차 (Work, 원장 승인 후)
+### 청라 콘텐츠 이전 절차
 
-1. **청라** Supabase(`heghuzbppjzxixecuuwd`) SQL Editor에서 `supabase/inspect/cheongla_mbti_export.sql`을 실행한다. 읽기 전용이다.
-   - 결과는 JSON 배열 하나다. 파일 맨 아래의 개수 대조 쿼리도 함께 실행해 기록한다.
-2. Edu에 원장으로 로그인한 상태에서 `edu_admin_import_mbti({ p_items: 결과 })`를 호출한다. 300개 이하로 나눠 보낸다.
-   - 응답의 `imported / skipped / conflict` 개수를 1단계 개수와 대조한다.
-   - 다시 실행해도 같은 출처는 `skipped`로 건너뛰므로 중복이 생기지 않는다.
-3. 가져온 콘텐츠는 모두 **초안·회원 전용(members)**으로 들어간다. 원장이 내용을 확인한 뒤 게시하고, 전체 공개(public) 여부를 정한다.
-4. 이전하지 않는 것
-   - 학생별 MBTI(`cheongla_mbti_preferences`)
-   - 학생별 처방(`cheongla_mbti_prescriptions`)
-   - 비공개 원문 자료(`cheongla_private.mbti_legacy_catalog`)
-   - 청라 수정 이력
-5. 청재영어 콘텐츠: 소스와 DB를 아직 확인하지 못했다.
-   - 같은 형식의 `p_items`에 `source: 'cheongjae'`, `source_ref: 'cheongjae:<원본 식별자>'`를 넣어 가져온다.
-   - 청라와 같은 유형이 이미 있으면 `conflict`로 보고되고 덮어쓰지 않는다. 원장이 내용을 비교해 수동으로 합친다.
-6. 청라앱과 청재영어앱의 MBTI 메뉴는 이번 단계에서 삭제하지 않는다.
+`docs/MBTI_MIGRATION.md`를 따른다 (C1, 내보내기 SQL v2와 검증 도구).
+
+- `type`·`group`·`introduction`·`parent`·`operation`의 content는 청라 현행 문서 JSON `{title, frontmatter, curriculum, source, sections:[{id,title,body}]}`이다.
+  - 화면은 `sections`를 순서대로 표시하고 출력한다.
+  - 본문에는 `| … |` 표가 포함될 수 있다.
+- `operation` slug는 MBTI 4글자 또는 NF·NT·SJ·SP다(마이그레이션 `20261217090000`).
 
 ## 5. 테스트용 가상 데이터
 
