@@ -7,5 +7,5 @@ for(const file of await readdir('assets'))await copyFile('assets/'+file,'dist/as
 // Bundle the exact existing SDK locally. No arbitrary remote server.url WebView.
 await build({stdin:{contents:"export {createClient} from '@supabase/supabase-js';",resolveDir:process.cwd(),sourcefile:'sdk-entry.js'},outfile:'dist/assets/supabase-sdk.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true});
 for(const entry of ['app.js','edu-sso.js']){let code=await readFile('dist/'+entry,'utf8');code=code.replace('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/+esm','./assets/supabase-sdk.js');await writeFile('dist/'+entry,code);}
-const html=await readFile('dist/index.html','utf8');if(!html.includes('실제 학생'))throw Error('Pilot warning missing');
+const html=await readFile('dist/index.html','utf8');if(!html.includes('id="privacy-notice"'))throw Error('Privacy notice missing');
 console.log('Built static app with local SDK. No SQL, tests, credentials or fixture data copied.');
