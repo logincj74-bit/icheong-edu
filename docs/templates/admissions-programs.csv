@@ -1,0 +1,2 @@
+university,region,homepage_url,admission_url,admission_year,campus,unit,round,program_type,program_name,quota,method,csat_minimum,essay_date,interview_date,schedule_note,doc_stage,verified_on,source_title,source_url,announced_on,verified_at,publisher,doc_kind
+예시대학교,서울,https://www.example.invalid,https://ipsi.example.invalid,2028,서울,예시학과,수시,교과,예시교과전형,,,,,,,모집요강,2027-06-01,2028학년도 수시 모집요강(예시),https://ipsi.example.invalid/2028-susi.pdf,2027-05-31,2027-06-01T09:00:00+09:00,대학,모집요강

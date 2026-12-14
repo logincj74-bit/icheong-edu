@@ -75,6 +75,13 @@ db.rpc('edu_admin_admission_action', { p_kind, p_id, p_action, p_expected_versio
 //  university: delete (연결된 전형이 있으면 23503 university_in_use)
 ```
 
+### 일괄 등록 (C3)
+
+```js
+db.rpc('edu_admin_import_admissions', { p_payload: { universities, sources, programs, changes }, p_dry_run: true })
+// 형식·절차·응답: docs/ADMISSIONS_IMPORT.md. CSV 변환: scripts/admissions-csv-to-json.mjs
+```
+
 ## 2. 입시 주간 브리핑
 
 기존 `edu_briefings` 행과 app.js의 직접 조회(`published = true`)는 그대로 동작한다. 추가된 열은 `admission_year, universities(text[]), version, updated_at, trashed_at, origin(admin|automation)`이다.
@@ -109,6 +116,22 @@ db.rpc('edu_admin_briefing_action', { p_id, p_action: 'publish'|'unpublish'|'tra
   - `unchanged`: 같은 내용이라 그대로 두었다. 같은 실행을 다시 해도 안전하다.
   - `locked`: 원장이 저장·게시·휴지통 처리한 주여서 덮어쓰지 않았다.
 - 결과는 언제나 비공개 초안이다. 원장이 검토하고 게시해야 공개된다.
+
+### 자동화 수신 경로 (C2) — 자세한 내용은 `docs/BRIEFING_AUTOMATION.md`
+
+- 자동화(서버 호출 가능 시): `POST /functions/v1/edu-briefing-ingest`, `Authorization: Bearer <EDU_INGEST_TOKEN>`, 본문 `{request_id, briefing}`.
+  - Edge Function 이 service_role 로 `edu_ingest_briefing(p_request_id, p_payload)` 를 호출한다. 브라우저용이 아니다(CORS 없음).
+- 원장 수동 경로(서버 호출 불가 시): 관리자 화면에서 자동화 결과 JSON 을 붙여 넣는다.
+```js
+db.rpc('edu_admin_ingest_briefing', { p_request_id: 'wk-2028-2027-01-04', p_payload: briefing })
+// → {status: created|updated|unchanged|locked|failed, id, version?, code?, message?, request_id, attempts, replayed}
+db.rpc('edu_admin_list_ingest_log', { p_limit: 20, p_offset: 0 })
+// → {records:[{request_id, channel: edge|manual, week_start, status, briefing_id, error_code, error_message, attempts, created_at, updated_at}], has_more}
+```
+- 같은 `request_id` + 같은 내용 → 이전 결과(`replayed: true`, 중복 없음). 같은 `request_id` + 다른 내용 → `failed / request_id_reused`.
+- 등록 실패(`failed`)는 기록만 남고 브리핑은 바뀌지 않는다. 같은 `request_id` 로 다시 보내면 재시도된다(`attempts` 증가).
+- `source_links` 항목에 선택으로 `publisher`(university·kcue·moe·adiga·kice·other), `announced_on`(발표일), `verified_at`(확인일),
+  `change_type`(new 신규·changed 변경·correction 정정·reference 참고), `note`(500자) 를 넣을 수 있다. 원장 저장에도 같은 규칙.
 
 ## 3. 목표 대학·성적 분석
 
@@ -153,12 +176,11 @@ db.from('edu_target_universities').delete().eq('id', id)
   - `group`: 그룹 학습성향
   - `type`: 16유형 학습법. slug는 MBTI 4글자
   - `parent`: 학부모 자료
-  - `operation`: 원장 학습 운영 참고. slug는 MBTI, 항상 원장 전용
+  - `operation`: 원장 상담 가이드·운영 참고. slug는 MBTI 4글자 또는 NF·NT·SJ·SP, 항상 원장 전용
 - `slug`: 영문·숫자·`-`·`_`, 1~60자. 휴지통이 아닌 것 중 같은 `kind`+`slug`는 하나만.
 - `content`: JSON 객체(최대 300KB). 원본 구조를 그대로 담는다.
-  - 청라 유형 학습법(type): `{title, subtitle, overview:[{title,body}], coaching:[{title,body}], subjects:{과목:본문}, groupIntroductions:{...}}`. 청라 `mbti-library.js`가 읽는 형식과 같다.
-  - 소개·그룹·학부모 글: `{format:'text', body, category?}`
-  - 운영 참고: `{sections:[...]}`
+  - 청라 현행 문서: `{title, frontmatter, curriculum, source:{filename,sha256,pages}, sections:[{id,title,body}]}`. 소개·그룹·유형·학부모·운영 모두 같은 구조다.
+  - Edu에서 새로 작성하는 글도 이 구조를 권장한다.
 - `audience`: `public`(비로그인 포함) · `members`(로그인 회원) · `admin`(원장만, operation은 항상 admin)
 - `sort_order`: 정렬 순서. `source`: `cheongla` · `cheongjae` · `edu`
 
@@ -182,23 +204,14 @@ db.rpc('edu_admin_import_mbti', { p_items: [...] })      // 아래 "이전 절�
 
 - 출력용: `edu_public_get_mbti` 또는 관리 목록의 `content`를 그대로 인쇄하거나 PDF로 만든다. 서버가 따로 출력물을 만들지는 않는다.
 
-### 청라 콘텐츠 이전 절차 (Work, 원장 승인 후)
+### 청라 콘텐츠 이전 절차
 
-1. **청라** Supabase(`heghuzbppjzxixecuuwd`) SQL Editor에서 `supabase/inspect/cheongla_mbti_export.sql`을 실행한다. 읽기 전용이다.
-   - 결과는 JSON 배열 하나다. 파일 맨 아래의 개수 대조 쿼리도 함께 실행해 기록한다.
-2. Edu에 원장으로 로그인한 상태에서 `edu_admin_import_mbti({ p_items: 결과 })`를 호출한다. 300개 이하로 나눠 보낸다.
-   - 응답의 `imported / skipped / conflict` 개수를 1단계 개수와 대조한다.
-   - 다시 실행해도 같은 출처는 `skipped`로 건너뛰므로 중복이 생기지 않는다.
-3. 가져온 콘텐츠는 모두 **초안·회원 전용(members)**으로 들어간다. 원장이 내용을 확인한 뒤 게시하고, 전체 공개(public) 여부를 정한다.
-4. 이전하지 않는 것
-   - 학생별 MBTI(`cheongla_mbti_preferences`)
-   - 학생별 처방(`cheongla_mbti_prescriptions`)
-   - 비공개 원문 자료(`cheongla_private.mbti_legacy_catalog`)
-   - 청라 수정 이력
-5. 청재영어 콘텐츠: 소스와 DB를 아직 확인하지 못했다.
-   - 같은 형식의 `p_items`에 `source: 'cheongjae'`, `source_ref: 'cheongjae:<원본 식별자>'`를 넣어 가져온다.
-   - 청라와 같은 유형이 이미 있으면 `conflict`로 보고되고 덮어쓰지 않는다. 원장이 내용을 비교해 수동으로 합친다.
-6. 청라앱과 청재영어앱의 MBTI 메뉴는 이번 단계에서 삭제하지 않는다.
+`docs/MBTI_MIGRATION.md`를 따른다 (C1, 내보내기 SQL v2와 검증 도구).
+
+- `type`·`group`·`introduction`·`parent`·`operation`의 content는 청라 현행 문서 JSON `{title, frontmatter, curriculum, source, sections:[{id,title,body}]}`이다.
+  - 화면은 `sections`를 순서대로 표시하고 출력한다.
+  - 본문에는 `| … |` 표가 포함될 수 있다.
+- `operation` slug는 MBTI 4글자 또는 NF·NT·SJ·SP다(마이그레이션 `20261217090000`).
 
 ## 5. 테스트용 가상 데이터
 
@@ -220,3 +233,64 @@ db.rpc('edu_admin_import_mbti', { p_items: [...] })      // 아래 "이전 절�
 - 쓰기는 원장만(`edu_admin_require`) 할 수 있다. 이메일이나 사용자 메타데이터로는 판단하지 않는다.
 - 자동화 등록은 service_role만 할 수 있고, 결과는 언제나 초안이다.
 - 기존 RLS, `delete_my_account`, ICHEONG ONE ID, SSO 함수는 바꾸지 않았다.
+
+## 7. 학습자료 보관함 (C4)
+
+마이그레이션 `20261217120000_edu_management_api.sql`. 테이블 직접 접근은 불가하고 RPC만 쓴다.
+
+- 분류 `category`: `admissions`(입시) · `study`(학습법) · `exam`(시험 대비) · `mbti` · `parent`(학부모) · `etc`
+- 공개 범위 `audience`: `public`(비로그인 포함) · `members`(로그인 회원)
+- 상태: `draft` → `published`, 휴지통은 `trashed`. 저장하면 항상 초안이 된다(게시 중이면 게시 해제). 휴지통에서 복원해도 초안이 된다.
+
+```js
+// 공개 (anon·authenticated)
+db.rpc('edu_public_list_materials', { p_category: null|'study', p_query: null|'검색어', p_limit: 20, p_offset: 0 })
+// → {records:[{id, category, title, body, source_title, source_url, attachments, audience, published_at, updated_at}], has_more}
+db.rpc('edu_public_get_material', { p_id })          // 없거나 볼 수 없으면 P0002 not_found
+
+// 원장
+db.rpc('edu_admin_list_materials', { p_state: null|'draft'|'published'|'trashed', p_category, p_limit, p_offset })
+// null 이면 휴지통을 뺀 전체. record 에 state, version, created_at, trashed_at 추가
+db.rpc('edu_admin_save_material', { p_id: null, p_values: {category, title, body?, source_title?, source_url?, audience?}, p_expected_version: null })
+db.rpc('edu_admin_save_material', { p_id, p_values: {...바꿀 키만, attachments?}, p_expected_version })
+// → {status, record, removed_files?: ['materials/<id>/old.pdf']}  빠진 첨부 경로 → 화면이 Storage 에서 지운다
+db.rpc('edu_admin_material_action', { p_id, p_action: 'publish'|'unpublish'|'trash'|'restore'|'purge', p_expected_version })
+// purge(휴지통에서만) → {status, purged: true, files: [경로]}  → 화면이 Storage 에서 지운다
+db.rpc('edu_admin_material_history', { p_id, p_limit: 20 })  // → {records:[{id, action, actor, before, after, created_at}]}
+```
+
+첨부 파일:
+- 비공개 버킷 `edu-materials`. 20MB 이하, 10개까지.
+- 허용 형식: pdf, png, jpeg, webp, docx, xlsx, pptx, hwp, hwpx, txt.
+- 순서:
+  1. 새 자료를 저장해 `id`를 받는다.
+  2. `storage.from('edu-materials').upload('materials/<id>/<영문·숫자 파일명>', file)`로 올린다.
+  3. `p_values.attachments = [{path, name(표시 이름), size, mime}]`로 다시 저장한다.
+- 받기는 `createSignedUrl(path, 300)`로 한다. 공개 URL은 없다. 읽을 수 있는 파일은 게시된 자료에 연결된 파일 중 공개 범위가 맞는 것만이다. 원장은 모든 파일을 읽을 수 있다.
+- 업로드·교체·삭제는 원장만 할 수 있다(Storage 정책).
+
+## 8. 회원 관리 (C4, 원장 전용)
+
+```js
+db.rpc('edu_admin_list_members', { p_query: null|'이름 또는 이메일 일부', p_limit: 20, p_offset: 0 })
+// → {records:[{user_id, email_masked:'al***@ex***.com', display_name, joined_at, last_sign_in_at,
+//              status:'active'|'unverified'|'suspended', is_admin, active_sessions, exam_count, target_count}], has_more}
+db.rpc('edu_admin_member_action', { p_user_id, p_action: 'sign_out_all' })   // → {status, sessions_ended}
+db.rpc('edu_admin_list_audit', { p_limit: 20, p_offset: 0 })
+// → {records:[{id, action:'member_sign_out_all', actor, target, detail, created_at}], has_more}
+```
+- 이메일은 서버에서 가린 값만 돌려준다. 비밀번호·토큰·성적 내용은 돌려주지 않는다. 성적과 목표는 건수만 준다.
+- 계정 관리는 "모든 기기 로그아웃" 하나뿐이다. 원장 계정은 대상이 될 수 없다(`22023 admin_target`). 작업은 기록이 남는다.
+  - 일반 회원 화면은 이미 받은 토큰이 만료될 때(최대 1시간)까지 유지될 수 있다. 다시 로그인할 때 비밀번호가 필요하다.
+- 정지·삭제·이메일 변경은 이 API에 없다. 필요하면 Supabase 대시보드를 쓴다. 회원 본인 탈퇴는 기존 `delete_my_account`를 그대로 쓴다.
+
+## 9. 운영 통계 (C4, 원장 전용)
+
+```js
+db.rpc('edu_admin_stats')
+// → {generated_at, members:{total, verified, new_7d, new_30d}, admissions:{universities, programs, sources, drafts},
+//    briefings:{published, drafts}, materials:{published, public, drafts}, mbti:{published, drafts}, notices:{published},
+//    records:{exams, members_with_exams}, briefing_ingest:{last_status, last_at}|null,
+//    unavailable:['visitors','service_uptime','app_version','error_rate']}
+```
+- DB에서 실제로 센 값만 돌려준다. `unavailable`에 든 항목은 화면에 '미연동'으로 표시한다. 수치를 만들어 넣지 않는다.

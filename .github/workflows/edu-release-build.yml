@@ -37,6 +37,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts
+      - run: bash scripts/ci/browser-apt-sources.sh
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:browser
       - run: SSO_BROWSER=${{ matrix.browser }} node tests/sso-browser.cjs

@@ -11,6 +11,8 @@
 #  9) 빈 DB에 전체 마이그레이션 적용 → 통합 관리자 중앙 세션 확인 테스트
 # 10) 자동 로그인(SSO)
 # 11) 출시 준비 서버: 입시 DB·브리핑·목표 대학·MBTI, 동시 요청
+# 12) MBTI 콘텐츠 이전: 청라 모형 내보내기 → 검증 도구 → 가져오기 (node 필요)
+# 13) 공식 입시자료 일괄 등록: CSV 변환 → 미리보기 → 적용 → 재실행 → 충돌 → 오류 시 전체 취소 (node 필요)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/.."
 db="${EDU_TEST_DB:-edu_baseline_test}"
@@ -84,5 +86,26 @@ fresh; psql_q < "$baseline"
 for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/release_backend_test.sql"
 bash "$here/concurrent_release_test.sh" "$db"
+
+echo "== 12. MBTI 콘텐츠 이전 (합성 문서)"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+bash "$here/mbti_migration_e2e.sh" "$db"
+
+echo "== 13. 공식 입시자료 일괄 등록 (합성 자료)"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+bash "$here/admissions_import_e2e.sh" "$db"
+
+echo "== 14. 주간 브리핑 자동화 수신"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/briefing_ingest_test.sql"
+bash "$here/concurrent_ingest_test.sh" "$db"
+
+echo "== 15. 학습자료·회원 관리·운영 통계"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/management_api_test.sql"
+
+echo "== 16. 최종 DB 권한 점검"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/security_audit_test.sql"
 dropdb "$db"
 echo "== 모든 테스트 통과"
