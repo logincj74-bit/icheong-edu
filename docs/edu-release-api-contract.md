@@ -233,3 +233,64 @@ db.rpc('edu_admin_import_mbti', { p_items: [...] })      // 아래 "이전 절�
 - 쓰기는 원장만(`edu_admin_require`) 할 수 있다. 이메일이나 사용자 메타데이터로는 판단하지 않는다.
 - 자동화 등록은 service_role만 할 수 있고, 결과는 언제나 초안이다.
 - 기존 RLS, `delete_my_account`, ICHEONG ONE ID, SSO 함수는 바꾸지 않았다.
+
+## 7. 학습자료 보관함 (C4)
+
+마이그레이션 `20261217120000_edu_management_api.sql`. 테이블 직접 접근은 불가하고 RPC만 쓴다.
+
+- 분류 `category`: `admissions`(입시) · `study`(학습법) · `exam`(시험 대비) · `mbti` · `parent`(학부모) · `etc`
+- 공개 범위 `audience`: `public`(비로그인 포함) · `members`(로그인 회원)
+- 상태: `draft` → `published`, 휴지통은 `trashed`. 저장하면 항상 초안이 된다(게시 중이면 게시 해제). 휴지통에서 복원해도 초안이 된다.
+
+```js
+// 공개 (anon·authenticated)
+db.rpc('edu_public_list_materials', { p_category: null|'study', p_query: null|'검색어', p_limit: 20, p_offset: 0 })
+// → {records:[{id, category, title, body, source_title, source_url, attachments, audience, published_at, updated_at}], has_more}
+db.rpc('edu_public_get_material', { p_id })          // 없거나 볼 수 없으면 P0002 not_found
+
+// 원장
+db.rpc('edu_admin_list_materials', { p_state: null|'draft'|'published'|'trashed', p_category, p_limit, p_offset })
+// null 이면 휴지통을 뺀 전체. record 에 state, version, created_at, trashed_at 추가
+db.rpc('edu_admin_save_material', { p_id: null, p_values: {category, title, body?, source_title?, source_url?, audience?}, p_expected_version: null })
+db.rpc('edu_admin_save_material', { p_id, p_values: {...바꿀 키만, attachments?}, p_expected_version })
+// → {status, record, removed_files?: ['materials/<id>/old.pdf']}  빠진 첨부 경로 → 화면이 Storage 에서 지운다
+db.rpc('edu_admin_material_action', { p_id, p_action: 'publish'|'unpublish'|'trash'|'restore'|'purge', p_expected_version })
+// purge(휴지통에서만) → {status, purged: true, files: [경로]}  → 화면이 Storage 에서 지운다
+db.rpc('edu_admin_material_history', { p_id, p_limit: 20 })  // → {records:[{id, action, actor, before, after, created_at}]}
+```
+
+첨부 파일:
+- 비공개 버킷 `edu-materials`. 20MB 이하, 10개까지.
+- 허용 형식: pdf, png, jpeg, webp, docx, xlsx, pptx, hwp, hwpx, txt.
+- 순서:
+  1. 새 자료를 저장해 `id`를 받는다.
+  2. `storage.from('edu-materials').upload('materials/<id>/<영문·숫자 파일명>', file)`로 올린다.
+  3. `p_values.attachments = [{path, name(표시 이름), size, mime}]`로 다시 저장한다.
+- 받기는 `createSignedUrl(path, 300)`로 한다. 공개 URL은 없다. 읽을 수 있는 파일은 게시된 자료에 연결된 파일 중 공개 범위가 맞는 것만이다. 원장은 모든 파일을 읽을 수 있다.
+- 업로드·교체·삭제는 원장만 할 수 있다(Storage 정책).
+
+## 8. 회원 관리 (C4, 원장 전용)
+
+```js
+db.rpc('edu_admin_list_members', { p_query: null|'이름 또는 이메일 일부', p_limit: 20, p_offset: 0 })
+// → {records:[{user_id, email_masked:'al***@ex***.com', display_name, joined_at, last_sign_in_at,
+//              status:'active'|'unverified'|'suspended', is_admin, active_sessions, exam_count, target_count}], has_more}
+db.rpc('edu_admin_member_action', { p_user_id, p_action: 'sign_out_all' })   // → {status, sessions_ended}
+db.rpc('edu_admin_list_audit', { p_limit: 20, p_offset: 0 })
+// → {records:[{id, action:'member_sign_out_all', actor, target, detail, created_at}], has_more}
+```
+- 이메일은 서버에서 가린 값만 돌려준다. 비밀번호·토큰·성적 내용은 돌려주지 않는다. 성적과 목표는 건수만 준다.
+- 계정 관리는 "모든 기기 로그아웃" 하나뿐이다. 원장 계정은 대상이 될 수 없다(`22023 admin_target`). 작업은 기록이 남는다.
+  - 일반 회원 화면은 이미 받은 토큰이 만료될 때(최대 1시간)까지 유지될 수 있다. 다시 로그인할 때 비밀번호가 필요하다.
+- 정지·삭제·이메일 변경은 이 API에 없다. 필요하면 Supabase 대시보드를 쓴다. 회원 본인 탈퇴는 기존 `delete_my_account`를 그대로 쓴다.
+
+## 9. 운영 통계 (C4, 원장 전용)
+
+```js
+db.rpc('edu_admin_stats')
+// → {generated_at, members:{total, verified, new_7d, new_30d}, admissions:{universities, programs, sources, drafts},
+//    briefings:{published, drafts}, materials:{published, public, drafts}, mbti:{published, drafts}, notices:{published},
+//    records:{exams, members_with_exams}, briefing_ingest:{last_status, last_at}|null,
+//    unavailable:['visitors','service_uptime','app_version','error_rate']}
+```
+- DB에서 실제로 센 값만 돌려준다. `unavailable`에 든 항목은 화면에 '미연동'으로 표시한다. 수치를 만들어 넣지 않는다.

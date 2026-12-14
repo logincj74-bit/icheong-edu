@@ -77,6 +77,14 @@
       "config": [
         "search_path=\"\""
       ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_audit(p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 100);\n  v_rows  jsonb;\nbegin\n  perform public.edu_admin_require();\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by g.id desc) ord, jsonb_build_object('id', g.id, 'action', g.action,\n      'actor', case when g.actor_id is null then null else public.edu_admin_member_label(g.actor_id) end,\n      'target', case when g.target_id is null then '\ud0c8\ud1f4\ud55c \ud68c\uc6d0' else public.edu_admin_member_label(g.target_id) end,\n      'detail', g.detail, 'created_at', g.created_at) r\n    from public.edu_admin_audit_log g order by g.id desc\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;\n$function$\n",
+      "name": "edu_admin_list_audit",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_briefings(p_state text, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 50);\n  v_rows  jsonb;\nbegin\n  perform public.edu_admin_require();\n  if p_state is null or p_state not in ('draft', 'published', 'trashed') then\n    raise exception using errcode = '22023', message = 'invalid_state';\n  end if;\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by b.week_start desc, b.id) ord, public.edu_briefing_record(b) r\n    from public.edu_briefings b\n    where case p_state when 'published' then b.published\n                       when 'trashed' then b.trashed_at is not null\n                       else not b.published and b.trashed_at is null end\n    order by b.week_start desc, b.id\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;\n$function$\n",
       "name": "edu_admin_list_briefings",
       "security_definer": true
@@ -93,8 +101,24 @@
       "config": [
         "search_path=\"\""
       ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_materials(p_state text, p_category text, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 100);\n  v_rows  jsonb;\nbegin\n  perform public.edu_admin_require();\n  if p_state is not null and p_state not in ('draft', 'published', 'trashed') then\n    raise exception using errcode = '22023', message = 'invalid_state';\n  end if;\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by m.updated_at desc, m.id) ord, public.edu_material_record(m, true) r\n    from public.edu_materials m\n    where (p_state is null and m.state <> 'trashed' or m.state = p_state)\n      and (p_category is null or m.category = p_category)\n    order by m.updated_at desc, m.id\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;\n$function$\n",
+      "name": "edu_admin_list_materials",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_mbti(p_state text, p_kind text, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 50), 1), 100);\n  v_rows  jsonb;\nbegin\n  perform public.edu_admin_require();\n  if p_state is null or p_state not in ('draft', 'published', 'trashed') then\n    raise exception using errcode = '22023', message = 'invalid_state';\n  end if;\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by m.kind, m.sort_order, m.slug, m.id) ord, public.edu_mbti_record(m, true) r\n    from public.edu_mbti_contents m\n    where m.state = p_state and (p_kind is null or m.kind = p_kind)\n    order by m.kind, m.sort_order, m.slug, m.id\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;\n$function$\n",
       "name": "edu_admin_list_mbti",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_members(p_query text, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 100);\n  v_q     text := lower(nullif(btrim(coalesce(p_query, '')), ''));\n  v_rows  jsonb;\nbegin\n  perform public.edu_admin_require();\n  if v_q is not null and char_length(v_q) > 100 then raise exception using errcode = '22023', message = 'invalid_query'; end if;\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by u.created_at desc, u.id) ord, jsonb_build_object(\n      'user_id', u.id, 'email_masked', public.edu_mask_email(u.email), 'display_name', p.display_name,\n      'joined_at', u.created_at, 'last_sign_in_at', u.last_sign_in_at,\n      'status', case when u.banned_until is not null and u.banned_until > now() then 'suspended'\n                     when u.email_confirmed_at is null then 'unverified' else 'active' end,\n      'is_admin', exists (select 1 from public.edu_admins a where a.user_id = u.id),\n      'active_sessions', (select count(*) from auth.sessions s where s.user_id = u.id),\n      'exam_count', (select count(*) from public.edu_exams e where e.user_id = u.id),\n      'target_count', (select count(*) from public.edu_target_universities t where t.user_id = u.id)) r\n    from auth.users u left join public.edu_profiles p on p.user_id = u.id\n    where u.deleted_at is null and not coalesce(u.is_anonymous, false)\n      and (v_q is null or strpos(lower(coalesce(p.display_name, '')), v_q) > 0 or strpos(lower(coalesce(u.email, '')), v_q) > 0)\n    order by u.created_at desc, u.id\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;\n$function$\n",
+      "name": "edu_admin_list_members",
       "security_definer": true
     },
     {
@@ -117,6 +141,22 @@
       "config": [
         "search_path=\"\""
       ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_material_action(p_id uuid, p_action text, p_expected_version bigint)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_uid uuid := public.edu_admin_require();\n  m     public.edu_materials%rowtype;\n  old   public.edu_materials%rowtype;\nbegin\n  if p_action is null or p_action not in ('publish', 'unpublish', 'trash', 'restore', 'purge') then\n    raise exception using errcode = '22023', message = 'invalid_action';\n  end if;\n  if p_expected_version is null then raise exception using errcode = '22023', message = 'version_required'; end if;\n  select * into old from public.edu_materials where id = p_id for update;\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  if old.version <> p_expected_version then\n    raise exception using errcode = '40001', message = 'version_conflict', hint = '\ubaa9\ub85d\uc744 \uc0c8\ub85c\uace0\uce68\ud574 \uc8fc\uc138\uc694.';\n  end if;\n  if not ((p_action = 'publish' and old.state = 'draft') or (p_action = 'unpublish' and old.state = 'published')\n       or (p_action = 'trash' and old.state in ('draft', 'published'))\n       or (p_action in ('restore', 'purge') and old.state = 'trashed')) then\n    raise exception using errcode = '22023', message = 'invalid_transition', detail = old.state || ' -> ' || p_action;\n  end if;\n  if p_action = 'purge' then\n    delete from public.edu_materials where id = p_id;\n    -- \uc6d0\uc7a5 \ud654\uba74\uc774 \uc774 \uacbd\ub85c\ub4e4\uc744 Storage(edu-materials)\uc5d0\uc11c \uc9c0\uc6b4\ub2e4.\n    return jsonb_build_object('status', 'ok', 'purged', true,\n      'files', coalesce((select jsonb_agg(a->'path') from jsonb_array_elements(old.attachments) a), '[]'));\n  end if;\n  update public.edu_materials set\n    state = case p_action when 'publish' then 'published' when 'trash' then 'trashed' else 'draft' end,\n    published_at = case when p_action = 'publish' then now() end,\n    trashed_at = case when p_action = 'trash' then now() end,\n    version = version + 1, updated_at = now()\n  where id = p_id returning * into m;\n  insert into public.edu_material_history(material_id, action, actor_id, before_row, after_row)\n    values (m.id, p_action, v_uid, to_jsonb(old), to_jsonb(m));\n  return jsonb_build_object('status', 'ok', 'record', public.edu_material_record(m, true));\nend;\n$function$\n",
+      "name": "edu_admin_material_action",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_material_history(p_id uuid, p_limit integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return jsonb_build_object('records', coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'action', h.action,\n      'actor', case when h.actor_id is null then null else public.edu_admin_member_label(h.actor_id) end,\n      'before', h.before_row, 'after', h.after_row, 'created_at', h.created_at) order by h.id desc)\n    from (select * from public.edu_material_history where material_id = p_id order by id desc\n          limit least(greatest(coalesce(p_limit, 20), 1), 100)) h), '[]'::jsonb));\nend;\n$function$\n",
+      "name": "edu_admin_material_history",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_admin_mbti_action(p_id uuid, p_action text, p_expected_version bigint)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_uid uuid := public.edu_admin_require();\n  m     public.edu_mbti_contents%rowtype;\n  old   public.edu_mbti_contents%rowtype;\nbegin\n  if p_action not in ('publish', 'unpublish', 'trash', 'restore', 'purge') then\n    raise exception using errcode = '22023', message = 'invalid_action';\n  end if;\n  if p_expected_version is null then raise exception using errcode = '22023', message = 'version_required'; end if;\n  select * into old from public.edu_mbti_contents where id = p_id for update;\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  if old.version <> p_expected_version then\n    raise exception using errcode = '40001', message = 'version_conflict', hint = '\ubaa9\ub85d\uc744 \uc0c8\ub85c\uace0\uce68\ud574 \uc8fc\uc138\uc694.';\n  end if;\n  if not ((p_action = 'publish' and old.state = 'draft') or (p_action = 'unpublish' and old.state = 'published')\n       or (p_action = 'trash' and old.state in ('draft', 'published'))\n       or (p_action in ('restore', 'purge') and old.state = 'trashed')) then\n    raise exception using errcode = '22023', message = 'invalid_transition', detail = old.state || ' -> ' || p_action;\n  end if;\n  if p_action = 'purge' then\n    delete from public.edu_mbti_contents where id = p_id;\n    return jsonb_build_object('status', 'ok', 'purged', true);\n  end if;\n  begin\n    update public.edu_mbti_contents set\n      state = case p_action when 'publish' then 'published' when 'trash' then 'trashed' else 'draft' end,\n      published_at = case when p_action = 'publish' then now() else null end,\n      version = version + 1, updated_at = now()\n    where id = p_id returning * into m;\n  exception when unique_violation then\n    raise exception using errcode = '23505', message = 'duplicate',\n      hint = '\uac19\uc740 \uc885\ub958\u00b7\uc8fc\uc18c(slug)\uc758 \ucf58\ud150\uce20\uac00 \uc774\ubbf8 \uc788\uc2b5\ub2c8\ub2e4. \uae30\uc874 \ucf58\ud150\uce20\ub97c \uc815\ub9ac\ud55c \ub4a4 \ubcf5\uc6d0\ud574 \uc8fc\uc138\uc694.';\n  end;\n  insert into public.edu_mbti_content_history(content_id, action, actor_id, before_row, after_row)\n    values (m.id, p_action, v_uid, to_jsonb(old), to_jsonb(m));\n  return jsonb_build_object('status', 'ok', 'record', public.edu_mbti_record(m, true));\nend;\n$function$\n",
       "name": "edu_admin_mbti_action",
       "security_definer": true
@@ -127,6 +167,14 @@
       ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_admin_mbti_history(p_id uuid, p_limit integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return jsonb_build_object('records', coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'action', h.action,\n      'actor', public.edu_admin_member_label(h.actor_id), 'before', h.before_row, 'after', h.after_row,\n      'created_at', h.created_at) order by h.id desc)\n    from (select * from public.edu_mbti_content_history where content_id = p_id order by id desc\n          limit least(greatest(coalesce(p_limit, 20), 1), 100)) h), '[]'::jsonb));\nend;\n$function$\n",
       "name": "edu_admin_mbti_history",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_member_action(p_user_id uuid, p_action text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_uid uuid := public.edu_admin_require();\n  v_n   integer;\nbegin\n  if p_action is distinct from 'sign_out_all' then raise exception using errcode = '22023', message = 'invalid_action'; end if;\n  if not exists (select 1 from auth.users where id = p_user_id and deleted_at is null) then\n    raise exception using errcode = 'P0002', message = 'not_found';\n  end if;\n  if exists (select 1 from public.edu_admins where user_id = p_user_id) then\n    raise exception using errcode = '22023', message = 'admin_target', hint = '\uc6d0\uc7a5 \uacc4\uc815\uc740 ICHEONG ONE ID \uacc4\uc815 \uc124\uc815\uc5d0\uc11c \uad00\ub9ac\ud569\ub2c8\ub2e4.';\n  end if;\n  delete from auth.sessions where user_id = p_user_id;\n  get diagnostics v_n = row_count;\n  insert into public.edu_admin_audit_log(actor_id, action, target_id, detail)\n    values (v_uid, 'member_sign_out_all', p_user_id, jsonb_build_object('sessions', v_n));\n  return jsonb_build_object('status', 'ok', 'sessions_ended', v_n);\nend;\n$function$\n",
+      "name": "edu_admin_member_action",
       "security_definer": true
     },
     {
@@ -189,6 +237,14 @@
       "config": [
         "search_path=\"\""
       ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_save_material(p_id uuid, p_values jsonb, p_expected_version bigint)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_uid uuid := public.edu_admin_require();\n  m     public.edu_materials%rowtype;\n  old   public.edu_materials%rowtype;\nbegin\n  if jsonb_typeof(p_values) is distinct from 'object' then raise exception using errcode = '22023', message = 'invalid_values'; end if;\n  if p_id is null then\n    perform public.edu_material_check(p_values, null);\n    insert into public.edu_materials(category, title, body, source_title, source_url, audience, created_by)\n      values (p_values->>'category', btrim(coalesce(p_values->>'title', '')), coalesce(p_values->>'body', ''),\n              nullif(btrim(coalesce(p_values->>'source_title', '')), ''), nullif(btrim(coalesce(p_values->>'source_url', '')), ''),\n              coalesce(p_values->>'audience', 'members'), v_uid)\n      returning * into m;\n    insert into public.edu_material_history(material_id, action, actor_id, after_row) values (m.id, 'create', v_uid, to_jsonb(m));\n    return jsonb_build_object('status', 'ok', 'record', public.edu_material_record(m, true));\n  end if;\n  if p_expected_version is null then raise exception using errcode = '22023', message = 'version_required'; end if;\n  select * into old from public.edu_materials where id = p_id for update;\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  if old.version <> p_expected_version then\n    raise exception using errcode = '40001', message = 'version_conflict', hint = '\ub2e4\ub978 \uae30\uae30\uc5d0\uc11c \ubc14\ub00c\uc5c8\uc2b5\ub2c8\ub2e4. \uc0c8\ub85c\uace0\uce68\ud574 \uc8fc\uc138\uc694.';\n  end if;\n  if old.state = 'trashed' then raise exception using errcode = '22023', message = 'invalid_transition', detail = 'trashed'; end if;\n  perform public.edu_material_check(p_values, p_id);\n  update public.edu_materials set\n    category = coalesce(p_values->>'category', category),\n    title = case when p_values ? 'title' then btrim(coalesce(p_values->>'title', '')) else title end,\n    body = case when p_values ? 'body' then coalesce(p_values->>'body', '') else body end,\n    source_title = case when p_values ? 'source_title' then nullif(btrim(coalesce(p_values->>'source_title', '')), '') else source_title end,\n    source_url = case when p_values ? 'source_url' then nullif(btrim(coalesce(p_values->>'source_url', '')), '') else source_url end,\n    attachments = case when p_values ? 'attachments' then p_values->'attachments' else attachments end,\n    audience = coalesce(p_values->>'audience', audience),\n    state = 'draft', published_at = null, version = version + 1, updated_at = now()\n  where id = p_id returning * into m;\n  insert into public.edu_material_history(material_id, action, actor_id, before_row, after_row)\n    values (m.id, 'update', v_uid, to_jsonb(old), to_jsonb(m));\n  return jsonb_build_object('status', 'ok', 'record', public.edu_material_record(m, true),\n    'removed_files', coalesce((select jsonb_agg(o->'path') from jsonb_array_elements(old.attachments) o\n                               where not m.attachments @> jsonb_build_array(jsonb_build_object('path', o->>'path'))), '[]'));\nend;\n$function$\n",
+      "name": "edu_admin_save_material",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_admin_save_mbti(p_id uuid, p_values jsonb, p_expected_version bigint)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_uid uuid := public.edu_admin_require();\n  m     public.edu_mbti_contents%rowtype;\n  old   public.edu_mbti_contents%rowtype;\n  v_aud text;\nbegin\n  perform public.edu_mbti_check(p_values);\n  v_aud := case when p_values->>'kind' = 'operation' then 'admin' else coalesce(p_values->>'audience', 'members') end;\n  begin\n    if p_id is null then\n      if p_expected_version is not null then raise exception using errcode = '22023', message = 'version_not_allowed'; end if;\n      insert into public.edu_mbti_contents(kind, slug, title, content, audience, sort_order, source)\n        values (p_values->>'kind', btrim(p_values->>'slug'), btrim(p_values->>'title'), p_values->'content', v_aud,\n                coalesce((p_values->>'sort_order')::integer, 0), 'edu')\n        returning * into m;\n      insert into public.edu_mbti_content_history(content_id, action, actor_id, after_row)\n        values (m.id, 'create', v_uid, to_jsonb(m));\n    else\n      if p_expected_version is null then raise exception using errcode = '22023', message = 'version_required'; end if;\n      select * into old from public.edu_mbti_contents where id = p_id for update;\n      if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n      if old.version <> p_expected_version then\n        raise exception using errcode = '40001', message = 'version_conflict',\n          hint = '\ub2e4\ub978 \uae30\uae30\uc5d0\uc11c \uba3c\uc800 \uc218\uc815\ub418\uc5c8\uc2b5\ub2c8\ub2e4. \uc791\uc131\ud55c \ub0b4\uc6a9\uc744 \ubcf5\uc0ac\ud574 \ub454 \ub4a4 \uc0c8\ub85c\uace0\uce68\ud574 \uc8fc\uc138\uc694.';\n      end if;\n      if old.state = 'trashed' then\n        raise exception using errcode = '22023', message = 'record_trashed', hint = '\ud734\uc9c0\ud1b5\uc758 \ucf58\ud150\uce20\ub294 \ubcf5\uc6d0\ud55c \ub4a4 \uc218\uc815\ud574 \uc8fc\uc138\uc694.';\n      end if;\n      update public.edu_mbti_contents set kind = p_values->>'kind', slug = btrim(p_values->>'slug'),\n        title = btrim(p_values->>'title'), content = p_values->'content', audience = v_aud,\n        sort_order = coalesce((p_values->>'sort_order')::integer, 0),\n        state = 'draft', published_at = null, version = version + 1, updated_at = now()\n      where id = p_id returning * into m;\n      insert into public.edu_mbti_content_history(content_id, action, actor_id, before_row, after_row)\n        values (m.id, 'save', v_uid, to_jsonb(old), to_jsonb(m));\n    end if;\n  exception\n    when unique_violation then\n      raise exception using errcode = '23505', message = 'duplicate', hint = '\uac19\uc740 \uc885\ub958\u00b7\uc8fc\uc18c(slug)\uc758 \ucf58\ud150\uce20\uac00 \uc774\ubbf8 \uc788\uc2b5\ub2c8\ub2e4.';\n    when not_null_violation then\n      raise exception using errcode = '23514', message = 'required_value', detail = sqlerrm;\n  end;\n  return jsonb_build_object('status', 'ok', 'record', public.edu_mbti_record(m, true));\nend;\n$function$\n",
       "name": "edu_admin_save_mbti",
       "security_definer": true
@@ -199,6 +255,14 @@
       ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_admin_save_notice(p_id uuid, p_title text, p_body text, p_is_pinned boolean, p_expected_version bigint)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_title text := btrim(p_title);\n  n       public.edu_notices%rowtype;\nbegin\n  perform public.edu_admin_require();\n  if v_title is null or p_body is null then\n    raise exception using errcode = '23514', message = 'title_body_required', hint = '\uc81c\ubaa9\uacfc \ubcf8\ubb38\uc744 \uc785\ub825\ud574 \uc8fc\uc138\uc694.';\n  end if;\n\n  if p_id is null then\n    if p_expected_version is not null then\n      raise exception using errcode = '22023', message = 'version_not_allowed';\n    end if;\n    insert into public.edu_notices(title, body, is_pinned, state)\n      values (v_title, p_body, coalesce(p_is_pinned, false), 'draft')\n      returning * into n;\n  else\n    if p_expected_version is null then\n      raise exception using errcode = '22023', message = 'version_required';\n    end if;\n    select * into n from public.edu_notices where id = p_id for update;\n    if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n    if n.version <> p_expected_version then\n      raise exception using errcode = '40001', message = 'version_conflict',\n        hint = '\ub2e4\ub978 \uae30\uae30\uc5d0\uc11c \uba3c\uc800 \uc218\uc815\ub418\uc5c8\uc2b5\ub2c8\ub2e4. \ubaa9\ub85d\uc744 \uc0c8\ub85c\uace0\uce68\ud55c \ub4a4 \ub2e4\uc2dc \uc800\uc7a5\ud574 \uc8fc\uc138\uc694.';\n    end if;\n    if n.state = 'trashed' then\n      raise exception using errcode = '22023', message = 'notice_trashed', hint = '\ud734\uc9c0\ud1b5\uc758 \uacf5\uc9c0\ub294 \ubcf5\uc6d0\ud55c \ub4a4 \uc218\uc815\ud574 \uc8fc\uc138\uc694.';\n    end if;\n    update public.edu_notices set\n      title = v_title, body = p_body, is_pinned = coalesce(p_is_pinned, false),\n      state = 'draft', published_at = null, version = version + 1, updated_at = now()\n    where id = p_id\n    returning * into n;\n  end if;\n  return jsonb_build_object('status', 'ok', 'record', public.edu_notice_admin_record(n));\nend;\n$function$\n",
       "name": "edu_admin_save_notice",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_stats()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return jsonb_build_object(\n    'generated_at', now(),\n    'members', (select jsonb_build_object(\n        'total', count(*),\n        'verified', count(*) filter (where email_confirmed_at is not null),\n        'new_7d', count(*) filter (where created_at >= now() - interval '7 days'),\n        'new_30d', count(*) filter (where created_at >= now() - interval '30 days'))\n      from auth.users where deleted_at is null and not coalesce(is_anonymous, false)),\n    'admissions', jsonb_build_object(\n        'universities', (select count(*) from public.edu_universities),\n        'programs', (select count(*) from public.edu_admission_programs where state = 'published'),\n        'sources', (select count(*) from public.edu_admission_sources where published),\n        'drafts', (select count(*) from public.edu_admission_programs where state = 'draft')),\n    'briefings', (select jsonb_build_object('published', count(*) filter (where published and trashed_at is null),\n        'drafts', count(*) filter (where not published and trashed_at is null)) from public.edu_briefings),\n    'materials', (select jsonb_build_object('published', count(*) filter (where state = 'published'),\n        'public', count(*) filter (where state = 'published' and audience = 'public'),\n        'drafts', count(*) filter (where state = 'draft')) from public.edu_materials),\n    'mbti', (select jsonb_build_object('published', count(*) filter (where state = 'published'),\n        'drafts', count(*) filter (where state = 'draft')) from public.edu_mbti_contents),\n    'notices', (select jsonb_build_object('published', count(*) filter (where state = 'published')) from public.edu_notices),\n    'records', jsonb_build_object('exams', (select count(*) from public.edu_exams),\n        'members_with_exams', (select count(distinct user_id) from public.edu_exams)),\n    'briefing_ingest', (select jsonb_build_object('last_status', g.status, 'last_at', g.updated_at)\n        from public.edu_briefing_ingest_log g order by g.updated_at desc limit 1),\n    -- DB \ub85c \uc140 \uc218 \uc5c6\uc5b4 \uc81c\uacf5\ud558\uc9c0 \uc54a\ub294 \ud56d\ubaa9: \ud654\uba74\uc740 '\ubbf8\uc5f0\ub3d9'\uc73c\ub85c \ud45c\uc2dc\ud55c\ub2e4.\n    'unavailable', jsonb_build_array('visitors', 'service_uptime', 'app_version', 'error_rate'));\nend;\n$function$\n",
+      "name": "edu_admin_stats",
       "security_definer": true
     },
     {
@@ -277,6 +341,46 @@
       "config": [
         "search_path=\"\""
       ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_mask_email(p_email text)\n RETURNS text\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\n  select case when p_email is null or position('@' in p_email) = 0 then null else\n    left(split_part(p_email, '@', 1), least(2, greatest(char_length(split_part(p_email, '@', 1)) - 1, 1))) || '***@'\n    || left(split_part(p_email, '@', 2), 2) || '***'\n    || coalesce(substring(split_part(p_email, '@', 2) from '(\\.[^.]+)$'), '') end\n$function$\n",
+      "name": "edu_mask_email",
+      "security_definer": false
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_material_admin()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$ select public.edu_is_admin() $function$\n",
+      "name": "edu_material_admin",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_material_check(v jsonb, p_id uuid)\n RETURNS void\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\ndeclare a jsonb; v_paths text[] := '{}';\nbegin\n  perform public.edu_require_keys(v, array['category', 'title', 'body', 'source_title', 'source_url', 'attachments', 'audience']);\n  if v ? 'attachments' then\n    if jsonb_typeof(v->'attachments') <> 'array' or jsonb_array_length(v->'attachments') > 10 then\n      raise exception using errcode = '23514', message = 'invalid_attachments', hint = '\ucca8\ubd80\ub294 10\uac1c\uae4c\uc9c0\uc785\ub2c8\ub2e4.';\n    end if;\n    for a in select value from jsonb_array_elements(v->'attachments') loop\n      perform public.edu_require_keys(a, array['path', 'name', 'size', 'mime']);\n      if p_id is null\n         or coalesce(a->>'path', '') !~ ('^materials/' || p_id::text || '/[A-Za-z0-9][A-Za-z0-9._-]{0,119}$')\n         or char_length(btrim(coalesce(a->>'name', ''))) not between 1 and 200\n         or jsonb_typeof(a->'size') <> 'number' or (a->>'size')::numeric not between 1 and 20971520\n         or coalesce(a->>'mime', '') not in ('application/pdf', 'image/png', 'image/jpeg', 'image/webp',\n              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',\n              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',\n              'application/vnd.openxmlformats-officedocument.presentationml.presentation',\n              'application/x-hwp', 'application/haansofthwp', 'application/vnd.hancom.hwpx', 'text/plain')\n         or (a->>'path') = any(v_paths) then\n        raise exception using errcode = '23514', message = 'invalid_attachments',\n          hint = '\ucca8\ubd80\ub294 \uc800\uc7a5\ub41c \uc790\ub8cc\uc758 \uacbd\ub85c(materials/<\uc790\ub8cc id>/\ud30c\uc77c\uba85), \uc774\ub984, \ud06c\uae30(20MB \uc774\ud558), \ud5c8\uc6a9 \ud615\uc2dd\uc774 \ud544\uc694\ud569\ub2c8\ub2e4.';\n      end if;\n      v_paths := v_paths || (a->>'path');\n    end loop;\n  end if;\nend;\n$function$\n",
+      "name": "edu_material_check",
+      "security_definer": false
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_material_file_readable(p_name text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select public.edu_is_admin() or exists (\n    select 1 from public.edu_materials m\n    where m.state = 'published' and public.edu_mbti_can_read(m.audience)\n      and m.id::text = split_part(p_name, '/', 2)\n      and m.attachments @> jsonb_build_array(jsonb_build_object('path', p_name)))\n$function$\n",
+      "name": "edu_material_file_readable",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_material_record(m edu_materials, p_admin boolean)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select jsonb_build_object('id', m.id, 'category', m.category, 'title', m.title, 'body', m.body,\n    'source_title', m.source_title, 'source_url', m.source_url, 'attachments', m.attachments, 'audience', m.audience,\n    'published_at', m.published_at, 'updated_at', m.updated_at)\n  || case when p_admin then jsonb_build_object('state', m.state, 'version', m.version, 'created_at', m.created_at,\n       'trashed_at', m.trashed_at) else '{}'::jsonb end\n$function$\n",
+      "name": "edu_material_record",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_mbti_can_read(p_audience text)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n  select p_audience = 'public' or (p_audience = 'members' and (select auth.uid()) is not null)\n$function$\n",
       "name": "edu_mbti_can_read",
       "security_definer": false
@@ -325,8 +429,24 @@
       "config": [
         "search_path=\"\""
       ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_public_get_material(p_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare m public.edu_materials%rowtype;\nbegin\n  select * into m from public.edu_materials where id = p_id and state = 'published' and public.edu_mbti_can_read(audience);\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  return public.edu_material_record(m, false);\nend;\n$function$\n",
+      "name": "edu_public_get_material",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_public_get_mbti(p_kind text, p_slug text)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare m public.edu_mbti_contents%rowtype;\nbegin\n  select * into m from public.edu_mbti_contents\n    where kind = p_kind and slug = p_slug and state = 'published' and public.edu_mbti_can_read(audience);\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  return jsonb_build_object('record', public.edu_mbti_record(m, false));\nend;\n$function$\n",
       "name": "edu_public_get_mbti",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_public_list_materials(p_category text, p_query text, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 100);\n  v_q     text := nullif(btrim(coalesce(p_query, '')), '');\n  v_rows  jsonb;\nbegin\n  if v_q is not null and char_length(v_q) > 100 then raise exception using errcode = '22023', message = 'invalid_query'; end if;\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by m.published_at desc, m.id) ord, public.edu_material_record(m, false) r\n    from public.edu_materials m\n    where m.state = 'published' and public.edu_mbti_can_read(m.audience)\n      and (p_category is null or m.category = p_category)\n      and (v_q is null or strpos(lower(m.title || ' ' || m.body), lower(v_q)) > 0)\n    order by m.published_at desc, m.id\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;\n$function$\n",
+      "name": "edu_public_list_materials",
       "security_definer": true
     },
     {
@@ -485,6 +605,107 @@
   "missing_tables": null,
   "server_version": "(\ub85c\uceec \ud14c\uc2a4\ud2b8 DB\uc5d0\uc11c \uc0dd\uc131, \ube44\uad50 \uc81c\uc678)",
   "tables": {
+    "edu_admin_audit_log": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": null,
+          "generated": null,
+          "identity": "a",
+          "name": "id",
+          "not_null": true,
+          "type": "bigint"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "actor_id",
+          "not_null": false,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "action",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "target_id",
+          "not_null": false,
+          "type": "uuid"
+        },
+        {
+          "default": "'{}'::jsonb",
+          "generated": null,
+          "identity": null,
+          "name": "detail",
+          "not_null": true,
+          "type": "jsonb"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "CHECK ((action = 'member_sign_out_all'::text))",
+          "name": "edu_admin_audit_log_action_check",
+          "type": "c"
+        },
+        {
+          "def": "FOREIGN KEY (actor_id) REFERENCES auth.users(id) ON DELETE SET NULL",
+          "name": "edu_admin_audit_log_actor_fkey",
+          "type": "f"
+        },
+        {
+          "def": "PRIMARY KEY (id)",
+          "name": "edu_admin_audit_log_pkey",
+          "type": "p"
+        },
+        {
+          "def": "FOREIGN KEY (target_id) REFERENCES auth.users(id) ON DELETE SET NULL",
+          "name": "edu_admin_audit_log_target_fkey",
+          "type": "f"
+        }
+      ],
+      "grants": {
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_admin_audit_log_pkey ON public.edu_admin_audit_log USING btree (id)",
+          "name": "edu_admin_audit_log_pkey"
+        },
+        {
+          "def": "CREATE INDEX edu_admin_audit_log_recent_idx ON public.edu_admin_audit_log USING btree (id DESC)",
+          "name": "edu_admin_audit_log_recent_idx"
+        }
+      ],
+      "owner": "postgres",
+      "policies": null,
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
     "edu_admins": {
       "column_grants": null,
       "columns": [
@@ -1926,6 +2147,328 @@
           "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         }
       ],
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
+    "edu_material_history": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": null,
+          "generated": null,
+          "identity": "a",
+          "name": "id",
+          "not_null": true,
+          "type": "bigint"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "material_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "action",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "actor_id",
+          "not_null": false,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "before_row",
+          "not_null": false,
+          "type": "jsonb"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "after_row",
+          "not_null": true,
+          "type": "jsonb"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "CHECK ((action = ANY (ARRAY['create'::text, 'update'::text, 'publish'::text, 'unpublish'::text, 'trash'::text, 'restore'::text])))",
+          "name": "edu_material_history_action_check",
+          "type": "c"
+        },
+        {
+          "def": "FOREIGN KEY (actor_id) REFERENCES auth.users(id) ON DELETE SET NULL",
+          "name": "edu_material_history_actor_fkey",
+          "type": "f"
+        },
+        {
+          "def": "FOREIGN KEY (material_id) REFERENCES edu_materials(id) ON DELETE CASCADE",
+          "name": "edu_material_history_material_fkey",
+          "type": "f"
+        },
+        {
+          "def": "PRIMARY KEY (id)",
+          "name": "edu_material_history_pkey",
+          "type": "p"
+        }
+      ],
+      "grants": {
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE INDEX edu_material_history_material_idx ON public.edu_material_history USING btree (material_id, id DESC)",
+          "name": "edu_material_history_material_idx"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_material_history_pkey ON public.edu_material_history USING btree (id)",
+          "name": "edu_material_history_pkey"
+        }
+      ],
+      "owner": "postgres",
+      "policies": null,
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": null
+    },
+    "edu_materials": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": "gen_random_uuid()",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "category",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "title",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": "''::text",
+          "generated": null,
+          "identity": null,
+          "name": "body",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "source_title",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "source_url",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": "'[]'::jsonb",
+          "generated": null,
+          "identity": null,
+          "name": "attachments",
+          "not_null": true,
+          "type": "jsonb"
+        },
+        {
+          "default": "'members'::text",
+          "generated": null,
+          "identity": null,
+          "name": "audience",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": "'draft'::text",
+          "generated": null,
+          "identity": null,
+          "name": "state",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": "1",
+          "generated": null,
+          "identity": null,
+          "name": "version",
+          "not_null": true,
+          "type": "bigint"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "created_by",
+          "not_null": false,
+          "type": "uuid"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "updated_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "published_at",
+          "not_null": false,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "trashed_at",
+          "not_null": false,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "CHECK (((jsonb_typeof(attachments) = 'array'::text) AND (jsonb_array_length(attachments) <= 10)))",
+          "name": "edu_materials_attachments_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((audience = ANY (ARRAY['public'::text, 'members'::text])))",
+          "name": "edu_materials_audience_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((char_length(body) <= 50000))",
+          "name": "edu_materials_body_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((category = ANY (ARRAY['admissions'::text, 'study'::text, 'exam'::text, 'mbti'::text, 'parent'::text, 'etc'::text])))",
+          "name": "edu_materials_category_check",
+          "type": "c"
+        },
+        {
+          "def": "FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL",
+          "name": "edu_materials_created_by_fkey",
+          "type": "f"
+        },
+        {
+          "def": "PRIMARY KEY (id)",
+          "name": "edu_materials_pkey",
+          "type": "p"
+        },
+        {
+          "def": "CHECK (((state = 'published'::text) = (published_at IS NOT NULL)))",
+          "name": "edu_materials_published_at_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((((source_url IS NULL) OR ((source_url ~ '^https://'::text) AND (char_length(source_url) <= 2000))) AND ((source_title IS NULL) OR ((char_length(source_title) >= 1) AND (char_length(source_title) <= 200)))))",
+          "name": "edu_materials_source_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((state = ANY (ARRAY['draft'::text, 'published'::text, 'trashed'::text])))",
+          "name": "edu_materials_state_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((title = btrim(title)) AND ((char_length(title) >= 1) AND (char_length(title) <= 200))))",
+          "name": "edu_materials_title_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((state = 'trashed'::text) = (trashed_at IS NOT NULL)))",
+          "name": "edu_materials_trashed_at_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((version >= 1))",
+          "name": "edu_materials_version_check",
+          "type": "c"
+        }
+      ],
+      "grants": {
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE INDEX edu_materials_list_idx ON public.edu_materials USING btree (state, category, updated_at DESC)",
+          "name": "edu_materials_list_idx"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_materials_pkey ON public.edu_materials USING btree (id)",
+          "name": "edu_materials_pkey"
+        }
+      ],
+      "owner": "postgres",
+      "policies": null,
       "rls_enabled": true,
       "rls_forced": false,
       "triggers": null

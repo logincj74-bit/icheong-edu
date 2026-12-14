@@ -99,5 +99,13 @@ echo "== 14. 주간 브리핑 자동화 수신"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/briefing_ingest_test.sql"
 bash "$here/concurrent_ingest_test.sh" "$db"
+
+echo "== 15. 학습자료·회원 관리·운영 통계"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/management_api_test.sql"
+
+echo "== 16. 최종 DB 권한 점검"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/security_audit_test.sql"
 dropdb "$db"
 echo "== 모든 테스트 통과"
