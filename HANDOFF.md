@@ -358,3 +358,8 @@
 - 출시 준비 PR#47의 최초 코드 CI49119833431에서 웹빌드/양플랫폼sync/단위검사/의존성감사 및 Chromium·WebKit 통과. 이후 #45 최신 화면을 개발 브랜치에서 통합하고 새 모듈을 빌드 허용목록에 추가해 최종 검사한다.
 - app.js와 edu-sso.js의 SDK import만2.50.0으로 일치시켰다. 인증/PKCE/권한 로직 변경 없음. 두 엔트리의 SDK를 네이티브 웹 자산에 로컬 번들한다.
 - 실제 main/운영DB/기존학원/정식Pages/스토어제출은 변경하지 않았다. 최종 적용 및 미완료 항목은 docs/release/CLAUDE_HANDOFF.md, STORE_READINESS.md 참조.
+
+
+## 2026-12-14 네이티브 인증 1단계 화면
+
+기존 허용 웹 주소로 메일 복귀 고정·별도 네이티브 세션 키·local/others/global 안내와 버튼·재개 시 서버 확인. 앱 서명 SHA256/Apple Team ID는 미발급으로 실제 App Links 활성화는 보류. 운영 설정·도메인 변경 없음. docs/release/NATIVE_AUTH_UI_HANDOFF.md에 DNS 값·2단계 전제·검사·롤백 기록. 최종 통합·배포는 일반 ChatGPT 담당.
