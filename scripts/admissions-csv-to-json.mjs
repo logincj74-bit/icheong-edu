@@ -3,13 +3,18 @@
 // 사용: node scripts/admissions-csv-to-json.mjs --programs programs.csv [--changes changes.csv] [--out payload.json]
 // 서식: docs/templates/admissions-programs.csv, docs/templates/admissions-changes.csv (UTF-8, 첫 줄 머리글)
 // 빈 칸은 미확인(null)으로 둔다. 0 은 0 으로 둔다. 추정값을 넣지 않는다.
-import {readFileSync, writeFileSync} from 'node:fs';
+import {readFileSync, writeFileSync, rmSync} from 'node:fs';
 
 export const PROGRAM_COLUMNS = ['university', 'region', 'homepage_url', 'admission_url', 'admission_year', 'campus', 'unit', 'round',
   'program_type', 'program_name', 'quota', 'method', 'csat_minimum', 'essay_date', 'interview_date', 'schedule_note', 'doc_stage',
   'verified_on', 'source_title', 'source_url', 'announced_on', 'verified_at', 'publisher', 'doc_kind',
   // 품질 검증용 선택 열(DB로 보내지 않음): scripts/admissions-quality-report.mjs
-  'quota_kind', 'review_status', 'source_page', 'source_excerpt', 'doc_version', 'correction_notice', 'review_note'];
+  'quota_kind', 'review_status', 'source_page', 'source_excerpt', 'doc_version', 'correction_notice', 'review_note',
+  // 출처 문서 버전(게시 안전장치 마이그레이션 20261218090000 이후 DB 로 전달)
+  'source_attachment_id', 'source_file_sha256', 'source_corrected_on', 'supersedes_source_url', 'supersede_relation'];
+// DB 로 보내는 검토·문서 버전 열. CSV 에 이 열이 하나라도 있을 때만 payload 에 넣는다(이전 CSV·이전 DB 호환).
+export const REVIEW_COLUMNS = ['review_status', 'source_page', 'source_excerpt', 'doc_version', 'correction_notice',
+  'source_attachment_id', 'source_file_sha256', 'source_corrected_on', 'supersedes_source_url', 'supersede_relation'];
 export const CHANGE_COLUMNS = ['university', 'admission_year', 'campus', 'unit', 'program_name', 'doc_stage', 'field', 'before_value',
   'after_value', 'source_url', 'announced_on', 'note'];
 const ALIASES = {
@@ -20,11 +25,16 @@ const ALIASES = {
   publisher: {대학: 'university', 입학처: 'university', 대교협: 'kcue', 한국대학교육협의회: 'kcue', 교육부: 'moe', 어디가: 'adiga',
     대입정보포털: 'adiga', 평가원: 'kice', 한국교육과정평가원: 'kice', 기타: 'other'},
   doc_kind: {시행계획: 'plan', 모집요강: 'guideline', 입시결과: 'result', 공지: 'notice', 기타: 'other'},
+  review_status: {검증완료: 'verified', 미확인: 'unconfirmed', 원문불일치: 'source_conflict', 대학확인필요: 'needs_university',
+    정정발표확인: 'correction_confirmed', 변경자료반영: 'change_applied'},
+  supersede_relation: {미확인: 'unconfirmed', 정정: 'correction', 정정본: 'correction', 대체: 'replacement', 별도: 'separate', 별도문서: 'separate'},
 };
 const CODES = {
   round: ['susi', 'jeongsi'], program_type: ['school_record', 'comprehensive', 'essay', 'practical', 'special', 'csat', 'other'],
   doc_stage: ['plan', 'guideline'], publisher: ['university', 'kcue', 'moe', 'adiga', 'kice', 'other'],
   doc_kind: ['plan', 'guideline', 'result', 'notice', 'other'],
+  review_status: ['verified', 'unconfirmed', 'source_conflict', 'needs_university', 'correction_confirmed', 'change_applied'],
+  supersede_relation: ['unconfirmed', 'correction', 'replacement', 'separate'],
 };
 
 export function parseCsv(text) {
@@ -77,8 +87,10 @@ function code(r, key, label, errors, required) {
 // 게시 보류 검토 상태(원문 불일치·대학 확인 필요)가 적힌 행은 가져오기 입력에 넣지 않는다.
 // 품질 보고서(admissions-quality-report.mjs)가 보류 행을 따로 떼어 낸 뒤 나머지만 넘긴다.
 const HELD = /^(원문\s*불일치|대학\s*확인\s*필요|source_conflict|needs_university)$/;
-export function convert({programs, changes = '', allowHeld = false}) {
+export function convert({programs, changes = '', allowHeld = false, legacy = false}) {
   const errors = [], warnings = [];
+  const head = (parseCsv(programs)[0] ?? []).map(h => h.trim());
+  const withReview = !legacy && REVIEW_COLUMNS.some(c => head.includes(c));
   const universities = new Map(), sources = new Map(), out = [], keys = new Set();
   for (const r of records(programs, PROGRAM_COLUMNS, 'programs', errors)) {
     const L = `programs ${r.__line}행`;
@@ -93,6 +105,15 @@ export function convert({programs, changes = '', allowHeld = false}) {
     const round = code(r, 'round', L, errors, true), type = code(r, 'program_type', L, errors, true);
     const stage = code(r, 'doc_stage', L, errors, true), publisher = code(r, 'publisher', L, errors, false);
     const kind = code(r, 'doc_kind', L, errors, false);
+    if (r.review_status != null) r.review_status = r.review_status.replace(/\s/g, '');
+    const review = code(r, 'review_status', L, errors, false);
+    if (r.supersede_relation != null) r.supersede_relation = r.supersede_relation.replace(/\s/g, '');
+    const relation = code(r, 'supersede_relation', L, errors, false);
+    if (r.source_file_sha256 != null && !/^[0-9a-fA-F]{64}$/.test(r.source_file_sha256)) errors.push(`${L}: source_file_sha256 는 64자리 16진수`);
+    if (!isDate(r.source_corrected_on)) errors.push(`${L}: source_corrected_on 날짜 형식(YYYY-MM-DD)`);
+    if (!isHttps(r.supersedes_source_url)) errors.push(`${L}: supersedes_source_url 는 https 주소`);
+    if ((r.supersedes_source_url == null) !== (relation == null)) errors.push(`${L}: supersedes_source_url·supersede_relation 은 함께 기재`);
+    if (r.correction_notice != null && !/^(예|아니오|y|n|yes|no|true|false|1|0)$/i.test(r.correction_notice)) errors.push(`${L}: correction_notice 는 예/아니오`);
     if (!allowHeld && r.review_status != null && HELD.test(r.review_status.trim()))
       errors.push(`${L}: 게시 보류 자료(${r.review_status})는 가져올 수 없음 — admissions-quality-report.mjs --out-payload 로 분리`);
 
@@ -108,9 +129,13 @@ export function convert({programs, changes = '', allowHeld = false}) {
       const key = r.source_url + '\u0000' + year;
       const s = {university: r.university, admission_year: year, title: r.source_title, source_url: r.source_url,
                  announced_on: r.announced_on, verified_at: r.verified_at, publisher, doc_kind: kind};
+      if (withReview) Object.assign(s, {attachment_id: r.source_attachment_id, doc_version: r.doc_version,
+        file_sha256: r.source_file_sha256?.toLowerCase() ?? null, corrected_on: r.source_corrected_on,
+        supersedes_source_url: r.supersedes_source_url, supersede_relation: relation});
       const prev = sources.get(key);
       if (!prev) sources.set(key, s);
-      else for (const k of ['title', 'announced_on', 'verified_at', 'publisher', 'doc_kind'])
+      else for (const k of ['title', 'announced_on', 'verified_at', 'publisher', 'doc_kind', 'attachment_id', 'doc_version',
+                            'file_sha256', 'corrected_on', 'supersedes_source_url', 'supersede_relation'])
         if (s[k] != null && prev[k] != null && s[k] !== prev[k]) errors.push(`${L}: 같은 출처(${r.source_url})의 ${k} 가 다른 행과 다름`);
     }
     const pk = [r.university, year, r.campus ?? '', r.unit, r.program_name, stage].join('\u0000');
@@ -120,7 +145,9 @@ export function convert({programs, changes = '', allowHeld = false}) {
     out.push({university: r.university, admission_year: year, campus: r.campus, unit: r.unit, round, program_type: type,
       program_name: r.program_name, quota: r.quota == null ? null : Number(r.quota), method: r.method, csat_minimum: r.csat_minimum,
       essay_date: r.essay_date, interview_date: r.interview_date, schedule_note: r.schedule_note, doc_stage: stage,
-      verified_on: r.verified_on, source_url: r.source_url});
+      verified_on: r.verified_on, source_url: r.source_url,
+      ...(withReview ? {review_status: review ?? 'unconfirmed', source_page: r.source_page, source_excerpt: r.source_excerpt,
+        doc_version: r.doc_version, correction_notice: r.correction_notice == null ? false : /^(예|y|yes|true|1)$/i.test(r.correction_notice)} : {})});
   }
   const changeRows = [];
   if (changes) for (const r of records(changes, CHANGE_COLUMNS, 'changes', errors)) {
@@ -141,12 +168,16 @@ export function convert({programs, changes = '', allowHeld = false}) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, arr) => (v.startsWith('--') ? acc.concat([[v.slice(2), arr[i + 1]]]) : acc), []));
-  if (!a.programs) { console.error('사용: --programs 전형.csv [--changes 변경.csv] [--out payload.json]'); process.exit(2); }
-  const {payload, errors, warnings} = convert({programs: readFileSync(a.programs, 'utf8'), changes: a.changes ? readFileSync(a.changes, 'utf8') : ''});
+  const out = a.out || 'admissions-payload.json';
+  // 이전 실행에서 남은 파일을 먼저 지운다: 이번 검사가 실패하면 가져오기 파일이 남지 않는다.
+  rmSync(out, {force: true});
+  if (!a.programs) { console.error('사용: --programs 전형.csv [--changes 변경.csv] [--out payload.json] [--legacy 1]'); process.exit(2); }
+  const {payload, errors, warnings} = convert({programs: readFileSync(a.programs, 'utf8'),
+    changes: a.changes ? readFileSync(a.changes, 'utf8') : '', legacy: Boolean(a.legacy)});
   for (const w of warnings) console.error('참고: ' + w);
   for (const e of errors) console.error('오류: ' + e);
   if (errors.length) process.exit(1);
-  writeFileSync(a.out || 'admissions-payload.json', JSON.stringify(payload, null, 2));
+  writeFileSync(out, JSON.stringify(payload, null, 2));
   console.log(JSON.stringify({universities: payload.universities.length, sources: payload.sources.length,
     programs: payload.programs.length, changes: payload.changes.length}));
 }

@@ -4,7 +4,8 @@
 //        [--out-json report.json] [--out-md report.md]
 // 기존 변환기(admissions-csv-to-json.mjs)의 오류·참고를 그대로 포함하고, 합계·정원 내외·학년도 혼용·캠퍼스·
 // 반영비율·수능최저 표현·출처·검토 상태를 추가로 검사한다. 미확인 값은 null 그대로 두고 추정해 채우지 않는다.
-import {readFileSync, writeFileSync} from 'node:fs';
+import {readFileSync, writeFileSync, rmSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {convert, records, PROGRAM_COLUMNS} from './admissions-csv-to-json.mjs';
 
 export const TOTAL_COLUMNS = ['university', 'admission_year', 'campus', 'doc_stage', 'scope', 'scope_value', 'quota_kind',
@@ -63,8 +64,8 @@ export function checkCsat(text) {
   return issues;
 }
 
-export function qualityReport({programs, changes = '', totals = ''}) {
-  const base = convert({programs, changes, allowHeld: true});
+export function qualityReport({programs, changes = '', totals = '', legacy = false}) {
+  const base = convert({programs, changes, allowHeld: true, legacy});
   const parseErrors = [];
   const rows = records(programs, PROGRAM_COLUMNS, 'programs', parseErrors);
   const findings = []; // {line, university, program, category, severity, message}
@@ -253,14 +254,23 @@ export function toMarkdown(rep, title = '입시자료 품질 검증 보고서') 
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, arr) => (v.startsWith('--') ? acc.concat([[v.slice(2), arr[i + 1]]]) : acc), []));
-  if (!a.programs) { console.error('사용: --programs 전형.csv [--changes 변경.csv] [--totals 합계.csv] [--out-json r.json] [--out-md r.md] [--out-payload p.json] [--out-held h.json]'); process.exit(2); }
+  // 이전 실행에서 남은 출력은 먼저 지운다: 이번 검사가 실패하거나 중간에 멈춰도 오래된 가져오기 파일을 쓸 수 없다.
+  for (const k of ['out-payload', 'out-held', 'out-json', 'out-md']) if (a[k]) rmSync(a[k], {force: true});
+  if (!a.programs) { console.error('사용: --programs 전형.csv [--changes 변경.csv] [--totals 합계.csv] [--out-json r.json] [--out-md r.md] [--out-payload p.json] [--out-held h.json] [--legacy 1]'); process.exit(2); }
   const rd = f => (f ? readFileSync(f, 'utf8') : '');
-  const rep = qualityReport({programs: rd(a.programs), changes: rd(a.changes), totals: rd(a.totals)});
+  const sha = t => createHash('sha256').update(t).digest('hex');
+  const inputs = {programs: rd(a.programs), changes: rd(a.changes), totals: rd(a.totals)};
+  const rep = qualityReport({...inputs, legacy: Boolean(a.legacy)});
+  // 보고서에 입력 파일·가져오기 파일 지문을 남긴다: 가져오기 직전에 payload 파일의 sha256 과 대조한다.
+  rep.summary.generated_at = new Date().toISOString();
+  rep.summary.input_sha256 = Object.fromEntries(Object.entries(inputs).filter(([, t]) => t).map(([k, t]) => [k, sha(t)]));
+  const payloadText = rep.payload ? JSON.stringify(rep.payload, null, 2) : null;
+  rep.summary.payload_sha256 = payloadText ? sha(payloadText) : null;
   // 보고서 JSON 에는 가져오기 입력을 넣지 않는다. 가져오기 입력은 --out-payload 로만, 오류 0일 때만 쓴다.
   const {payload, ...report} = rep;
   if (a['out-json']) writeFileSync(a['out-json'], JSON.stringify(report, null, 2));
   if (a['out-payload']) {
-    if (payload) writeFileSync(a['out-payload'], JSON.stringify(payload, null, 2));
+    if (payload) writeFileSync(a['out-payload'], payloadText);
     else console.error('가져오기 입력을 만들지 않았습니다: 오류를 먼저 고치세요');
   }
   if (a['out-held'] && rep.held.length) writeFileSync(a['out-held'], JSON.stringify({note: '게시 보류 묶음 — 가져오기 입력 아님. 원문 재대조 후 review_status 를 고쳐 다시 검사', rows: rep.held}, null, 2));

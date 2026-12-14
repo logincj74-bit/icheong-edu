@@ -30,12 +30,17 @@ test('합성 픽스처: 보류·참고·확정 구분', () => {
   assert.match(toMarkdown(r), /게시 보류 대상/);
 });
 
-test('정상 자료는 ok, 가져오기 입력에 품질 열을 넣지 않음', () => {
+test('정상 자료는 ok, 검토 정보는 DB 계약 키로만 전달(정원구분·메모는 제외)', () => {
   const r = qualityReport({programs: csv(row())});
   assert.equal(r.summary.normal, 1);
   assert.equal(r.summary.errors, 0);
   const p = r.payload.programs[0];
-  for (const k of ['quota_kind', 'review_status', 'source_page', 'source_excerpt']) assert.equal(k in p, false);
+  for (const k of ['quota_kind', 'review_note']) assert.equal(k in p, false);
+  assert.equal(p.review_status, 'verified');
+  assert.equal(p.source_page, '3');
+  // --legacy: 게시 안전장치 적용 전 DB 용 이전 형식
+  const old = qualityReport({programs: csv(row()), legacy: true}).payload.programs[0];
+  for (const k of ['review_status', 'source_page', 'source_excerpt', 'doc_version', 'correction_notice']) assert.equal(k in old, false);
 });
 
 test('미확인 값은 null 유지·미확인 분류', () => {
@@ -203,4 +208,56 @@ test('합계: 모집인원 null 과 0 구분', () => {
   assert.equal(n.status, 'incomplete'); assert.equal(n.missing_quota, 1); assert.equal(n.zero_quota, 0);
   assert.equal(qualityReport({programs: nul}).payload.programs[1].quota, null);
   assert.equal(qualityReport({programs: zero}).payload.programs[1].quota, 0);
+});
+
+// ── 게시 안전장치 연계 ──────────────────────────────────────────────
+test('오래된 payload 파일 오사용 방지: 실패한 재검사는 이전 파일을 지움(보고서·변환기 모두)', async () => {
+  const {execFileSync} = await import('node:child_process');
+  const {mkdtempSync, writeFileSync: w, readFileSync: rd, existsSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const {createHash} = await import('node:crypto');
+  const d = mkdtempSync(tmpdir() + '/aq-stale-');
+  const rep = new URL('../scripts/admissions-quality-report.mjs', import.meta.url).pathname;
+  const conv = new URL('../scripts/admissions-csv-to-json.mjs', import.meta.url).pathname;
+  w(d + '/ok.csv', csv(row()));
+  w(d + '/bad.csv', csv(row({source_title: '2027학년도 시행계획(합성)'})));
+  execFileSync('node', [rep, '--programs', d + '/ok.csv', '--out-json', d + '/r.json', '--out-payload', d + '/pay.json', '--out-held', d + '/held.json']);
+  const r1 = JSON.parse(rd(d + '/r.json'));
+  assert.equal(createHash('sha256').update(rd(d + '/pay.json', 'utf8')).digest('hex'), r1.summary.payload_sha256);   // 지문 대조
+  assert.equal(r1.summary.input_sha256.programs, createHash('sha256').update(rd(d + '/ok.csv', 'utf8')).digest('hex'));
+  w(d + '/held.json', '{"stale":true}');
+  assert.throws(() => execFileSync('node', [rep, '--programs', d + '/bad.csv', '--out-json', d + '/r.json',
+    '--out-payload', d + '/pay.json', '--out-held', d + '/held.json'], {stdio: 'pipe'}));
+  assert.equal(existsSync(d + '/pay.json'), false);
+  assert.equal(JSON.parse(rd(d + '/held.json')).stale, undefined);        // 이전 보류 묶음이 아니라 이번 결과
+  assert.equal(JSON.parse(rd(d + '/r.json')).summary.payload_sha256, null);
+  // 입력 파일이 없어 중간에 멈춰도 이전 파일은 남지 않음
+  w(d + '/pay.json', '{"stale":true}');
+  assert.throws(() => execFileSync('node', [rep, '--programs', d + '/none.csv', '--out-payload', d + '/pay.json'], {stdio: 'pipe'}));
+  assert.equal(existsSync(d + '/pay.json'), false);
+  // 변환기 직접 사용도 같음
+  execFileSync('node', [conv, '--programs', d + '/ok.csv', '--out', d + '/c.json'], {stdio: 'pipe'});
+  assert.ok(existsSync(d + '/c.json'));
+  assert.throws(() => execFileSync('node', [conv, '--programs', d + '/bad2.csv', '--out', d + '/c.json'], {stdio: 'pipe'}));
+  assert.equal(existsSync(d + '/c.json'), false);
+});
+
+test('출처 문서 버전 정보 전달·검사', () => {
+  const H2 = H + ',doc_version,correction_notice,source_attachment_id,source_file_sha256,source_corrected_on,supersedes_source_url,supersede_relation';
+  const ext = (o = {}, e = []) => row(o) + ',' + e.join(',');
+  const good = [H2, ext({}, ['정정본', '예', 'fileSeq=2', 'A'.repeat(64), '2026-05-10', 'https://ipsi.synth.invalid/old.pdf', '미확인'])].join('\n');
+  const {payload, errors} = convert({programs: good});
+  assert.deepEqual(errors, []);
+  assert.deepEqual(payload.sources[0], {university: '합성대학교', admission_year: 2028, title: '2028학년도 시행계획(합성)',
+    source_url: 'https://ipsi.synth.invalid/p.pdf', announced_on: '2026-04-30', verified_at: '2026-05-01T09:00:00+09:00',
+    publisher: null, doc_kind: null, attachment_id: 'fileSeq=2', doc_version: '정정본', file_sha256: 'a'.repeat(64),
+    corrected_on: '2026-05-10', supersedes_source_url: 'https://ipsi.synth.invalid/old.pdf', supersede_relation: 'unconfirmed'});
+  assert.equal(payload.programs[0].correction_notice, true);
+  const bad = [H2, ext({}, ['', '아마', '', 'xyz', '2026/05/10', 'http://x', ''])].join('\n');
+  const e = convert({programs: bad}).errors.join('\n');
+  for (const m of ['source_file_sha256', 'source_corrected_on', 'supersedes_source_url 는 https', 'correction_notice', '함께 기재'])
+    assert.match(e, new RegExp(m));
+  // 같은 출처 주소에 다른 파일 지문 → 오류(덮어쓰기 방지)
+  const two = [H2, ext({}, ['', '', '', 'a'.repeat(64), '', '', '']), ext({unit: '나학과'}, ['', '', '', 'b'.repeat(64), '', '', ''])].join('\n');
+  assert.match(convert({programs: two}).errors.join('\n'), /file_sha256 가 다른 행과 다름/);
 });

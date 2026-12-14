@@ -160,3 +160,12 @@ node scripts/admissions-quality-report.mjs --programs 전형.csv --changes 변�
 4. 새 발표 자료는 기존 행을 덮어쓰지 않고 `changes` CSV(변경 전후)로 기록합니다. 변경 내용은 월요일 브리핑의 `source_links[].change_type`과 연결할 수 있습니다.
 
 DB에서 게시를 강제로 막는 설계안: `docs/ADMISSIONS_PUBLISH_GUARD_DESIGN.md` (승인 전 적용하지 않음)
+
+### 게시 안전장치 연계 (2026-12-14 추가)
+
+- 전형 CSV에 검토 열이 하나라도 있으면 payload에 검토·문서 정보가 실립니다. 검토 열은 `review_status, source_page, source_excerpt, doc_version, correction_notice`이고, 출처 쪽 열은 `source_attachment_id, source_file_sha256, source_corrected_on, supersedes_source_url, supersede_relation`입니다. 이 정보는 DB까지 전달됩니다(계약: `docs/edu-release-api-contract.md` "게시 안전장치").
+- 운영 DB에 `20261218090000` 마이그레이션을 적용하기 전에는 `--legacy 1`을 붙여 이전 형식 payload를 만듭니다. 붙이지 않으면 DB가 `invalid_field`로 거부합니다. 거부되면 아무것도 저장되지 않습니다.
+- 오래된 파일 사용 방지:
+  - 두 도구 모두 실행을 시작할 때 지정한 출력 파일(`--out`, `--out-payload`, `--out-held`, `--out-json`, `--out-md`)을 먼저 지웁니다. 검사가 실패하거나 중간에 멈추면 가져오기 파일이 남지 않습니다.
+  - 보고서 `summary`에는 `generated_at`, `input_sha256`(입력 CSV별), `payload_sha256`이 들어갑니다. 가져오기 직전에 `sha256sum payload.json`이 `payload_sha256`과 같은지 확인합니다.
+- `supersede_relation`: 미확인 / 정정본 / 대체 / 별도 문서. 같은 게시물에서 첨부파일 번호만 다른 문서처럼 관계가 확인되지 않은 경우에는 "미확인"으로 둡니다.
