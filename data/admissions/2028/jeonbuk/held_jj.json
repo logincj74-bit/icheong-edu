@@ -1,0 +1,22 @@
+{
+  "note": "게시 보류 묶음 — 가져오기 입력 아님. 원문 재대조 후 review_status 를 고쳐 다시 검사",
+  "rows": [
+    {
+      "line": 7,
+      "university": "전주대학교",
+      "admission_year": "2028",
+      "campus": "본교",
+      "unit": "전체 모집단위(전형 합계)",
+      "program_name": "학생부교과(미래인재전형)",
+      "doc_stage": "plan",
+      "quota_kind": "in",
+      "review_status": "source_conflict",
+      "source_page": "4,6,11",
+      "source_excerpt": "4쪽: \"국어, 수학, 영어, 탐구영역 중 2개 영역의 등급 합 9등급 이상\" / 6쪽: \"국어, 수학, 영어 탐구영역 중 2개 영역의 등급 합 9등급 이상\" / 11쪽: \"국어, 수학, 영어, 탐구 중 상위 2개 영역의 합이 9등급 이내\"",
+      "status": "hold",
+      "findings": [
+        "hold: 원문 불일치: 원문 대조 후 게시 (수능최저 표현이 쪽마다 다름(이상/이내). 대학 확인 전 게시 보류.)"
+      ]
+    }
+  ]
+}
