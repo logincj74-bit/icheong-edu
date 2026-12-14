@@ -1,6 +1,6 @@
 import {build} from 'esbuild';
 import {mkdir,rm,copyFile,readFile,writeFile,readdir} from 'node:fs/promises';
-const files=['index.html','sso.html','app.js','scores.js','score-chart.js','curriculum.js','admin.js','notices.js','release-shell.js','release-content.js','release-plans.js','release-data.js','release-admin.js','release-calendar.js','release-runtime.js','release.css','draft-guard.js','navigation.js','icheong-one-id.js','icheong-one-id.css','icheong-sso.js','edu-sso.js','manifest.webmanifest','sw.js','support.html','terms.html','offline.html'];
+const files=['index.html','sso.html','app.js','scores.js','score-chart.js','curriculum.js','admin.js','notices.js','release-shell.js','release-content.js','release-plans.js','release-data.js','release-admin.js','release-materials.js','release-management.js','release-calendar.js','release-runtime.js','release.css','draft-guard.js','navigation.js','icheong-one-id.js','icheong-one-id.css','icheong-sso.js','edu-sso.js','manifest.webmanifest','sw.js','support.html','terms.html','offline.html'];
 await rm('dist',{recursive:true,force:true});await mkdir('dist/assets',{recursive:true});
 for(const file of files)await copyFile(file,'dist/'+file);
 for(const file of await readdir('assets'))await copyFile('assets/'+file,'dist/assets/'+file);

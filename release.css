@@ -2,3 +2,6 @@
 .network-banner{padding:12px 16px;border-radius:12px;background:#fff0cf;color:#604519}.terms-link{display:inline-flex;min-height:44px;align-items:center;margin-right:16px}
 
 textarea{font:inherit;width:100%;padding:12px;box-sizing:border-box;border:1px solid #c9d7cd;border-radius:10px;resize:vertical;margin:6px 0 12px}
+
+#materialBody,#briefingImportJson{min-height:12rem;white-space:pre-wrap}#managementList article{overflow-wrap:anywhere}#materialEditor button{min-height:44px}
+@media print{body.material-printing main [data-screen]{display:none!important}body.material-printing #materials{display:block!important}body.material-printing #materials>*{display:none!important}body.material-printing #materials #materialsList{display:block!important}body.material-printing #materialsList>*{display:none!important}body.material-printing #materialsList>[data-material-print]{display:block!important}body.material-printing .network-banner{display:none!important}}

@@ -358,3 +358,8 @@
 - 출시 준비 PR#47의 최초 코드 CI49119833431에서 웹빌드/양플랫폼sync/단위검사/의존성감사 및 Chromium·WebKit 통과. 이후 #45 최신 화면을 개발 브랜치에서 통합하고 새 모듈을 빌드 허용목록에 추가해 최종 검사한다.
 - app.js와 edu-sso.js의 SDK import만2.50.0으로 일치시켰다. 인증/PKCE/권한 로직 변경 없음. 두 엔트리의 SDK를 네이티브 웹 자산에 로컬 번들한다.
 - 실제 main/운영DB/기존학원/정식Pages/스토어제출은 변경하지 않았다. 최종 적용 및 미완료 항목은 docs/release/CLAUDE_HANDOFF.md, STORE_READINESS.md 참조.
+
+
+## 2026-12-14 Work 신규 관리 API 화면
+
+학습자료 공개/원장 CRUD·첨부/이력, 가린 회원 목록·세션 종료, 실제 통계, 브리핑 수동 JSON 가져오기·기록을 Claude #55 계약에 맞춰 연결. docs/release/MANAGEMENT_UI_HANDOFF.md 참조. 새 폼 미저장 보호·계정 전환 응답 폐기 적용. 운영 DB·main·배포·실제 자료 게시 없음. 실제 운영 검증은 신규 마이그레이션 적용 후 일반 ChatGPT에서 진행.

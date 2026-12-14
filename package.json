@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/build-web.mjs",
     "test": "node --test tests/release-unit.test.mjs supabase/functions/icheong-sso/handler.test.mjs",
-    "test:browser": "node tests/pilot-browser.cjs && node tests/navigation-browser.cjs && node tests/release-browser.cjs",
+    "test:browser": "node tests/pilot-browser.cjs && node tests/navigation-browser.cjs && node tests/release-browser.cjs && node tests/management-browser.cjs",
     "native:sync": "npm run build && npm run native:assets && cap sync",
     "native:android": "npm run build && cap add android && cap sync android",
     "native:ios": "npm run build && cap add ios && cap sync ios",

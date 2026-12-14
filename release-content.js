@@ -1,3 +1,4 @@
+import {setupMaterials} from './release-materials.js?v=management1';
 import {setupCalendar} from './release-calendar.js?v=release1';
 import {$,node,field,resultBox,empty,setupAdmissions,setupBriefings,setupCoaching} from './release-data.js?v=release1';
 export {safeSource} from './release-data.js?v=release1';
@@ -16,10 +17,11 @@ const scoreLink=node('a','현재 성적과 과목별 목표 비교 →');scoreLi
   favForm.onsubmit=e=>{e.preventDefault();if(favForm.reportValidity())saveFavorite(uni.value,favYear.value,favForm.querySelector('button'));};
   setupCalendar(db);
   const loadBriefings=setupBriefings(db),coaching=setupCoaching(db);
-  const materials=$('materials');materials.append(node('p','검증된 학습자료의 공개 목록은 아직 연동되지 않았습니다. 학습코칭의 과목별 학습전략은 공개된 유형 자료에서 확인할 수 있습니다.','empty-state'));const resourceLink=node('a','과목별 학습전략 열기');resourceLink.href='#coaching';resourceLink.onclick=()=>{$('coachingCategory').value='subjects';coaching.load();};materials.append(resourceLink);
+  setupMaterials(db,$('materials'));
   document.addEventListener('edu:screen',e=>{if(loaded.has(e.detail))return;loaded.add(e.detail);if(e.detail==='admissions')search();if(e.detail==='universities')loadFavorites();if(e.detail==='coaching')coaching.load();if(e.detail==='briefings')loadBriefings();});
   function setUser(next){if(next?.id===user?.id)return;user=next;++epoch;++favoriteToken;favoriteStatus.textContent='';favForm.reset();window.EduDrafts?.saved(favForm);loadFavorites();coaching.clear();loaded.delete('coaching');if(location.hash==='#coaching')coaching.load();}
   let authSequence=0;document.addEventListener('edu:auth',e=>{++authSequence;setUser(e.detail);});const initialAuth=authSequence;
+  import('./release-management.js?v=management1').then(({setupManagement})=>setupManagement(db,$('adminPanel'))).catch(()=>{});
   import('./release-admin.js?v=release1').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
   import('./release-plans.js?v=release1').then(({setupPlans})=>setupPlans(db,goals)).catch(()=>{});
   db.auth.getUser().then(r=>{if(initialAuth===authSequence)setUser(r.data?.user||null);}).catch(()=>{});
