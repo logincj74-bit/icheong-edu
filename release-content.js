@@ -5,9 +5,9 @@ export function setupReleaseContent(db){
   document.querySelectorAll('.initial-content-state').forEach(e=>e.remove());
   let user=null,epoch=0;const loaded=new Set();
   const {query,year,search}=setupAdmissions(db,saveFavorite);
-  const goals=$('universities');goals.append(node('p','관심 대학은 계정에 저장됩니다. 학과·희망 전형·지원 계획은 서버 연결 완료 후 저장할 수 있습니다. 합격 확률은 제공하지 않습니다.'));
+  const goals=$('universities');goals.append(node('p','관심 대학과 학과·희망 전형·지원 계획을 계정에 저장할 수 있습니다. 합격 확률은 제공하지 않습니다.'));
   const favForm=node('form');favForm.id='favoriteForm';const uni=field(favForm,'favoriteUniversity','관심 대학명');uni.required=true;uni.maxLength=100;
-  const favYear=field(favForm,'favoriteYear','지원 학년도','number');favYear.min=2027;favYear.max=2100;favYear.value=2028;favYear.required=true;
+  const favYear=field(favForm,'favoriteYear','지원 학년도','number');favYear.min=2027;favYear.max=2100;favYear.defaultValue='2028';favYear.required=true;
   favForm.append(node('button','관심 대학 저장'));goals.append(favForm);const favoriteStatus=resultBox(goals,'favoriteStatus'),favoriteRows=resultBox(goals,'favoriteRows');
 const scoreLink=node('a','현재 성적과 과목별 목표 비교 →');scoreLink.href='#analysis';goals.append(scoreLink);
   let favoriteToken=0;

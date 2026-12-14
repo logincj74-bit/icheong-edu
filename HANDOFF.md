@@ -358,3 +358,8 @@
 - 출시 준비 PR#47의 최초 코드 CI49119833431에서 웹빌드/양플랫폼sync/단위검사/의존성감사 및 Chromium·WebKit 통과. 이후 #45 최신 화면을 개발 브랜치에서 통합하고 새 모듈을 빌드 허용목록에 추가해 최종 검사한다.
 - app.js와 edu-sso.js의 SDK import만2.50.0으로 일치시켰다. 인증/PKCE/권한 로직 변경 없음. 두 엔트리의 SDK를 네이티브 웹 자산에 로컬 번들한다.
 - 실제 main/운영DB/기존학원/정식Pages/스토어제출은 변경하지 않았다. 최종 적용 및 미완료 항목은 docs/release/CLAUDE_HANDOFF.md, STORE_READINESS.md 참조.
+
+
+## 2026-12-14 Work — 실제 운영 검증 및 관심 대학 초기값 수정 (PR 등록 예정)
+
+기준 main 1dd14d5. 실제 합성 계정 가입·메일 인증·로그인·시험/성적/목표/지원 계획 저장 확인. 발견한 관심 대학 학년도 초기화와 오래된 설명 문구 수정. 변경: release-content.js, tests/release-browser.cjs, docs/production-verification-20261214.md, HANDOFF.md. build 후 단위 검사 10/10 통과. 비밀번호 재설정·탈퇴·원장 SSO·실기기 검사는 미완료. 운영 변경 및 콘텐츠 게시 없음. 상세와 롤백은 검증 문서 참조.
