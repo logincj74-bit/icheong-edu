@@ -1,3 +1,10 @@
+## 2026-12-15 검색 버튼 돋보기 모양·캐시 갱신 (Claude)
+
+- 기준 main `273489b`. 브랜치 `claude/edu-search-icon2`. 표시 버전 v0.4.7 유지. DB 변경 없음.
+- `searchButton()` 추가: 자료 검색·브리핑 검색·학습자료 검색 버튼 앞에 돋보기 모양을 넣었다.
+- 이전 PR #86에서 `app.js` 주소 버전을 올리지 않아 휴대폰이 예전 app.js를 계속 쓸 수 있었다. `app.js?v=search-icon2`로 올리고 관련 리소스 `search-icon2`, 서비스워커 캐시 `shell-7`.
+- 검사: build, 단위 49/49, Chromium 브라우저 5개 스위트 통과.
+
 ## 2026-12-15 검색창 돋보기 버튼 (Claude)
 
 - 기준 main `2a0b011`. 브랜치 `claude/edu-search-icon`. 표시 버전 v0.4.7 유지.

@@ -27,6 +27,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   // The magnifier inside the university search box runs the same search as the 자료 검색 button.
   const icon=page.locator('#admissionFilters label:has(#universitySearch) .search-icon-button');
   assert.equal(await icon.getAttribute('aria-label'),'검색');assert.equal(await page.locator('#universitySearch').getAttribute('enterkeyhint'),'search');
+  assert.equal(await page.locator('#admissionFilters button.search-submit svg').count(),1);
   await page.locator('#universitySearch').fill('가상');await icon.click();
   await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
   if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await page.locator('#admissionFilters').screenshot({path:process.env.EDU_SEARCH_SHOT});await page.setViewportSize({width:1280,height:900});}
