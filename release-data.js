@@ -2,7 +2,10 @@ export const $=id=>document.getElementById(id);
 export const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 export function safeSource(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}}
 export function source(parent,url,label='공식 출처 열기'){const href=safeSource(url);if(!href)return;const a=node('a',label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';parent.append(a);}
-export function field(form,id,label,type='text',options){const l=node('label',label);const e=document.createElement(options?'select':'input');e.id=id;e.name=id;if(options)for(const[value,text]of options)e.add(new Option(text,value));else e.type=type;l.append(e);form.append(l);return e;}
+export function field(form,id,label,type='text',options){const l=node('label',label);const e=document.createElement(options?'select':'input');e.id=id;e.name=id;if(options)for(const[value,text]of options)e.add(new Option(text,value));else e.type=type;if(type==='search'&&!options){e.setAttribute('enterkeyhint','search');l.append(searchBox(e));}else l.append(e);form.append(l);return e;}
+// A magnifier button inside every search box: it runs the same search as pressing Enter.
+const magnifier='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+function searchBox(input){const box=node('span',undefined,'search-field'),b=node('button',undefined,'search-icon-button');b.type='button';b.setAttribute('aria-label','검색');b.title='검색';b.innerHTML=magnifier;b.onclick=()=>{const form=input.form;if(form){if(form.reportValidity())form.requestSubmit();}else input.dispatchEvent(new Event('search'));};box.append(input,b);return box;}
 export function resultBox(parent,id){const e=node('div');e.id=id;e.setAttribute('aria-live','polite');parent.append(e);return e;}
 export function empty(parent,text){parent.replaceChildren(node('p',text,'empty-state'));}
 export const unavailable=error=>['PGRST202','42883','42P01','PGRST205'].includes(error?.code);

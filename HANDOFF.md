@@ -1,3 +1,10 @@
+## 2026-12-15 검색창 돋보기 버튼 (Claude)
+
+- 기준 main `2a0b011`. 브랜치 `claude/edu-search-icon`. 표시 버전 v0.4.7 유지.
+- `release-data.js`의 `field()`: 검색 입력칸(대학명·모집단위·브리핑·대학 일정·자료·회원 검색) 오른쪽 안에 돋보기 버튼을 넣었다. 누르면 해당 폼 검색(폼이 없으면 기존 search 이벤트)을 실행한다. 모바일 키보드 Enter 키는 '검색'으로 표시한다.
+- `release.css`에 돋보기 스타일. 리소스 버전 `search-icon1`, 서비스워커 캐시 `icheong-edu-public-shell-6`.
+- 검사: build, 단위 49/49, Chromium 브라우저 5개 스위트 통과. `release-browser.cjs`에 돋보기 클릭 → 입시자료 결과 표시 검사 추가. DB 변경 없음.
+
 ## 2026-12-14 입시자료 검토 화면 (Work)
 
 - 기준 main: `288875435c3e66aa3cc2af6db8b56b7dc76a5749` (PR #64). 작업 브랜치 `work/edu-admissions-review-ui`. 표시 버전 v0.4.7 유지.

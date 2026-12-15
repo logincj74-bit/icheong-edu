@@ -24,6 +24,12 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.title(),'대학입시 정보 · 이청 Edu');
   assert.equal(await page.evaluate(()=>document.activeElement?.closest('[data-screen]')?.id),'admissions');
   assert(await page.locator('#admissions').evaluate(e=>e.getBoundingClientRect().top>=0));
+  // The magnifier inside the university search box runs the same search as the 자료 검색 button.
+  const icon=page.locator('#admissionFilters label:has(#universitySearch) .search-icon-button');
+  assert.equal(await icon.getAttribute('aria-label'),'검색');assert.equal(await page.locator('#universitySearch').getAttribute('enterkeyhint'),'search');
+  await page.locator('#universitySearch').fill('가상');await icon.click();
+  await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
+  if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await page.locator('#admissionFilters').screenshot({path:process.env.EDU_SEARCH_SHOT});await page.setViewportSize({width:1280,height:900});}
   await page.locator('.edu-nav a[href="#home"]').click();
   // MBTI home card expands inline into four topics and opens the chosen topic.
   assert(!(await page.locator('#coachingMenuList').isVisible()));
