@@ -169,3 +169,13 @@ DB에서 게시를 강제로 막는 설계안: `docs/ADMISSIONS_PUBLISH_GUARD_DE
   - 두 도구 모두 실행을 시작할 때 지정한 출력 파일(`--out`, `--out-payload`, `--out-held`, `--out-json`, `--out-md`)을 먼저 지웁니다. 검사가 실패하거나 중간에 멈추면 가져오기 파일이 남지 않습니다.
   - 보고서 `summary`에는 `generated_at`, `input_sha256`(입력 CSV별), `payload_sha256`이 들어갑니다. 가져오기 직전에 `sha256sum payload.json`이 `payload_sha256`과 같은지 확인합니다.
 - `supersede_relation`: 미확인 / 정정본 / 대체 / 별도 문서. 같은 게시물에서 첨부파일 번호만 다른 문서처럼 관계가 확인되지 않은 경우에는 "미확인"으로 둡니다.
+
+## 정시 군·입결 등록 (2026-12-15 추가)
+
+- 정시 군: programs.csv 의 `csat_group`(가/나/다, 정시 행만)은 전형 등록 입력에 넣지 않고 따로 보낸다.
+  `node scripts/admission-results-csv-to-json.mjs --groups programs.csv --out extras.json` → `edu_admin_set_csat_groups(groups, dry_run)`.
+  전형을 먼저 등록한 뒤 실행한다(전형 자연 키로 찾음).
+- 입결: `--results results.csv [--hold-years 2025]` → `edu_admin_import_results(results, dry_run)`.
+  새 행은 초안·미확인. 같은 키 + 같은 값은 unchanged, 값이 다르면 conflict(덮어쓰지 않음). 한 행이라도 오류면 전체 취소.
+  일괄 등록은 검증완료를 받지 않는다. 검증완료가 아니면 게시할 수 없다(트리거). 공개 조회 경로는 아직 없다(유료 권한 이후).
+- 빈 칸은 원문에 없음(null). 최초합 성적·충원 인원 등 원문에 없는 값을 계산해 넣지 않는다.

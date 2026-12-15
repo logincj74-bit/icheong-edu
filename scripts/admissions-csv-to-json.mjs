@@ -11,7 +11,9 @@ export const PROGRAM_COLUMNS = ['university', 'region', 'homepage_url', 'admissi
   // 품질 검증용 선택 열(DB로 보내지 않음): scripts/admissions-quality-report.mjs
   'quota_kind', 'review_status', 'source_page', 'source_excerpt', 'doc_version', 'correction_notice', 'review_note',
   // 출처 문서 버전(게시 안전장치 마이그레이션 20261218090000 이후 DB 로 전달)
-  'source_attachment_id', 'source_file_sha256', 'source_corrected_on', 'supersedes_source_url', 'supersede_relation'];
+  'source_attachment_id', 'source_file_sha256', 'source_corrected_on', 'supersedes_source_url', 'supersede_relation',
+  // 정시 군(가·나·다): 전형 등록과 따로 scripts/admission-results-csv-to-json.mjs --groups 로 보낸다(DB 로 직접 보내지 않음)
+  'csat_group'];
 // DB 로 보내는 검토·문서 버전 열. CSV 에 이 열이 하나라도 있을 때만 payload 에 넣는다(이전 CSV·이전 DB 호환).
 export const REVIEW_COLUMNS = ['review_status', 'source_page', 'source_excerpt', 'doc_version', 'correction_notice',
   'source_attachment_id', 'source_file_sha256', 'source_corrected_on', 'supersedes_source_url', 'supersede_relation'];

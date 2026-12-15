@@ -1,3 +1,16 @@
+## 2026-12-15 정시 군·입결 저장소 + 서강대 시범 자료 (Claude)
+
+- 마이그레이션 `20261219090000_edu_admission_results.sql`: 전형에 `csat_group`(ga/na/da, 정시만), 전형 기록 응답에 csat_group 추가,
+  입결 표 `edu_admission_results`(RLS 켜짐·정책 없음·anon/authenticated 표 권한 없음 → 원장 함수로만 접근),
+  검증완료가 아니면 게시 불가 트리거, 원장 함수 `edu_admin_set_csat_groups`·`edu_admin_import_results`·`edu_admin_list_results`.
+  되돌리기 `supabase/rollback/20261219_admission_results_rollback.sql`(입결 표는 이름만 바꿔 보존).
+- 변환기 `scripts/admission-results-csv-to-json.mjs` (--groups / --results / --hold-years). 일괄 등록은 검증완료 입결을 받지 않는다.
+- 서강대 2028 시범: 검증완료 134행 초안 등록·정시 36행 군 지정, 입결 273행 초안·미확인 등록(2025 156행 게시 보류 표시).
+  미확인 65행·변경 10행은 `docs/admissions/pending/sogang-2028/` 에 보관(DB 미반영).
+- 기존 서강대 공개 18행(전형 합계, 어디가 출처)은 그대로. 학과 행 합계가 전형 합계와 일치(논술 170, 교과 180, 일반Ⅰ 497 등).
+- 다음: 학과 단위 화면, 무료/유료 권한, 전형 단위 변경 기록, 2025 입결 7/17 정정본 대조.
+
+
 ## 2026-12-15 관심 대학·관심 전형·관심 학과 저장 (Claude)
 
 - 기준 main `06ad707`. 브랜치 `claude/edu-three-favorites`. 표시 버전 v0.4.7 유지. DB 변경 없음.
