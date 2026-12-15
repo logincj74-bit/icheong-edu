@@ -132,5 +132,11 @@ psql_q < "$here/admission_results_test.sql"
 psql_q < "$root/rollback/20261219_admission_results_rollback.sql"
 psql_q -At -c "select to_regclass('public.edu_admission_results_backup_20261219') is not null and to_regclass('public.edu_admission_results') is null" | grep -qx t \
   && echo "OK: 되돌리기 후 입결 표 보존(이름 변경)" || { echo "FAIL: 입결 되돌리기"; exit 1; }
+echo "== 20. 입시자료 계열 구분 (의학·교대·예체능)"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/program_tracks_test.sql"
+psql_q < "$root/rollback/20261220_program_tracks_rollback.sql"
+psql_q -At -c "select to_regprocedure('public.edu_program_track(text,text,text,text)') is null" | grep -qx t \
+  && echo "OK: 계열 되돌리기" || { echo "FAIL: 계열 되돌리기"; exit 1; }
 dropdb "$db"
 echo "== 모든 테스트 통과"

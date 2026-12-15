@@ -17,3 +17,8 @@ textarea:focus-visible{outline:3px solid #357eab;outline-offset:3px}
 .login-prompt{margin:.75rem 0;padding:1rem;border:1px solid var(--line);border-radius:12px;background:#fff}.login-prompt p{margin:0 0 .75rem}.login-prompt button{width:100%;min-height:44px}
 
 .menu-expand{padding:0}.menu-expand.open{grid-column:1/-1}.menu-toggle{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:7px;width:100%;padding:20px;cursor:pointer;color:inherit}.menu-toggle svg{width:30px;height:30px;color:#33745e;margin-bottom:8px}.menu-toggle strong{font-size:1rem}.menu-toggle span{font-size:.82rem;color:var(--muted)}.menu-toggle:focus-visible{outline:3px solid #357eab;outline-offset:-3px;border-radius:18px}.menu-sublist{list-style:none;margin:0;padding:0 14px 14px;display:grid;gap:8px;width:100%}.menu-sublist a{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#f7fbf9;text-decoration:none;font-weight:650}.menu-sublist a:hover{border-color:#739a89}@media(max-width:650px){.menu-toggle{padding:16px}.menu-toggle span{font-size:.77rem}}
+
+/* 입시정보 인쇄 · PDF: 출력용 사본만 보인다 */
+.admission-print-tools{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.75rem 0}.admission-print-tools button{min-height:44px}.admission-print-tools p{flex-basis:100%;margin:0}
+#admissionPrint{display:none}
+@media print{body.admission-printing>*:not(#admissionPrint){display:none!important}body.admission-printing #admissionPrint{display:block!important;color:#000}#admissionPrint article{break-inside:avoid;border-bottom:1px solid #ccc;padding:.5rem 0}#admissionPrint a{color:#000;text-decoration:none}}

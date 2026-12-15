@@ -1,3 +1,12 @@
+## 2026-12-16 입시정보 계열 구분·인쇄·PDF (Claude)
+
+- 기준 main `f6fd98e`. 브랜치 `claude/admission-tracks-print`.
+- DB: `20261220090000_edu_program_tracks.sql` — `edu_program_track(대학, 모집단위, 전형명, 전형유형)` 판정 함수(비공개, anon/authenticated 실행 불가)와 `edu_public_list_programs` 의 `p_filter.track` 조건(medical, medical_md/dent/kmd/pharm/vet, education, arts). 새 열·자료 변경 없음. 되돌리기 `supabase/rollback/20261220_program_tracks_rollback.sql`.
+- 판정: 치의예·한의예·수의예·의예(의학과)·약학(제약공학 제외), 교육대학교 또는 초등교육과, 실기 전형 또는 음악·미술·디자인·체육·무용·연극 등 모집단위.
+- 화면: 입시자료 검색에 '계열' 선택, 결과 아래 '인쇄'·'PDF 저장'(지금 조건의 결과를 끝까지 불러와 검색 조건 머리말과 함께, 저장 버튼 제외). 리소스 `track-print1`, 캐시 shell-11.
+- 검사: run_local.sh 20단계(계열 판정 13건·필터·비공개·되돌리기), 단위 52, Chromium 브라우저 5종(계열 필터 전달, 인쇄 사본, PDF 바이트).
+- 자료: 의학계열·교대·예체능 학과 단위 자료는 아직 없음(서강대만 학과 단위 초안). 수집은 ChatGPT, 검증·적재는 Claude.
+
 ## 2026-12-15 정시 군·입결 저장소 + 서강대 시범 자료 (Claude)
 
 - 마이그레이션 `20261219090000_edu_admission_results.sql`: 전형에 `csat_group`(ga/na/da, 정시만), 전형 기록 응답에 csat_group 추가,
