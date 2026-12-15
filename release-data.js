@@ -60,7 +60,7 @@ export function setupAdmissions(db,saveFavorite){
      if(relation)article.append(node('p',relation,'source-note'));
     }
     for(const change of row.changes||[]){const d=node('details');d.append(node('summary','변경 전후 · '+change.field),node('p','변경 전: '+(change.before_value??'미확인')),node('p','변경 후: '+(change.after_value??'미확인')));if(change.announced_on)d.append(node('p','발표일: '+change.announced_on));if(change.note)d.append(node('p',change.note));source(d,change.source?.source_url,'변경 공식 출처');article.append(d);}
-    if(row.university){const b=node('button','관심 대학 저장');b.type='button';b.onclick=()=>saveFavorite(row.university,row.admission_year,b);article.append(b);}output.append(article);
+    if(row.university){const b=node('button',legacy?'관심 대학 저장':'관심 전형 저장');b.type='button';const note=node('p',undefined,'favorite-note');note.setAttribute('aria-live','polite');b.onclick=async()=>{note.replaceChildren();const ok=await saveFavorite(legacy?{university:row.university,admission_year:row.admission_year}:{university:row.university,admission_year:row.admission_year,program_id:row.id,unit:row.unit,round:row.round,program_name:row.program_name},b);if(ok){const a=node('a','목표 대학에서 보기 →');a.href='#universities';note.append(node('span','저장했습니다. '),a);}else if(ok===false)note.textContent='저장하지 못했습니다. 다시 시도해 주세요.';};article.append(b,note);}output.append(article);
    }
    if(!output.children.length)empty(output,'공개된 입시자료가 없습니다. 미확인 수치와 일정은 추정하지 않습니다.');offset+=20;more.hidden=legacy?records.length<20:!r.data.has_more;
   }catch{if(current===token)empty(output,'자료를 불러오지 못했습니다. 연결 상태를 확인하고 다시 검색해 주세요.');}finally{if(current===token)more.disabled=false;}

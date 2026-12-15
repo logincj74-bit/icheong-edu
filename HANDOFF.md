@@ -1,3 +1,12 @@
+## 2026-12-15 관심 전형 저장 (Claude)
+
+- 기준 main `f9c5b2e`. 브랜치 `claude/edu-favorite-programs`. 표시 버전 v0.4.7 유지.
+- 입시자료 결과 버튼을 '관심 전형 저장'으로 바꾸고 대학·학년도에 모집시기·모집단위·전형명·전형 id를 함께 저장한다. 저장 직후 결과 아래에 '저장했습니다. 목표 대학에서 보기 →'를 표시한다. 기존 입시 출처만 있는 화면은 '관심 대학 저장' 유지.
+- 목표 대학 화면의 관심 목록에 모집시기·모집단위와 전형명(강조)을 표시하고, 전형 저장은 '관심 전형 삭제'. 직접 입력하는 관심 대학 저장은 그대로.
+- DB `20261218100000_edu_favorite_programs.sql`: edu_favorites에 program_id(전형 삭제 시 null), program_key(''=대학만), unit, round, program_name, created_at 추가. 고유 키를 (user_id, university, admission_year, program_key)로 변경. 기존 행·RLS·권한 유지, 삭제 없음. 되돌리기는 파일 머리말.
+- 이전 화면은 옛 고유 키로 upsert하므로 DB 적용과 화면 배포를 바로 이어서 한다.
+- 검사: build, 단위 49/49, Chromium 브라우저 5종 통과(검색 결과에서 저장 → 목표 대학 목록·삭제 버튼 검사 추가). 로컬 PostgreSQL 16 `run_local.sh` 18단계 전체 통과, expected_latest_schema.json은 edu_favorites만 갱신. 같은 대학 여러 전형 저장·중복·잘못된 키 차단 확인.
+
 ## 2026-12-15 입시자료 전형명 강조 (Claude)
 
 - 기준 main `eedf2e2`. 브랜치 `claude/edu-program-name-highlight`. 표시 버전 v0.4.7 유지. DB 변경 없음.
