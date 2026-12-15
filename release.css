@@ -22,3 +22,4 @@ textarea:focus-visible{outline:3px solid #357eab;outline-offset:3px}
 .admission-print-tools{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.75rem 0}.admission-print-tools button{min-height:44px}.admission-print-tools p{flex-basis:100%;margin:0}
 #admissionPrint{display:none}
 @media print{body.admission-printing>*:not(#admissionPrint){display:none!important}body.admission-printing #admissionPrint{display:block!important;color:#000}#admissionPrint article{break-inside:avoid;border-bottom:1px solid #ccc;padding:.5rem 0}#admissionPrint a{color:#000;text-decoration:none}}
+.admission-guide h4{margin:.9rem 0 .4rem;font-size:.95rem;color:var(--muted)}.admission-picks{display:flex;flex-wrap:wrap;gap:.45rem}.admission-picks button{min-height:40px;padding:.4rem .8rem;background:#fff;color:var(--accent);border:1px solid var(--accent);border-radius:999px}
