@@ -30,7 +30,10 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.locator('#admissionFilters button.search-submit svg').count(),1);
   await page.locator('#universitySearch').fill('가상');await icon.click();
   await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
-  if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await page.locator('#admissionFilters').screenshot({path:process.env.EDU_SEARCH_SHOT});await page.setViewportSize({width:1280,height:900});}
+  // 전형명 is shown as a highlighted label + value so it stands out from the other lines.
+  assert.equal(await page.locator('#admissionResults .program-name .program-name-label').first().textContent(),'전형명');
+  assert.notEqual(await page.locator('#admissionResults .program-name-value').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
+  if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await page.locator('#admissionFilters').screenshot({path:process.env.EDU_SEARCH_SHOT});await page.locator('#admissionResults article').first().screenshot({path:process.env.EDU_SEARCH_SHOT.replace('.png','-result.png')});await page.setViewportSize({width:1280,height:900});}
   await page.locator('.edu-nav a[href="#home"]').click();
   // MBTI home card expands inline into four topics and opens the chosen topic.
   assert(!(await page.locator('#coachingMenuList').isVisible()));
