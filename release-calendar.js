@@ -1,4 +1,4 @@
-import {$,node,field,resultBox,empty,source,unavailable} from './release-data.js?v=favorite-program1';
+import {$,node,field,resultBox,empty,source,unavailable} from './release-data.js?v=three-favorites1';
 export function setupCalendar(db){
  const parent=$('calendar'),form=node('form',undefined,'filters'),query=field(form,'calendarUniversityQuery','대학 일정 검색','search');query.maxLength=100;form.append(node('button','일정 대학 찾기'));const university=field(form,'calendarUniversity','일정을 볼 대학','text',[['','수능 · 공통 일정']]);parent.append(form);
  const controls=node('div',undefined,'calendar-controls'),label=node('label','월간 달력 '),month=node('input');month.type='month';month.id='calendarMonth';month.value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}).slice(0,7);label.append(month);controls.append(label);parent.append(controls);

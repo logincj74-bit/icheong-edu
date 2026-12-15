@@ -1,3 +1,11 @@
+## 2026-12-15 관심 대학·관심 전형·관심 학과 저장 (Claude)
+
+- 기준 main `06ad707`. 브랜치 `claude/edu-three-favorites`. 표시 버전 v0.4.7 유지. DB 변경 없음.
+- 입시자료 결과에 '대학 저장'·'전형 저장'·'학과 저장' 버튼. 학과 저장은 학과 단위 자료(모집단위가 '전체 모집단위'가 아니고 80자 이하)에만 표시.
+- 대학·전형은 edu_favorites(program_key ''/전형 id), 학과는 edu_target_universities(priority null, program_type null)에 저장. 이미 있는 학과는 '이미 저장되어 있습니다'.
+- 목표 대학 화면: 관심 목록을 '관심 대학'·'관심 전형'으로 나눠 표시, 지원 계획 제목을 '목표 학과와 지원 계획'으로, 순위 없는 학과는 '관심 학과 · 대학 학과'로 표시.
+- 리소스 버전 three-favorites1(release-plans 포함), 서비스워커 캐시 shell-10. 검사: 단위 49/49, Chromium 브라우저 5종 통과(세 버튼 저장 → 목록 분류·관심 학과 표시 검사).
+
 ## 2026-12-15 관심 전형 저장 (Claude)
 
 - 기준 main `f9c5b2e`. 브랜치 `claude/edu-favorite-programs`. 표시 버전 v0.4.7 유지.
