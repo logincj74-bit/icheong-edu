@@ -18,6 +18,7 @@ module.exports=base.replace("from(name){", `from(name){
   if(name==='edu_public_list_universities')return {data:{records:[{id:'test-university',name:'가상대학교',region:'전북',homepage_url:null,admission_url:null}],has_more:false}};
   const program=${JSON.stringify(program)};
   if(name==='edu_public_list_programs'){
+   window.lastProgramFilter=args?.p_filter;
    const row=window.admissionsLegacy?program:{
     ...program,review_status:'unconfirmed',source_page:'14,31',doc_version:'가상 v2',correction_notice:true,
     source_excerpt:'공개 금지 가상 원문',source:{...program.source,supersede_relation:'unconfirmed'}

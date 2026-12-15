@@ -1,4 +1,4 @@
-import {node,field,resultBox,empty,programTypes,safeSource,unavailable,admissionReviewLabels,sourceRelationLabels} from './release-data.js?v=three-favorites1';
+import {node,field,resultBox,empty,programTypes,safeSource,unavailable,admissionReviewLabels,sourceRelationLabels} from './release-data.js?v=track-print1';
 const E=(name,label,type='text',required=false,choices)=>({name,label,type,required,choices});
 const choices=values=>values.map(v=>Array.isArray(v)?v:[v,v]);
 const schema={

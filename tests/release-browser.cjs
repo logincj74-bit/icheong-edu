@@ -34,6 +34,20 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.locator('#admissionResults .program-name .program-name-label').first().textContent(),'전형명');
   assert.equal(await page.locator('#admissionResults article button',{hasText:'전형 저장'}).count()>0,true);
   assert.notEqual(await page.locator('#admissionResults .program-name-value').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
+  // 계열 필터는 서버 검색 조건으로 전달되고, 인쇄·PDF 버튼은 결과가 있을 때만 보인다.
+  assert(await page.locator('.admission-print-tools').isVisible());
+  await page.locator('#admissionTrack').selectOption('medical_pharm');
+  await page.waitForFunction(()=>window.lastProgramFilter?.track==='medical_pharm');
+  await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
+  await page.evaluate(()=>{window.printCalls=0;window.print=()=>{window.printCalls++;window.printedHtml=document.getElementById('admissionPrint')?.innerHTML||'';window.printedVisible=document.body.classList.contains('admission-printing');};});
+  await page.locator('.admission-print-tools button',{hasText:'인쇄'}).click();
+  await page.waitForFunction(()=>window.printCalls===1);
+  const printed=await page.evaluate(()=>({html:window.printedHtml,on:window.printedVisible}));
+  assert(printed.on,'print mode class missing');assert(printed.html.includes('약학 (약대)'),'print header lacks conditions');assert(printed.html.includes('가상대학교'));assert(!printed.html.includes('<button'),'buttons printed');
+  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('.admission-print-tools button',{hasText:'PDF 저장'}).click()]);
+  // 파일 이름은 브라우저마다 다르게 보고되므로(새 창 열기), PDF 내용만 확인한다.
+  assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
+  await page.locator('#admissionTrack').selectOption('');
   if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await page.locator('#admissionFilters').screenshot({path:process.env.EDU_SEARCH_SHOT});await page.locator('#admissionResults article').first().screenshot({path:process.env.EDU_SEARCH_SHOT.replace('.png','-result.png')});await page.setViewportSize({width:1280,height:900});}
   await page.locator('.edu-nav a[href="#home"]').click();
   // MBTI home card expands inline into four topics and opens the chosen topic.
