@@ -25,6 +25,14 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.evaluate(()=>document.activeElement?.closest('[data-screen]')?.id),'admissions');
   assert(await page.locator('#admissions').evaluate(e=>e.getBoundingClientRect().top>=0));
   // The magnifier inside the university search box runs the same search as the 자료 검색 button.
+  // 처음 열면 전체 목록 대신 대학·계열 선택 안내가 보이고, 고르면 그 대학 자료만 검색한다.
+  await page.waitForFunction(()=>document.querySelector('#admissionResults .admission-guide'));
+  assert.equal(await page.locator('#admissionResults article').count(),0,'listed results without a choice');
+  assert.equal(await page.locator('.admission-guide .admission-picks button',{hasText:'의학계열 전체'}).count(),1);
+  await page.locator('.admission-guide button',{hasText:'가상대'}).click();
+  await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
+  assert.equal(await page.locator('#admissionUniversity').inputValue(),'test-university');
+  await page.locator('#admissionUniversity').selectOption('');
   const icon=page.locator('#admissionFilters label:has(#universitySearch) .search-icon-button');
   assert.equal(await icon.getAttribute('aria-label'),'검색');assert.equal(await page.locator('#universitySearch').getAttribute('enterkeyhint'),'search');
   assert.equal(await page.locator('#admissionFilters button.search-submit svg').count(),1);
@@ -266,6 +274,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert(!Object.hasOwn(await lastSave(),'review_status'));
   await page.evaluate(()=>window.EduShell.go('admissions'));
   await page.getByRole('button',{name:'자료 검색',exact:true}).click();
+  await admissions.locator('.admission-guide button',{hasText:'가상대'}).click();
   await admissions.getByText(/모집인원: 0/).waitFor();
   assert.doesNotMatch(await admissions.innerText(),/14,31/);
   await page.evaluate(()=>window.EduShell.go('my-page'));
