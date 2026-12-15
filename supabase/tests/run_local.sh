@@ -15,6 +15,7 @@
 # 13) 공식 입시자료 일괄 등록: CSV 변환 → 미리보기 → 적용 → 재실행 → 충돌 → 오류 시 전체 취소 (node 필요)
 # 14) 주간 브리핑 자동화 수신  15) 학습자료·회원 관리·통계 + 운영 점검 스크립트 자체 검증  16) 최종 권한 점검
 # 17) 출시 마이그레이션 4개 되돌리기 → 기존 데이터 보존 → 다시 적용
+# 19) 정시 군·입결 저장소 (군 지정·입결 등록·검증 전 게시 차단·접근 차단·되돌리기)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/.."
 db="${EDU_TEST_DB:-edu_baseline_test}"
@@ -123,7 +124,13 @@ fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; don
 psql_q < "$here/pr65_contract_test.sql"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 bash "$here/publish_guard_e2e.sh" "$db"
-fresh; psql_q < "$baseline"; for m in $(later_migrations | grep -v publish_guard); do psql_q < "$m"; done
+fresh; psql_q < "$baseline"; for m in $(later_migrations | grep -v -e publish_guard -e admission_results); do psql_q < "$m"; done  # 안전장치 이전 상태 재현: 안전장치 열을 쓰는 이후 마이그레이션 제외
 bash "$here/publish_guard_upgrade_test.sh" "$db"
+echo "== 19. 정시 군·입결 저장소"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/admission_results_test.sql"
+psql_q < "$root/rollback/20261219_admission_results_rollback.sql"
+psql_q -At -c "select to_regclass('public.edu_admission_results_backup_20261219') is not null and to_regclass('public.edu_admission_results') is null" | grep -qx t \
+  && echo "OK: 되돌리기 후 입결 표 보존(이름 변경)" || { echo "FAIL: 입결 되돌리기"; exit 1; }
 dropdb "$db"
 echo "== 모든 테스트 통과"

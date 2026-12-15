@@ -53,6 +53,14 @@
       "config": [
         "search_path=\"\""
       ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_import_results(p_rows jsonb, p_dry_run boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  it jsonb; n integer; k text; v_uid uuid; v_status text;\n  cur public.edu_admission_results%rowtype; neu public.edu_admission_results%rowtype;\n  v_errors jsonb := '[]'; v_conflicts jsonb := '[]'; v_created integer := 0; v_same integer := 0;\n  v_allowed text[] := array['university', 'result_year', 'campus', 'unit', 'round', 'program_type', 'program_name', 'csat_group',\n    'quota', 'applicants', 'competition_rate', 'first_cut_50', 'first_cut_70', 'final_cut_50', 'final_cut_70', 'score_basis',\n    'extra_admits', 'fill_rate', 'source_title', 'source_url', 'source_page', 'verified_on', 'note', 'review_status', 'review_note'];\nbegin\n  perform public.edu_admin_require();\n  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) > 3000 then\n    raise exception using errcode = '22023', message = 'invalid_payload', hint = '\ubc30\uc5f4, 3000\ud589 \uc774\ud558';\n  end if;\n  perform pg_advisory_xact_lock(hashtext('edu_admission_results_import'));\n  begin\n    for it, n in select value, ordinality from jsonb_array_elements(p_rows) with ordinality loop\n      begin\n        if jsonb_typeof(it) <> 'object' then raise exception using errcode = '22023', message = 'invalid_row'; end if;\n        for k in select jsonb_object_keys(it) loop\n          if k <> all (v_allowed) then raise exception using errcode = '22023', message = 'invalid_field', detail = k; end if;\n        end loop;\n        select id into v_uid from public.edu_universities where name = btrim(it->>'university');\n        if v_uid is null then\n          raise exception using errcode = '23503', message = 'university_not_found', detail = coalesce(it->>'university', '');\n        end if;\n        neu := jsonb_populate_record(null::public.edu_admission_results, it - 'university');\n        neu.university_id := v_uid;\n        neu.campus := nullif(btrim(neu.campus), ''); neu.unit := btrim(neu.unit); neu.program_name := btrim(neu.program_name);\n        neu.csat_group := nullif(btrim(neu.csat_group), '');\n        neu.review_status := coalesce(nullif(neu.review_status, ''), 'unconfirmed');\n        if neu.review_status in ('verified') then\n          -- \uc77c\uad04 \ub4f1\ub85d\uc73c\ub85c\ub294 \uac80\uc99d\uc644\ub8cc\ub97c \ubc1b\uc9c0 \uc54a\ub294\ub2e4: \uc6d0\uc7a5\uc774 \uc6d0\ubb38 \ub300\uc870 \ud6c4 \uac1c\ubcc4\ub85c \ubc14\uafbc\ub2e4.\n          raise exception using errcode = '22023', message = 'verified_not_importable';\n        end if;\n        select * into cur from public.edu_admission_results r\n          where r.university_id = v_uid and r.result_year = neu.result_year and coalesce(r.campus, '') = coalesce(neu.campus, '')\n            and r.unit = neu.unit and r.round = neu.round and r.program_name = neu.program_name\n            and coalesce(r.csat_group, '') = coalesce(neu.csat_group, '') and r.state <> 'trashed';\n        if found then\n          if (cur.program_type, cur.quota, cur.applicants, cur.competition_rate, cur.first_cut_50, cur.first_cut_70, cur.final_cut_50,\n              cur.final_cut_70, cur.score_basis, cur.extra_admits, cur.fill_rate, cur.source_url, cur.source_page)\n             is not distinct from\n             (neu.program_type, neu.quota, neu.applicants, neu.competition_rate, neu.first_cut_50, neu.first_cut_70, neu.final_cut_50,\n              neu.final_cut_70, neu.score_basis, neu.extra_admits, neu.fill_rate, neu.source_url, neu.source_page) then\n            v_same := v_same + 1;\n          else\n            v_conflicts := v_conflicts || jsonb_build_object('row', n, 'id', cur.id,\n              'key', concat_ws(' / ', it->>'university', neu.result_year, neu.unit, neu.program_name, neu.csat_group));\n          end if;\n        else\n          insert into public.edu_admission_results(university_id, result_year, campus, unit, round, program_type, program_name,\n            csat_group, quota, applicants, competition_rate, first_cut_50, first_cut_70, final_cut_50, final_cut_70, score_basis,\n            extra_admits, fill_rate, source_title, source_url, source_page, verified_on, note, review_status, review_note)\n          values (neu.university_id, neu.result_year, neu.campus, neu.unit, neu.round, neu.program_type, neu.program_name,\n            neu.csat_group, neu.quota, neu.applicants, neu.competition_rate, neu.first_cut_50, neu.first_cut_70, neu.final_cut_50,\n            neu.final_cut_70, nullif(btrim(neu.score_basis), ''), neu.extra_admits, neu.fill_rate, btrim(neu.source_title),\n            btrim(neu.source_url), nullif(btrim(neu.source_page), ''), neu.verified_on, nullif(btrim(neu.note), ''),\n            neu.review_status, nullif(btrim(neu.review_note), ''));\n          v_created := v_created + 1;\n        end if;\n      exception when others then\n        v_errors := v_errors || jsonb_build_object('row', n, 'code', sqlstate, 'message', sqlerrm);\n      end;\n      v_uid := null;\n    end loop;\n    if jsonb_array_length(v_errors) > 0 or coalesce(p_dry_run, true) then\n      raise exception using errcode = 'P0001', message = 'edu_import_rollback';\n    end if;\n  exception when sqlstate 'P0001' then\n    if sqlerrm <> 'edu_import_rollback' then raise; end if;\n  end;\n  v_status := case when jsonb_array_length(v_errors) > 0 then 'invalid' when coalesce(p_dry_run, true) then 'dry_run' else 'ok' end;\n  return jsonb_build_object('status', v_status, 'applied', v_status = 'ok',\n    'counts', jsonb_build_object('created', v_created, 'unchanged', v_same, 'conflict', jsonb_array_length(v_conflicts)),\n    'errors', v_errors, 'conflicts', v_conflicts);\nend;\n$function$\n",
+      "name": "edu_admin_import_results",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_admin_ingest_briefing(p_request_id text, p_payload jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return public.edu_briefing_ingest_run(p_request_id, p_payload, 'manual');\nend;\n$function$\n",
       "name": "edu_admin_ingest_briefing",
       "security_definer": true
@@ -135,6 +143,14 @@
       ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_records(p_kind text, p_deleted boolean, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit  integer := least(greatest(coalesce(p_limit, 20), 1), 20);\n  v_offset integer := greatest(coalesce(p_offset, 0), 0);\n  v_rows   jsonb;\nbegin\n  perform public.edu_admin_require();\n  if p_kind is null or p_kind not in ('exams', 'scores', 'goals') then\n    raise exception using errcode = '22023', message = 'invalid_kind';\n  end if;\n\n  if p_kind = 'exams' and not coalesce(p_deleted, false) then\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by e.exam_date desc, e.created_at desc, e.id) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('id', e.id),\n          'label', format('%s \u00b7 %s \u00b7 %s %s\ud68c', e.exam_date, e.provider, e.title, e.round_no),\n          'summary', format('%s \u00b7 %s\ud559\ub144\ub3c4 \u00b7 %s \u00b7 \uc131\uc801 %s\uacfc\ubaa9', public.edu_admin_member_label(e.user_id), e.admission_year,\n                            public.edu_curriculum_label(e.curriculum),\n                            (select count(*) from public.edu_scores s where s.exam_id = e.id)),\n          'deleted_at', null,\n          'values', jsonb_build_object('curriculum', e.curriculum, 'exam_date', e.exam_date, 'provider', e.provider, 'title', e.title,\n                                       'admission_year', e.admission_year, 'round_no', e.round_no)) r\n      from public.edu_exams e\n      order by e.exam_date desc, e.created_at desc, e.id\n      limit v_limit + 1 offset v_offset) x;\n  elsif p_kind = 'exams' then\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by t.deleted_at desc, t.trash_id) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('trash_id', t.trash_id),\n          'label', format('%s \u00b7 %s \u00b7 %s %s\ud68c', t.exam_date, t.provider, t.title, t.round_no),\n          'summary', format('%s \u00b7 %s\ud559\ub144\ub3c4 \u00b7 %s \u00b7 \ud568\uaed8 \uc62e\uae34 \uc131\uc801 %s\uacfc\ubaa9', public.edu_admin_member_label(t.user_id),\n                            t.admission_year, public.edu_curriculum_label(t.curriculum),\n                            (select count(*) from public.edu_scores_trash s where s.exam_trash_id = t.trash_id)),\n          'deleted_at', t.deleted_at) r\n      from public.edu_exams_trash t\n      order by t.deleted_at desc, t.trash_id\n      limit v_limit + 1 offset v_offset) x;\n  elsif p_kind = 'scores' and not coalesce(p_deleted, false) then\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by e.exam_date desc, e.id, s.subject) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('exam_id', s.exam_id, 'subject', s.subject),\n          'label', format('%s%s \u00b7 %s %s %s', s.subject, coalesce(' (' || s.elective || ')', ''),\n                          e.exam_date, e.provider, e.title),\n          'summary', format('%s \u00b7 \uc6d0\uc810\uc218 %s \u00b7 \ud45c\uc900\uc810\uc218 %s \u00b7 \ubc31\ubd84\uc704 %s \u00b7 \ub4f1\uae09 %s',\n                            public.edu_admin_member_label(s.user_id), public.edu_admin_num(s.raw_score),\n                            public.edu_admin_num(s.standard_score), public.edu_admin_num(s.percentile),\n                            public.edu_admin_num(s.grade)),\n          'deleted_at', null,\n          'values', jsonb_build_object('curriculum', s.curriculum, 'subject', s.subject,\n                                       'raw_score', s.raw_score, 'standard_score', s.standard_score,\n                                       'percentile', s.percentile, 'grade', s.grade, 'elective', s.elective)) r\n      from public.edu_scores s join public.edu_exams e on e.id = s.exam_id\n      order by e.exam_date desc, e.id, s.subject\n      limit v_limit + 1 offset v_offset) x;\n  elsif p_kind = 'scores' then\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by s.deleted_at desc, s.trash_id) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('trash_id', s.trash_id),\n          'label', format('%s%s \u00b7 %s', s.subject, coalesce(' (' || s.elective || ')', ''),\n                          coalesce(format('%s %s %s', e.exam_date, e.provider, e.title),\n                                   format('%s %s %s', et.exam_date, et.provider, et.title),\n                                   '\uc2dc\ud5d8 \uc815\ubcf4 \uc5c6\uc74c')),\n          'summary', format('%s \u00b7 \uc6d0\uc810\uc218 %s \u00b7 \ud45c\uc900\uc810\uc218 %s \u00b7 \ubc31\ubd84\uc704 %s \u00b7 \ub4f1\uae09 %s \u00b7 %s',\n                            public.edu_admin_member_label(s.user_id), public.edu_admin_num(s.raw_score),\n                            public.edu_admin_num(s.standard_score), public.edu_admin_num(s.percentile),\n                            public.edu_admin_num(s.grade),\n                            case when s.exam_trash_id is not null then '\uc2dc\ud5d8\uacfc \ud568\uaed8 \uc774\ub3d9 (\uc2dc\ud5d8 \ubcf5\uc6d0 \uc2dc \ud568\uaed8 \ubcf5\uc6d0)'\n                                 when e.id is null then '\uc5f0\uacb0 \uc2dc\ud5d8 \uc5c6\uc74c (\uc2dc\ud5d8 \ubcf5\uc6d0 \ud6c4 \ubcf5\uc6d0 \uac00\ub2a5)'\n                                 else '\uac1c\ubcc4 \uc774\ub3d9' end),\n          'deleted_at', s.deleted_at) r\n      from public.edu_scores_trash s\n      left join public.edu_exams e on e.id = s.exam_id\n      left join public.edu_exams_trash et on et.id = s.exam_id\n      order by s.deleted_at desc, s.trash_id\n      limit v_limit + 1 offset v_offset) x;\n  elsif p_kind = 'goals' and not coalesce(p_deleted, false) then\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by g.updated_at desc, g.id) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('id', g.id),\n          'label', format('%s %s \u00b7 %s', g.subject, g.metric, coalesce(nullif(g.provider, ''), '\uc804\uccb4 \uae30\uad00')),\n          'summary', format('%s \u00b7 %s \u00b7 \ubaa9\ud45c %s', public.edu_admin_member_label(g.user_id), public.edu_curriculum_label(g.curriculum), g.target),\n          'deleted_at', null,\n          'values', jsonb_build_object('curriculum', g.curriculum, 'subject', g.subject, 'metric', g.metric,\n                                       'provider', g.provider, 'target', g.target)) r\n      from public.edu_score_goals g\n      order by g.updated_at desc, g.id\n      limit v_limit + 1 offset v_offset) x;\n  else\n    select coalesce(jsonb_agg(r order by ord), '[]') into v_rows from (\n      select row_number() over (order by t.deleted_at desc, t.trash_id) ord,\n        jsonb_build_object(\n          'key', jsonb_build_object('trash_id', t.trash_id),\n          'label', format('%s %s \u00b7 %s', t.subject, t.metric, coalesce(nullif(t.provider, ''), '\uc804\uccb4 \uae30\uad00')),\n          'summary', format('%s \u00b7 %s \u00b7 \ubaa9\ud45c %s', public.edu_admin_member_label(t.user_id), public.edu_curriculum_label(t.curriculum), t.target),\n          'deleted_at', t.deleted_at) r\n      from public.edu_score_goals_trash t\n      order by t.deleted_at desc, t.trash_id\n      limit v_limit + 1 offset v_offset) x;\n  end if;\n\n  return jsonb_build_object(\n    'records', coalesce((select jsonb_agg(v) from jsonb_array_elements(v_rows) with ordinality a(v, n)\n                         where n <= v_limit), '[]'::jsonb),\n    'has_more', jsonb_array_length(v_rows) > v_limit);\nend;\n$function$\n",
       "name": "edu_admin_list_records",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_results(p_university text, p_year integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return coalesce((select jsonb_agg(public.edu_admission_result_record(r)\n      order by r.result_year desc, r.round, r.program_name, r.unit)\n    from public.edu_admission_results r join public.edu_universities u on u.id = r.university_id\n    where r.state <> 'trashed' and (p_university is null or u.name = p_university)\n      and (p_year is null or r.result_year = p_year)), '[]'::jsonb);\nend;\n$function$\n",
+      "name": "edu_admin_list_results",
       "security_definer": true
     },
     {
@@ -261,6 +277,14 @@
       "config": [
         "search_path=\"\""
       ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admin_set_csat_groups(p_items jsonb, p_dry_run boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  it jsonb; n integer; v_id uuid; v_round text; v_cur text; v_group text;\n  v_errors jsonb := '[]'; v_set integer := 0; v_same integer := 0; v_status text;\nbegin\n  perform public.edu_admin_require();\n  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) > 3000 then\n    raise exception using errcode = '22023', message = 'invalid_payload', hint = '\ubc30\uc5f4, 3000\ud589 \uc774\ud558';\n  end if;\n  begin\n    for it, n in select value, ordinality from jsonb_array_elements(p_items) with ordinality loop\n      begin\n        v_group := nullif(btrim(it->>'csat_group'), '');\n        if v_group is not null and v_group not in ('ga', 'na', 'da') then\n          raise exception using errcode = '22023', message = 'invalid_csat_group', detail = v_group;\n        end if;\n        select pr.id, pr.round, pr.csat_group into v_id, v_round, v_cur\n          from public.edu_admission_programs pr join public.edu_universities u on u.id = pr.university_id\n          where u.name = btrim(it->>'university') and pr.admission_year = (it->>'admission_year')::integer\n            and coalesce(pr.campus, '') = coalesce(nullif(btrim(it->>'campus'), ''), '') and pr.unit = btrim(it->>'unit')\n            and pr.program_name = btrim(it->>'program_name') and pr.doc_stage = it->>'doc_stage' and pr.state <> 'trashed';\n        if v_id is null then raise exception using errcode = '23503', message = 'program_not_found'; end if;\n        if v_group is not null and v_round <> 'jeongsi' then\n          raise exception using errcode = '22023', message = 'csat_group_requires_jeongsi';\n        end if;\n        if v_cur is not distinct from v_group then v_same := v_same + 1;\n        else update public.edu_admission_programs set csat_group = v_group where id = v_id; v_set := v_set + 1; end if;\n      exception when others then\n        v_errors := v_errors || jsonb_build_object('row', n, 'code', sqlstate, 'message', sqlerrm);\n      end;\n      v_id := null;\n    end loop;\n    if jsonb_array_length(v_errors) > 0 or coalesce(p_dry_run, true) then\n      raise exception using errcode = 'P0001', message = 'edu_import_rollback';\n    end if;\n  exception when sqlstate 'P0001' then\n    if sqlerrm <> 'edu_import_rollback' then raise; end if;\n  end;\n  v_status := case when jsonb_array_length(v_errors) > 0 then 'invalid' when coalesce(p_dry_run, true) then 'dry_run' else 'ok' end;\n  return jsonb_build_object('status', v_status, 'applied', v_status = 'ok',\n    'counts', jsonb_build_object('set', v_set, 'unchanged', v_same), 'errors', v_errors);\nend;\n$function$\n",
+      "name": "edu_admin_set_csat_groups",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_admin_stats()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return jsonb_build_object(\n    'generated_at', now(),\n    'members', (select jsonb_build_object(\n        'total', count(*),\n        'verified', count(*) filter (where email_confirmed_at is not null),\n        'new_7d', count(*) filter (where created_at >= now() - interval '7 days'),\n        'new_30d', count(*) filter (where created_at >= now() - interval '30 days'))\n      from auth.users where deleted_at is null and not coalesce(is_anonymous, false)),\n    'admissions', jsonb_build_object(\n        'universities', (select count(*) from public.edu_universities),\n        'programs', (select count(*) from public.edu_admission_programs where state = 'published'),\n        'sources', (select count(*) from public.edu_admission_sources where published),\n        'drafts', (select count(*) from public.edu_admission_programs where state = 'draft')),\n    'briefings', (select jsonb_build_object('published', count(*) filter (where published and trashed_at is null),\n        'drafts', count(*) filter (where not published and trashed_at is null)) from public.edu_briefings),\n    'materials', (select jsonb_build_object('published', count(*) filter (where state = 'published'),\n        'public', count(*) filter (where state = 'published' and audience = 'public'),\n        'drafts', count(*) filter (where state = 'draft')) from public.edu_materials),\n    'mbti', (select jsonb_build_object('published', count(*) filter (where state = 'published'),\n        'drafts', count(*) filter (where state = 'draft')) from public.edu_mbti_contents),\n    'notices', (select jsonb_build_object('published', count(*) filter (where state = 'published')) from public.edu_notices),\n    'records', jsonb_build_object('exams', (select count(*) from public.edu_exams),\n        'members_with_exams', (select count(distinct user_id) from public.edu_exams)),\n    'briefing_ingest', (select jsonb_build_object('last_status', g.status, 'last_at', g.updated_at)\n        from public.edu_briefing_ingest_log g order by g.updated_at desc limit 1),\n    -- DB \ub85c \uc140 \uc218 \uc5c6\uc5b4 \uc81c\uacf5\ud558\uc9c0 \uc54a\ub294 \ud56d\ubaa9: \ud654\uba74\uc740 '\ubbf8\uc5f0\ub3d9'\uc73c\ub85c \ud45c\uc2dc\ud55c\ub2e4.\n    'unavailable', jsonb_build_array('visitors', 'service_uptime', 'app_version', 'error_rate'));\nend;\n$function$\n",
       "name": "edu_admin_stats",
       "security_definer": true
@@ -280,6 +304,22 @@
       "def": "CREATE OR REPLACE FUNCTION public.edu_admission_publish_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nbegin\n  if new.state = 'published' and new.review_status in ('source_conflict', 'needs_university') then\n    raise exception using errcode = '22023', message = 'review_hold', detail = new.review_status,\n      hint = '\uc6d0\ubb38 \ubd88\uc77c\uce58\u00b7\ub300\ud559 \ud655\uc778 \ud544\uc694 \uc790\ub8cc\ub294 \uac8c\uc2dc\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.';\n  end if;\n  return new;\nend;\n$function$\n",
       "name": "edu_admission_publish_guard",
       "security_definer": false
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admission_result_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nbegin\n  if new.state = 'published' and new.review_status <> 'verified' then\n    raise exception using errcode = '22023', message = 'result_not_verified', detail = new.review_status,\n      hint = '\uc6d0\ubb38 \ub300\uc870\uac00 \ub05d\ub09c(\uac80\uc99d\uc644\ub8cc) \uc785\uacb0\ub9cc \uac8c\uc2dc\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.';\n  end if;\n  return new;\nend;\n$function$\n",
+      "name": "edu_admission_result_guard",
+      "security_definer": false
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_admission_result_record(r edu_admission_results)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select to_jsonb(r) - 'university_id'\n    || jsonb_build_object('university', (select u.name from public.edu_universities u where u.id = r.university_id))\n$function$\n",
+      "name": "edu_admission_result_record",
+      "security_definer": true
     },
     {
       "config": [
@@ -445,7 +485,7 @@
       "config": [
         "search_path=\"\""
       ],
-      "def": "CREATE OR REPLACE FUNCTION public.edu_program_record(p edu_admission_programs, p_admin boolean)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select jsonb_build_object(\n    'id', p.id, 'university_id', p.university_id,\n    'university', (select u.name from public.edu_universities u where u.id = p.university_id),\n    'admission_year', p.admission_year, 'campus', p.campus, 'unit', p.unit, 'round', p.round,\n    'program_type', p.program_type, 'program_name', p.program_name, 'quota', p.quota, 'method', p.method,\n    'csat_minimum', p.csat_minimum, 'essay_date', p.essay_date, 'interview_date', p.interview_date,\n    'schedule_note', p.schedule_note, 'doc_stage', p.doc_stage, 'verified_on', p.verified_on,\n    'updated_at', p.updated_at, 'published_at', p.published_at,\n    'review_status', p.review_status, 'source_page', p.source_page, 'doc_version', p.doc_version,\n    'correction_notice', p.correction_notice,\n    'source', (select public.edu_source_record(s) from public.edu_admission_sources s where s.id = p.source_id),\n    'changes', coalesce((select jsonb_agg(jsonb_build_object(\n        'id', c.id, 'field', c.field, 'before_value', c.before_value, 'after_value', c.after_value,\n        'announced_on', c.announced_on, 'note', c.note, 'version', c.version,\n        'source', (select public.edu_source_record(s) from public.edu_admission_sources s where s.id = c.source_id))\n        order by c.announced_on desc nulls last, c.created_at desc)\n      from public.edu_admission_changes c where c.program_id = p.id), '[]'::jsonb))\n  || case when p_admin then jsonb_build_object('state', p.state, 'version', p.version, 'source_id', p.source_id,\n                                               'created_at', p.created_at, 'source_excerpt', p.source_excerpt) else '{}'::jsonb end\n$function$\n",
+      "def": "CREATE OR REPLACE FUNCTION public.edu_program_record(p edu_admission_programs, p_admin boolean)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select jsonb_build_object(\n    'id', p.id, 'university_id', p.university_id,\n    'university', (select u.name from public.edu_universities u where u.id = p.university_id),\n    'admission_year', p.admission_year, 'campus', p.campus, 'unit', p.unit, 'round', p.round,\n    'program_type', p.program_type, 'program_name', p.program_name, 'quota', p.quota, 'method', p.method,\n    'csat_minimum', p.csat_minimum, 'essay_date', p.essay_date, 'interview_date', p.interview_date,\n    'schedule_note', p.schedule_note, 'doc_stage', p.doc_stage, 'verified_on', p.verified_on,\n    'updated_at', p.updated_at, 'published_at', p.published_at,\n    'review_status', p.review_status, 'source_page', p.source_page, 'doc_version', p.doc_version,\n    'correction_notice', p.correction_notice, 'csat_group', p.csat_group,\n    'source', (select public.edu_source_record(s) from public.edu_admission_sources s where s.id = p.source_id),\n    'changes', coalesce((select jsonb_agg(jsonb_build_object(\n        'id', c.id, 'field', c.field, 'before_value', c.before_value, 'after_value', c.after_value,\n        'announced_on', c.announced_on, 'note', c.note, 'version', c.version,\n        'source', (select public.edu_source_record(s) from public.edu_admission_sources s where s.id = c.source_id))\n        order by c.announced_on desc nulls last, c.created_at desc)\n      from public.edu_admission_changes c where c.program_id = p.id), '[]'::jsonb))\n  || case when p_admin then jsonb_build_object('state', p.state, 'version', p.version, 'source_id', p.source_id,\n                                               'created_at', p.created_at, 'source_excerpt', p.source_excerpt) else '{}'::jsonb end\n$function$\n",
       "name": "edu_program_record",
       "security_definer": true
     },
@@ -1164,12 +1204,25 @@
           "name": "correction_notice",
           "not_null": true,
           "type": "boolean"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "csat_group",
+          "not_null": false,
+          "type": "text"
         }
       ],
       "constraints": [
         {
           "def": "CHECK (((campus IS NULL) OR ((char_length(campus) >= 1) AND (char_length(campus) <= 40))))",
           "name": "edu_admission_programs_campus_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((csat_group IS NULL) OR ((csat_group = ANY (ARRAY['ga'::text, 'na'::text, 'da'::text])) AND (round = 'jeongsi'::text))))",
+          "name": "edu_admission_programs_csat_group_check",
           "type": "c"
         },
         {
@@ -1315,6 +1368,426 @@
         {
           "def": "CREATE TRIGGER edu_admission_review_reset BEFORE UPDATE ON public.edu_admission_programs FOR EACH ROW EXECUTE FUNCTION edu_admission_review_reset()",
           "name": "edu_admission_review_reset"
+        }
+      ]
+    },
+    "edu_admission_results": {
+      "column_grants": null,
+      "columns": [
+        {
+          "default": "gen_random_uuid()",
+          "generated": null,
+          "identity": null,
+          "name": "id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "university_id",
+          "not_null": true,
+          "type": "uuid"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "result_year",
+          "not_null": true,
+          "type": "integer"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "campus",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "unit",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "round",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "program_type",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "program_name",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "csat_group",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "quota",
+          "not_null": false,
+          "type": "integer"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "applicants",
+          "not_null": false,
+          "type": "integer"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "competition_rate",
+          "not_null": false,
+          "type": "numeric(8,2)"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "first_cut_50",
+          "not_null": false,
+          "type": "numeric(8,2)"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "first_cut_70",
+          "not_null": false,
+          "type": "numeric(8,2)"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "final_cut_50",
+          "not_null": false,
+          "type": "numeric(8,2)"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "final_cut_70",
+          "not_null": false,
+          "type": "numeric(8,2)"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "score_basis",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "extra_admits",
+          "not_null": false,
+          "type": "integer"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "fill_rate",
+          "not_null": false,
+          "type": "numeric(7,1)"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "source_title",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "source_url",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "source_page",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "verified_on",
+          "not_null": false,
+          "type": "date"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "note",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": "'unconfirmed'::text",
+          "generated": null,
+          "identity": null,
+          "name": "review_status",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "review_note",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": "'draft'::text",
+          "generated": null,
+          "identity": null,
+          "name": "state",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": "1",
+          "generated": null,
+          "identity": null,
+          "name": "version",
+          "not_null": true,
+          "type": "bigint"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "updated_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "published_at",
+          "not_null": false,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "def": "CHECK ((applicants >= 0))",
+          "name": "edu_admission_results_applicants_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((campus IS NULL) OR (char_length(campus) <= 80)))",
+          "name": "edu_admission_results_campus_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((csat_group IS NULL) OR ((csat_group = ANY (ARRAY['ga'::text, 'na'::text, 'da'::text])) AND (round = 'jeongsi'::text))))",
+          "name": "edu_admission_results_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((competition_rate >= (0)::numeric))",
+          "name": "edu_admission_results_competition_rate_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((extra_admits >= 0))",
+          "name": "edu_admission_results_extra_admits_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((fill_rate >= (0)::numeric))",
+          "name": "edu_admission_results_fill_rate_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((final_cut_50 >= (0)::numeric))",
+          "name": "edu_admission_results_final_cut_50_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((final_cut_70 >= (0)::numeric))",
+          "name": "edu_admission_results_final_cut_70_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((first_cut_50 >= (0)::numeric))",
+          "name": "edu_admission_results_first_cut_50_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((first_cut_70 >= (0)::numeric))",
+          "name": "edu_admission_results_first_cut_70_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((note IS NULL) OR (char_length(note) <= 2000)))",
+          "name": "edu_admission_results_note_check",
+          "type": "c"
+        },
+        {
+          "def": "PRIMARY KEY (id)",
+          "name": "edu_admission_results_pkey",
+          "type": "p"
+        },
+        {
+          "def": "CHECK (((btrim(program_name) <> ''::text) AND (char_length(program_name) <= 200)))",
+          "name": "edu_admission_results_program_name_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((program_type = ANY (ARRAY['school_record'::text, 'comprehensive'::text, 'essay'::text, 'practical'::text, 'special'::text, 'csat'::text, 'other'::text])))",
+          "name": "edu_admission_results_program_type_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((quota >= 0))",
+          "name": "edu_admission_results_quota_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((result_year >= 2015) AND (result_year <= 2100)))",
+          "name": "edu_admission_results_result_year_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((review_note IS NULL) OR (char_length(review_note) <= 2000)))",
+          "name": "edu_admission_results_review_note_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((review_status = ANY (ARRAY['verified'::text, 'unconfirmed'::text, 'source_conflict'::text, 'needs_university'::text])))",
+          "name": "edu_admission_results_review_status_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((round = ANY (ARRAY['susi'::text, 'jeongsi'::text])))",
+          "name": "edu_admission_results_round_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((score_basis IS NULL) OR (char_length(score_basis) <= 200)))",
+          "name": "edu_admission_results_score_basis_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((source_page IS NULL) OR ((char_length(source_page) <= 40) AND (source_page ~ '^[0-9]+(\\s*[-~,]\\s*[0-9]+)*$'::text))))",
+          "name": "edu_admission_results_source_page_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((btrim(source_title) <> ''::text) AND (char_length(source_title) <= 300)))",
+          "name": "edu_admission_results_source_title_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((source_url ~ '^https://[^\\s]+$'::text) AND (char_length(source_url) <= 1000)))",
+          "name": "edu_admission_results_source_url_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK ((state = ANY (ARRAY['draft'::text, 'published'::text, 'trashed'::text])))",
+          "name": "edu_admission_results_state_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((btrim(unit) <> ''::text) AND (char_length(unit) <= 200)))",
+          "name": "edu_admission_results_unit_check",
+          "type": "c"
+        },
+        {
+          "def": "FOREIGN KEY (university_id) REFERENCES edu_universities(id) ON DELETE RESTRICT",
+          "name": "edu_admission_results_university_id_fkey",
+          "type": "f"
+        }
+      ],
+      "grants": {
+        "service_role": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ]
+      },
+      "indexes": [
+        {
+          "def": "CREATE UNIQUE INDEX edu_admission_results_key ON public.edu_admission_results USING btree (university_id, result_year, COALESCE(campus, ''::text), unit, round, program_name, COALESCE(csat_group, ''::text)) WHERE (state <> 'trashed'::text)",
+          "name": "edu_admission_results_key"
+        },
+        {
+          "def": "CREATE UNIQUE INDEX edu_admission_results_pkey ON public.edu_admission_results USING btree (id)",
+          "name": "edu_admission_results_pkey"
+        },
+        {
+          "def": "CREATE INDEX edu_admission_results_university_year ON public.edu_admission_results USING btree (university_id, result_year)",
+          "name": "edu_admission_results_university_year"
+        }
+      ],
+      "owner": "postgres",
+      "policies": null,
+      "rls_enabled": true,
+      "rls_forced": false,
+      "triggers": [
+        {
+          "def": "CREATE TRIGGER edu_admission_result_guard BEFORE INSERT OR UPDATE ON public.edu_admission_results FOR EACH ROW EXECUTE FUNCTION edu_admission_result_guard()",
+          "name": "edu_admission_result_guard"
         }
       ]
     },
