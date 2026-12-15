@@ -124,7 +124,7 @@ fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; don
 psql_q < "$here/pr65_contract_test.sql"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 bash "$here/publish_guard_e2e.sh" "$db"
-fresh; psql_q < "$baseline"; for m in $(later_migrations | grep -v publish_guard); do psql_q < "$m"; done
+fresh; psql_q < "$baseline"; for m in $(later_migrations | grep -v -e publish_guard -e admission_results); do psql_q < "$m"; done  # 안전장치 이전 상태 재현: 안전장치 열을 쓰는 이후 마이그레이션 제외
 bash "$here/publish_guard_upgrade_test.sh" "$db"
 echo "== 19. 정시 군·입결 저장소"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
