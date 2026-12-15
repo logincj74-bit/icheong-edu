@@ -1,3 +1,9 @@
+## 2026-12-15 입시자료 전형명 강조 (Claude)
+
+- 기준 main `eedf2e2`. 브랜치 `claude/edu-program-name-highlight`. 표시 버전 v0.4.7 유지. DB 변경 없음.
+- 입시자료 결과에서 전형명을 '전형명' 진녹색 라벨 + 연녹색 바탕·왼쪽 굵은 선·굵은 글씨 값으로 표시(`.program-name`). 나머지 줄은 그대로.
+- 리소스 버전 `program-name1`(app.js 포함), 서비스워커 캐시 `shell-8`. 검사: build, 단위 49/49, Chromium 브라우저 5개 스위트 통과, release-browser에 강조 표시 검사 추가.
+
 ## 2026-12-15 검색 버튼 돋보기 모양·캐시 갱신 (Claude)
 
 - 기준 main `273489b`. 브랜치 `claude/edu-search-icon2`. 표시 버전 v0.4.7 유지. DB 변경 없음.
