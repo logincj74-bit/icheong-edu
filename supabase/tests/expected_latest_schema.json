@@ -2274,23 +2274,96 @@
           "name": "admission_year",
           "not_null": true,
           "type": "integer"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "program_id",
+          "not_null": false,
+          "type": "uuid"
+        },
+        {
+          "default": "''::text",
+          "generated": null,
+          "identity": null,
+          "name": "program_key",
+          "not_null": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "unit",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "round",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "name": "program_name",
+          "not_null": false,
+          "type": "text"
+        },
+        {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "name": "created_at",
+          "not_null": true,
+          "type": "timestamp with time zone"
         }
       ],
       "constraints": [
+        {
+          "def": "UNIQUE (user_id, university, admission_year, program_key)",
+          "name": "edu_favorites_entry_key",
+          "type": "u"
+        },
         {
           "def": "PRIMARY KEY (id)",
           "name": "edu_favorites_pkey",
           "type": "p"
         },
         {
-          "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
-          "name": "edu_favorites_user_id_fkey",
+          "def": "FOREIGN KEY (program_id) REFERENCES edu_admission_programs(id) ON DELETE SET NULL",
+          "name": "edu_favorites_program_id_fkey",
           "type": "f"
         },
         {
-          "def": "UNIQUE (user_id, university, admission_year)",
-          "name": "edu_favorites_user_id_university_admission_year_key",
-          "type": "u"
+          "def": "CHECK (((program_key = ''::text) OR (program_key ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text)))",
+          "name": "edu_favorites_program_key_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((program_name IS NULL) OR ((char_length(program_name) >= 1) AND (char_length(program_name) <= 200))))",
+          "name": "edu_favorites_program_name_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((round IS NULL) OR (round = ANY (ARRAY['susi'::text, 'jeongsi'::text]))))",
+          "name": "edu_favorites_round_check",
+          "type": "c"
+        },
+        {
+          "def": "CHECK (((unit IS NULL) OR ((char_length(unit) >= 1) AND (char_length(unit) <= 200))))",
+          "name": "edu_favorites_unit_check",
+          "type": "c"
+        },
+        {
+          "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+          "name": "edu_favorites_user_id_fkey",
+          "type": "f"
         }
       ],
       "grants": {
@@ -2312,12 +2385,12 @@
       },
       "indexes": [
         {
-          "def": "CREATE UNIQUE INDEX edu_favorites_pkey ON public.edu_favorites USING btree (id)",
-          "name": "edu_favorites_pkey"
+          "def": "CREATE UNIQUE INDEX edu_favorites_entry_key ON public.edu_favorites USING btree (user_id, university, admission_year, program_key)",
+          "name": "edu_favorites_entry_key"
         },
         {
-          "def": "CREATE UNIQUE INDEX edu_favorites_user_id_university_admission_year_key ON public.edu_favorites USING btree (user_id, university, admission_year)",
-          "name": "edu_favorites_user_id_university_admission_year_key"
+          "def": "CREATE UNIQUE INDEX edu_favorites_pkey ON public.edu_favorites USING btree (id)",
+          "name": "edu_favorites_pkey"
         }
       ],
       "owner": "postgres",

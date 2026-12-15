@@ -162,7 +162,7 @@ export function createClient(url,key,options){
       if(name==='edu_favorites'){
         let filters={},mode='read';const read=()=>JSON.parse(localStorage.getItem('mock-favorites')||'[]');
         const q={select(){return this},eq(k,v){filters[k]=v;return this},order(){return this},delete(){mode='delete';return this},
-          async upsert(row){const rows=read();const old=rows.find(r=>r.user_id===row.user_id&&r.university===row.university&&r.admission_year===row.admission_year);if(!old)rows.push({...row,id:'fav-'+rows.length});localStorage.setItem('mock-favorites',JSON.stringify(rows));return {}},
+          async upsert(row){const rows=read();const old=rows.find(r=>r.user_id===row.user_id&&r.university===row.university&&r.admission_year===row.admission_year&&(r.program_key||'')===(row.program_key||''));if(!old)rows.push({...row,id:'fav-'+rows.length});localStorage.setItem('mock-favorites',JSON.stringify(rows));return {}},
           then(resolve){const rows=read(),matches=r=>Object.entries(filters).every(([k,v])=>r[k]===v);if(mode==='delete')localStorage.setItem('mock-favorites',JSON.stringify(rows.filter(r=>!matches(r))));return Promise.resolve({data:mode==='read'?rows.filter(matches):[]}).then(resolve)}};return q;
       }
       let rows=tables[name]||[], error, patch;
