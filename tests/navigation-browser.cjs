@@ -41,6 +41,7 @@ const engine=browserName==='webkit'?webkit:chromium;
   await page.getByText('첫째',{exact:true}).click();await page.getByText('둘째',{exact:true}).click();
   await swipe('left');await page.waitForURL(base+'#a');
   await swipe('right');await page.waitForURL(base+'#b');
+  if(edu){await swipe('left','a[href="#a"]');await page.waitForURL(base+'#a');await swipe('right','a[href="#a"]');await page.waitForURL(base+'#b');}
   await back().click();await page.waitForURL(base+'#a');
   await page.getByText('셋째',{exact:true}).click();assert(await forward().isDisabled(),'branch clears forward');
   await page.reload();assert(await back().isEnabled(),'reload preserves history');

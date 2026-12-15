@@ -47,7 +47,8 @@
   const edited=new WeakSet();
   document.addEventListener('input',e=>{if(e.isTrusted&&e.target?.matches('input,textarea,select')&&e.target.closest('form'))edited.add(e.target);},true);
   const dirty=()=>Array.from(document.querySelectorAll('input,textarea,select')).some(el=>edited.has(el)&&(el.type==='checkbox'?el.checked!==el.defaultChecked:el.value!==el.defaultValue));
-  const excluded='input,textarea,select,button,a,[contenteditable]:not([contenteditable="false"]),[role="slider"],canvas,video,iframe,dialog,.edu-tools,.edu-nav,[data-no-swipe]';
+  // Swipes may start on cards, links and buttons (a moved finger never clicks); only editing and media controls keep the gesture.
+  const excluded='input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="slider"],canvas,video,iframe,dialog,[data-no-swipe]';
   let touch=null;
   const blocked=()=>document.querySelector('dialog[open],[aria-modal="true"]')||(window.visualViewport?.scale||1)>1.01;
   const scroller=target=>{for(let n=target;n&&n!==document.body;n=n.parentElement)if(n.scrollWidth>n.clientWidth+3&&/auto|scroll/.test(getComputedStyle(n).overflowX))return true;return false;};
