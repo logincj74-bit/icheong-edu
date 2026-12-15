@@ -25,6 +25,17 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.evaluate(()=>document.activeElement?.closest('[data-screen]')?.id),'admissions');
   assert(await page.locator('#admissions').evaluate(e=>e.getBoundingClientRect().top>=0));
   await page.locator('.edu-nav a[href="#home"]').click();
+  // MBTI home card expands inline into four topics and opens the chosen topic.
+  assert(!(await page.locator('#coachingMenuList').isVisible()));
+  await page.locator('.menu-toggle').click();
+  assert.equal(await page.locator('#coachingMenuList a').count(),4);
+  assert.equal(await page.locator('.menu-toggle').getAttribute('aria-expanded'),'true');
+  await page.locator('#coachingMenuList a',{hasText:'학부모 MBTI 학습지도 안내'}).click();
+  assert(await page.locator('#coaching').isVisible());
+  assert.equal(await page.locator('#coachingCategory').inputValue(),'parent');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle),'none');
+  await page.locator('.edu-nav a[href="#home"]').click();
+  await page.locator('.menu-toggle').click();
   for(const size of [320,390,768,1280]){
    await page.setViewportSize({width:size,height:900});
    for(const route of ['home','admissions','briefings','calendar','scores','analysis','universities','coaching','materials','educationInstitutions','notices','my-page']){

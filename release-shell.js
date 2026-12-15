@@ -26,7 +26,18 @@
   const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
   const home = document.createElement('div'); home.id='dashboard'; home.dataset.screen='home';
   home.innerHTML='<section class="welcome"><p class="eyebrow">ICHEONG EDU</p><h2>오늘의 기록에서,<br>내일의 가능성으로.</h2><p>나의 성적을 기록하고, 변화를 확인하고, 다음 목표를 설계하세요.</p><a class="primary-link" href="#scores">모의고사 기록 시작하기 →</a></section><h2 class="menu-heading">무엇을 시작할까요?</h2><div class="menu-grid"></div>';
+  const coachingTopics=[['introduction','MBTI 학습법 소개'],['group','MBTI 기질별 학습성향'],['parent','학부모 MBTI 학습지도 안내'],['type','기질·유형별 MBTI 학습법']];
+  function openCoaching(topic){window.EduShell.go('coaching');const select=document.getElementById('coachingCategory');if(select&&select.value!==topic){select.value=topic;select.dispatchEvent(new Event('change'));}}
   for(const [id,label,symbol,description] of menus){
+    if(id==='coaching'){
+      const card=document.createElement('div');card.className='menu-card menu-expand';
+      const toggle=document.createElement('button');toggle.type='button';toggle.className='menu-toggle';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','coachingMenuList');
+      toggle.innerHTML=icon(symbol);const t=document.createElement('strong');t.textContent='나의 MBTI 학습법 ▾';const d=document.createElement('span');d.textContent=description;toggle.append(t,d);
+      const list=document.createElement('ul');list.id='coachingMenuList';list.className='menu-sublist';list.hidden=true;
+      for(const [topic,text] of coachingTopics){const li=document.createElement('li');const link=document.createElement('a');link.href='#coaching';link.textContent=text;link.onclick=e=>{e.preventDefault();openCoaching(topic);};li.append(link);list.append(li);}
+      toggle.onclick=()=>{const open=list.hidden;list.hidden=!open;toggle.setAttribute('aria-expanded',String(open));t.textContent='나의 MBTI 학습법 '+(open?'▴':'▾');card.classList.toggle('open',open);};
+      card.append(toggle,list);home.querySelector('.menu-grid').append(card);continue;
+    }
     const a=document.createElement('a'); a.href='#'+id; a.className='menu-card';
     a.innerHTML=icon(symbol); const title=document.createElement('strong');title.textContent=label;
     const p=document.createElement('span');p.textContent=description; a.append(title,p);home.querySelector('.menu-grid').append(a);
