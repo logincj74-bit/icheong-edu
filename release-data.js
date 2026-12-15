@@ -5,6 +5,7 @@ export function source(parent,url,label='공식 출처 열기'){const href=safeS
 export function field(form,id,label,type='text',options){const l=node('label',label);const e=document.createElement(options?'select':'input');e.id=id;e.name=id;if(options)for(const[value,text]of options)e.add(new Option(text,value));else e.type=type;if(type==='search'&&!options){e.setAttribute('enterkeyhint','search');l.append(searchBox(e));}else l.append(e);form.append(l);return e;}
 // A magnifier button inside every search box: it runs the same search as pressing Enter.
 const magnifier='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+export function searchButton(text){const b=node('button',undefined,'search-submit');const icon=document.createElement('span');icon.className='search-submit-icon';icon.innerHTML=magnifier;b.append(icon,node('span',text));return b;}
 function searchBox(input){const box=node('span',undefined,'search-field'),b=node('button',undefined,'search-icon-button');b.type='button';b.setAttribute('aria-label','검색');b.title='검색';b.innerHTML=magnifier;b.onclick=()=>{const form=input.form;if(form){if(form.reportValidity())form.requestSubmit();}else input.dispatchEvent(new Event('search'));};box.append(input,b);return box;}
 export function resultBox(parent,id){const e=node('div');e.id=id;e.setAttribute('aria-live','polite');parent.append(e);return e;}
 export function empty(parent,text){parent.replaceChildren(node('p',text,'empty-state'));}
@@ -33,7 +34,7 @@ export function setupAdmissions(db,saveFavorite){
  const region=field(form,'admissionRegion','지역','text',[['','전체 지역'],...['서울','경기','인천','강원','충북','충남','대전','세종','전북','전남','광주','경북','경남','대구','울산','부산','제주'].map(x=>[x,x])]);
  const university=field(form,'admissionUniversity','대학 선택','text',[['','전체 대학']]);
  const period=field(form,'admissionPeriod','모집 시기','text',[['','전체'],['susi','수시'],['jeongsi','정시']]);
- const type=field(form,'admissionType','전형','text',programTypes),dept=field(form,'admissionDepartment','모집단위 · 전형명 검색','search');dept.maxLength=100;form.append(node('button','자료 검색'));parent.append(form);
+ const type=field(form,'admissionType','전형','text',programTypes),dept=field(form,'admissionDepartment','모집단위 · 전형명 검색','search');dept.maxLength=100;form.append(searchButton('자료 검색'));parent.append(form);
  const output=resultBox(parent,'admissionResults'),more=node('button','입시자료 더보기');more.hidden=true;parent.append(more);let offset=0,token=0;
  async function universities(){let offset=0,records=[],has=true;while(has&&offset<1000){const r=await db.rpc('edu_public_list_universities',{p_query:query.value.trim(),p_limit:50,p_offset:offset});if(r.error)return {error:r.error};if(!Array.isArray(r.data?.records))throw Error('response');records.push(...r.data.records);has=r.data.has_more;offset+=50;}return {records};}
  async function search(append=false){const current=++token;more.disabled=true;if(!append){offset=0;empty(output,'공식 자료를 확인하고 있습니다.');}
@@ -68,7 +69,7 @@ export function setupAdmissions(db,saveFavorite){
 }
 
 export function setupBriefings(db){
- const parent=$('briefings'),form=node('form',undefined,'filters'),query=field(form,'briefingSearch','내용 검색','search'),year=field(form,'briefingYear','학년도','text',[['','전체 학년도'],['2028','2028학년도'],['2027','2027학년도']]),university=field(form,'briefingUniversity','대학 검색','search');form.append(node('button','브리핑 검색'));parent.insertBefore(form,$('brief'));const more=node('button','이전 브리핑 더보기');parent.append(more);let offset=0,token=0;
+ const parent=$('briefings'),form=node('form',undefined,'filters'),query=field(form,'briefingSearch','내용 검색','search'),year=field(form,'briefingYear','학년도','text',[['','전체 학년도'],['2028','2028학년도'],['2027','2027학년도']]),university=field(form,'briefingUniversity','대학 검색','search');form.append(searchButton('브리핑 검색'));parent.insertBefore(form,$('brief'));const more=node('button','이전 브리핑 더보기');parent.append(more);let offset=0,token=0;
  async function load(append=false){const current=++token;if(!append){offset=0;empty($('brief'),'브리핑을 확인하고 있습니다.');}more.disabled=true;
   try{let r=await db.rpc('edu_public_search_briefings',{p_query:query.value.trim(),p_admission_year:year.value?Number(year.value):null,p_university:university.value.trim(),p_limit:20,p_offset:offset}),legacy=false;
    if(unavailable(r.error)){legacy=true;r=await db.from('edu_briefings').select('title,body,week_start,source_links').eq('published',true).order('week_start',{ascending:false}).range(offset,offset+19);}
