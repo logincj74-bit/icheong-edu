@@ -501,6 +501,14 @@
       "config": [
         "search_path=\"\""
       ],
+      "def": "CREATE OR REPLACE FUNCTION public.edu_public_admission_stats(p_year integer)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select jsonb_build_object(\n    'universities', (select count(distinct p.university_id) from public.edu_admission_programs p\n                     where p.state = 'published' and (p_year is null or p.admission_year = p_year)),\n    'programs', (select count(*) from public.edu_admission_programs p\n                 where p.state = 'published' and (p_year is null or p.admission_year = p_year)),\n    'changes', (select count(*) from public.edu_admission_changes c\n                join public.edu_admission_programs p on p.id = c.program_id\n                where p.state = 'published' and (p_year is null or p.admission_year = p_year)),\n    'last_updated', (select max(greatest(p.updated_at, p.published_at)) from public.edu_admission_programs p\n                     where p.state = 'published' and (p_year is null or p.admission_year = p_year)));\n$function$\n",
+      "name": "edu_public_admission_stats",
+      "security_definer": true
+    },
+    {
+      "config": [
+        "search_path=\"\""
+      ],
       "def": "CREATE OR REPLACE FUNCTION public.edu_public_get_material(p_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare m public.edu_materials%rowtype;\nbegin\n  select * into m from public.edu_materials where id = p_id and state = 'published' and public.edu_mbti_can_read(audience);\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  return public.edu_material_record(m, false);\nend;\n$function$\n",
       "name": "edu_public_get_material",
       "security_definer": true
