@@ -3,6 +3,12 @@
 - 기준 main `f39269b`. 입시정보 화면을 열 때 조건 없이 전체 목록(가나다순, 강원대부터)이 뜨던 것을, 대학·계열 선택 안내(계열 3개, 지역별 대학 단추)로 바꿈. 조건 없이 '자료 검색'을 눌러도 같은 안내.
 - DB 변경 없음. 리소스 `start-guide1`, 캐시 shell-12. 검사: 단위 52, Chromium 브라우저 5종(안내 표시·결과 없음·대학 단추로 검색).
 
+## 2026-12-18 입시정보센터 5단계 관리자 CSV
+- 변환 규칙 공용화: admissions-csv.js(브라우저·Node 공용) ← scripts/admissions-csv-to-json.mjs 는 명령줄 껍데기(export * 재수출). 규칙 변경 없음
+- 관리 화면 '공식 입시자료 일괄 등록': programs.csv(+changes.csv) 파일 선택 → CSV 변환(오류 행·원인 표시) → JSON 칸 채움 → 기존 미리보기(dry run: 신규·수정·충돌) → 확인 후 초안 등록. 삭제·덮어쓰기 없음
+- '현재 전형 CSV 내보내기': edu_admin_list_admissions(program) 읽기만, PROGRAM_COLUMNS 머리글 UTF-8 BOM CSV(백업용)
+- build-web 목록에 admissions-csv.js 추가. DB 변경 없음. 리소스 csv6, 캐시 shell-17
+
 ## 2026-12-18 입시정보센터 4단계 변경사항·브리핑·일정
 - 상단 빠른 메뉴: 입시 주간 브리핑(#briefings)·입시 일정(#calendar)
 - 탭 '대학별 변경사항'(#admissionChanges): 집계 changes=0이면 빈 상태 안내, 있으면 공개 전형(최대 1000)의 changes를 변경 전→후 카드로. 발표일·변경 전 값 없으면 '미확인'

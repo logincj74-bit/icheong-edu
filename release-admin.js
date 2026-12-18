@@ -1,4 +1,5 @@
-import {node,field,resultBox,empty,programTypes,safeSource,unavailable,admissionReviewLabels,sourceRelationLabels} from './release-data.js?v=changes5';
+import {node,field,resultBox,empty,programTypes,safeSource,unavailable,admissionReviewLabels,sourceRelationLabels} from './release-data.js?v=csv6';
+import {convert as convertCsv,PROGRAM_COLUMNS} from './admissions-csv.js?v=csv6';
 const E=(name,label,type='text',required=false,choices)=>({name,label,type,required,choices});
 const choices=values=>values.map(v=>Array.isArray(v)?v:[v,v]);
 const schema={
@@ -235,7 +236,27 @@ function setupAdmissionsImport(db, section){
  const preview=node('button','일괄 등록 미리보기'),apply=node('button','미리본 초안 등록');
  preview.type=apply.type='button';
  const output=resultBox(panel,'admissionImportStatus');
- panel.prepend(summary,node('p','공식 자료를 변환한 JSON을 붙여 넣고 미리보기를 확인하세요.'),label,preview,apply);
+ // CSV 3종 중 programs.csv(+changes.csv)를 파일로 고르면 명령줄 변환기와 같은 규칙으로 JSON을 만든다. 등록은 기존 미리보기→확인 절차 그대로.
+ const csvRow=node('div',undefined,'csv-tools');
+ const pLabel=node('label','programs.csv'),pFile=node('input');pFile.type='file';pFile.accept='.csv,text/csv';pLabel.append(pFile);
+ const cLabel=node('label','changes.csv (선택)'),cFile=node('input');cFile.type='file';cFile.accept='.csv,text/csv';cLabel.append(cFile);
+ const conv=node('button','CSV 변환','alt'),exp=node('button','현재 전형 CSV 내보내기','alt');conv.type=exp.type='button';
+ const csvNote=node('p',undefined,'source-note');csvNote.setAttribute('aria-live','polite');
+ csvRow.append(pLabel,cLabel,conv,exp);
+ conv.onclick=async()=>{csvNote.textContent='';if(!pFile.files[0]){csvNote.textContent='programs.csv 파일을 골라 주세요.';return;}
+  try{const programs=await pFile.files[0].text(),changes=cFile.files[0]?await cFile.files[0].text():'';const {payload,errors,warnings}=convertCsv({programs,changes});
+   if(errors.length){csvNote.textContent=`변환 오류 ${errors.length}건 — 고친 뒤 다시 변환하세요: `+errors.slice(0,8).join(' / ')+(errors.length>8?' …':'');return;}
+   input.value=JSON.stringify(payload,null,1);clear();csvNote.textContent=`변환 완료: 전형 ${payload.programs.length}행, 변경 ${payload.changes.length}행${warnings.length?' · 참고 '+warnings.length+'건':''}. 이제 '일괄 등록 미리보기'로 신규·수정·중복을 확인하세요.`;
+  }catch{csvNote.textContent='CSV 파일을 읽지 못했습니다. UTF-8 CSV인지 확인해 주세요.';}};
+ exp.onclick=async()=>{exp.disabled=true;csvNote.textContent='전형 자료를 모으고 있습니다.';
+  try{const rows=[];for(let off=0;off<5000;off+=20){const r=await db.rpc('edu_admin_list_admissions',{p_kind:'program',p_filter:{},p_limit:20,p_offset:off});if(r.error)throw r.error;rows.push(...(r.data?.records||[]));if(!r.data?.has_more)break;}
+   const esc=v=>{if(v===null||v===undefined)return '';const t=typeof v==='object'?JSON.stringify(v):String(v);return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
+   const pick=(r,c)=>{const v=r[c]??r.source?.[c];return c==='university'&&v&&typeof v==='object'?v.name:v;};
+   const csv='\ufeff'+[PROGRAM_COLUMNS.join(','),...rows.map(r=>PROGRAM_COLUMNS.map(c=>esc(pick(r,c))).join(','))].join('\r\n');
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`icheong-programs-${new Date().toISOString().slice(0,10)}.csv`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+   csvNote.textContent=`내보내기 완료: 전형 ${rows.length}행 (백업용, 읽기만 했습니다).`;
+  }catch{csvNote.textContent='내보내지 못했습니다. 다시 시도해 주세요.';}finally{exp.disabled=false;}};
+ panel.prepend(summary,node('p','programs.csv를 골라 변환하거나, 변환한 JSON을 붙여 넣고 미리보기를 확인하세요. 기존 자료는 지우거나 덮어쓰지 않고, 같은 전형은 서버가 중복·충돌로 알려 줍니다.'),csvRow,csvNote,label,preview,apply);
  panel.hidden=true;apply.disabled=true;
  section.append(panel);
  let sequence=0, working=false, previewed=null;

@@ -270,6 +270,13 @@ const sdk=require('./release-fixture-sdk.cjs');
   await form.getByRole('button',{name:'편집 취소'}).click();
 
   await page.getByText('공식 입시자료 일괄 등록',{exact:true}).click();
+  // CSV 파일 → 변환(명령줄 변환기와 같은 규칙) → JSON 칸 채움. 내보내기는 읽기 전용 목록으로 CSV 내려받기.
+  await page.locator('.csv-tools input[type=file]').first().setInputFiles({name:'programs.csv',mimeType:'text/csv',buffer:fs.readFileSync('docs/templates/admissions-programs.csv')});
+  await page.getByRole('button',{name:'CSV 변환'}).click();
+  await page.waitForFunction(()=>document.querySelector('.csv-tools')?.nextElementSibling?.textContent.includes('변환 완료'));
+  assert.ok((await page.getByLabel('가져올 JSON').inputValue()).includes('예시교과전형'));
+  const [csvDown]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'현재 전형 CSV 내보내기'}).click()]);
+  assert.ok(fs.readFileSync(await csvDown.path(),'utf8').includes('university,region'));
   await page.getByLabel('가져올 JSON').fill('{"sources":[]}');
   await page.getByRole('button',{name:'일괄 등록 미리보기'}).click();
   const importStatus=page.locator('#admissionImportStatus');
