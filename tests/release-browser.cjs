@@ -56,6 +56,20 @@ const sdk=require('./release-fixture-sdk.cjs');
   // 파일 이름은 브라우저마다 다르게 보고되므로(새 창 열기), PDF 내용만 확인한다.
   assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
   await page.locator('#admissionTrack').selectOption('');
+  // 대학별 비교: 탭 전환 → 대학 추가 → 비교하기 → 대학별 열, 검색 화면 숨김, 합계 없음.
+  await page.locator('.admission-tab',{hasText:'대학별 비교'}).click();
+  assert.equal(await page.locator('#admissionFilters').isVisible(),false);
+  await page.waitForFunction(()=>document.querySelector('#compareUniversity').options.length>1);
+  await page.locator('#compareUniversity').selectOption('test-university');await page.locator('#admissionCompare button',{hasText:'추가'}).click();
+  assert.equal(await page.locator('.compare-chip').count(),1);
+  await page.locator('#admissionCompare button.search-submit').click();
+  await page.waitForFunction(()=>document.querySelector('#compareBoard .compare-col'));
+  assert.equal(await page.locator('#compareBoard .compare-col').count(),1);
+  assert.ok((await page.locator('#compareBoard .compare-col h3').innerText()).includes('가상'));
+  assert.ok(await page.locator('#compareBoard .compare-item').count()>=1);
+  if(process.env.EDU_COMPARE_SHOT){for(const [w,h,n] of [[390,844,'phone'],[820,1180,'ipad']]){await page.setViewportSize({width:w,height:h});await page.evaluate(()=>document.querySelector('.admission-tabs').scrollIntoView());await page.waitForTimeout(300);await page.screenshot({path:process.env.EDU_COMPARE_SHOT+'-'+n+'.png'});}await page.setViewportSize({width:1280,height:900});}
+  await page.locator('.admission-tab',{hasText:'대학·전형 검색'}).click();
+  assert.equal(await page.locator('#admissionFilters').isVisible(),true);
   if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await page.locator('#admissionFilters').screenshot({path:process.env.EDU_SEARCH_SHOT});await page.locator('#admissionResults article').first().screenshot({path:process.env.EDU_SEARCH_SHOT.replace('.png','-result.png')});await page.setViewportSize({width:1280,height:900});}
   await page.locator('.edu-nav a[href="#home"]').click();
   // MBTI home card expands inline into four topics and opens the chosen topic.
