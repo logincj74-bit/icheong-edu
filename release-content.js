@@ -1,7 +1,7 @@
-import {setupMaterials} from './release-materials.js?v=round7';
-import {setupCalendar} from './release-calendar.js?v=round7';
-import {$,node,field,resultBox,empty,setupAdmissions,setupBriefings,setupCoaching} from './release-data.js?v=round7';
-export {safeSource} from './release-data.js?v=round7';
+import {setupMaterials} from './release-materials.js?v=note8';
+import {setupCalendar} from './release-calendar.js?v=note8';
+import {$,node,field,resultBox,empty,setupAdmissions,setupBriefings,setupCoaching} from './release-data.js?v=note8';
+export {safeSource} from './release-data.js?v=note8';
 export function setupReleaseContent(db){
   document.querySelectorAll('.initial-content-state').forEach(e=>e.remove());
   let user=null,epoch=0;const loaded=new Set();
@@ -24,9 +24,9 @@ const scoreLink=node('a','현재 성적과 과목별 목표 비교 →');scoreLi
   document.addEventListener('edu:screen',e=>{if(loaded.has(e.detail))return;loaded.add(e.detail);if(e.detail==='admissions')search();if(e.detail==='universities')loadFavorites();if(e.detail==='coaching')coaching.load();if(e.detail==='briefings')loadBriefings();});
   function setUser(next){if(next?.id===user?.id)return;user=next;++epoch;++favoriteToken;favoriteStatus.textContent='';favForm.reset();window.EduDrafts?.saved(favForm);loadFavorites();coaching.clear();loaded.delete('coaching');if(location.hash==='#coaching')coaching.load();}
   let authSequence=0;document.addEventListener('edu:auth',e=>{++authSequence;setUser(e.detail);});const initialAuth=authSequence;
-  import('./release-management.js?v=round7').then(({setupManagement})=>setupManagement(db,$('adminPanel'))).catch(()=>{});
-  import('./release-admin.js?v=round7').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
-  import('./release-plans.js?v=round7').then(({setupPlans})=>setupPlans(db,goals)).catch(()=>{});
+  import('./release-management.js?v=note8').then(({setupManagement})=>setupManagement(db,$('adminPanel'))).catch(()=>{});
+  import('./release-admin.js?v=note8').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
+  import('./release-plans.js?v=note8').then(({setupPlans})=>setupPlans(db,goals)).catch(()=>{});
   db.auth.getUser().then(r=>{if(initialAuth===authSequence)setUser(r.data?.user||null);}).catch(()=>{});
   loadFavorites();window.EduShell.refresh();
 }
