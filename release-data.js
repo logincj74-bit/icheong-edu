@@ -36,7 +36,18 @@ export function setupAdmissions(db,savers){
  const region=field(form,'admissionRegion','지역','text',[['','전체 지역'],...['서울','경기','인천','강원','충북','충남','대전','세종','전북','전남','광주','경북','경남','대구','울산','부산','제주'].map(x=>[x,x])]);
  const university=field(form,'admissionUniversity','대학 선택','text',[['','전체 대학']]);
  const period=field(form,'admissionPeriod','모집 시기','text',[['','전체'],['susi','수시'],['jeongsi','정시']]);
- const type=field(form,'admissionType','전형','text',programTypes),dept=field(form,'admissionDepartment','모집단위 · 전형명 검색','search');dept.maxLength=100;form.append(searchButton('자료 검색'));parent.append(form);
+ const type=field(form,'admissionType','전형','text',programTypes),dept=field(form,'admissionDepartment','모집단위 · 전형명 검색','search');dept.maxLength=100;
+ // 2열 배치: 위에는 대학명·모집단위 검색, 나머지 조건은 '상세 검색 조건'에 접어 둔다(넓은 화면에서는 펼침).
+ const top=node('div',undefined,'admission-search-top'),more_=node('details',undefined,'admission-more'),grid=node('div',undefined,'admission-grid');
+ more_.append(node('summary','상세 검색 조건'),grid);if(matchMedia('(min-width: 700px)').matches)more_.open=true;
+ top.append(query.closest('label'),dept.closest('label'));for(const e of [year,track,region,university,period,type])grid.append(e.closest('label'));
+ const reset=node('button','조건 초기화','alt admission-reset');reset.type='button';const actions=node('div',undefined,'admission-actions');actions.append(searchButton('자료 검색'),reset);
+ form.replaceChildren(top,more_,actions);
+ const hero=node('div',undefined,'admission-hero');hero.append(node('p','ICHEONG EDU','admission-brand'),node('h3','2028학년도 대학입시'),node('p','배움의 기록, 미래의 설계','admission-slogan'));
+ const stats=node('div',undefined,'admission-stats');const stat=(k,t)=>{const c=node('div',undefined,'admission-stat');c.dataset.stat=k;c.append(node('strong','—'),node('span',t));stats.append(c);};
+ stat('universities','등록 대학·캠퍼스');stat('programs','등록 전형 자료');stat('changes','대학별 변경사항');stat('last_updated','최근 업데이트');hero.append(stats);
+ const links=parent.querySelector(':scope > ul');if(links)links.before(hero);else parent.append(hero);parent.append(form);const count=node('p',undefined,'admission-count');count.setAttribute('aria-live','polite');count.hidden=true;parent.append(count);
+ db.rpc('edu_public_admission_stats',{p_year:2028}).then(r=>{if(r.error||!r.data)return;for(const k of ['universities','programs','changes'])if(Number.isFinite(r.data[k]))stats.querySelector(`[data-stat=${k}] strong`).textContent=r.data[k].toLocaleString('ko-KR');if(r.data.last_updated){const d=new Date(r.data.last_updated);if(!isNaN(d))stats.querySelector('[data-stat=last_updated] strong').textContent=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;}}).catch(()=>{});
  const output=resultBox(parent,'admissionResults'),more=node('button','입시자료 더보기');more.hidden=true;parent.append(more);let offset=0,token=0;
  // 인쇄 · PDF: 지금 조건의 결과를 끝까지 불러온 뒤, 검색 조건 머리말과 함께 저장 버튼 없이 출력한다.
  const tools=node('div',undefined,'admission-print-tools'),printBtn=node('button','인쇄','alt'),pdfBtn=node('button','PDF 저장','alt'),printNote=node('p',undefined,'source-note');printBtn.type=pdfBtn.type='button';printNote.setAttribute('aria-live','polite');tools.hidden=true;tools.append(printBtn,pdfBtn,printNote);parent.append(tools);
@@ -54,7 +65,7 @@ export function setupAdmissions(db,savers){
   for(const r of [...groups.keys()].sort((a,b)=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99))){const row=node('div',undefined,'admission-picks');for(const u of groups.get(r))row.append(pick(u.name.replace(/학교$/,''),()=>{region.value='';university.value=u.id;}));box.append(node('h4',r),row);}
   output.append(box);}
  async function universities(){let offset=0,records=[],has=true;while(has&&offset<1000){const r=await db.rpc('edu_public_list_universities',{p_query:query.value.trim(),p_limit:50,p_offset:offset});if(r.error)return {error:r.error};if(!Array.isArray(r.data?.records))throw Error('response');records.push(...r.data.records);has=r.data.has_more;offset+=50;}return {records};}
- async function search(append=false){const current=++token;more.disabled=true;if(!append){offset=0;tools.hidden=true;empty(output,'공식 자료를 확인하고 있습니다.');}
+ async function search(append=false){const current=++token;if(track.value||region.value||university.value||period.value||type.value)more_.open=true;more.disabled=true;if(!append){offset=0;tools.hidden=true;count.hidden=true;empty(output,'공식 자료를 확인하고 있습니다.');}
   try{const list=await universities();if(current!==token)return;const legacy=unavailable(list.error);if(list.error&&!legacy)throw list.error;
    if(!legacy){const old=university.value;university.replaceChildren(new Option('전체 대학',''),...list.records.filter(u=>!region.value||(u.region||'').includes(region.value)).map(u=>new Option(u.name,u.id)));if([...university.options].some(o=>o.value===old))university.value=old;if(region.value&&!university.value){empty(output,'지역에 해당하는 대학을 선택한 뒤 자료 검색을 눌러 주세요.');more.hidden=true;return;}
     // 아무 조건 없이 열면 전체 목록(가나다순) 대신 대학·계열 선택 안내를 보여 준다.
@@ -93,9 +104,10 @@ export function setupAdmissions(db,savers){
      article.append(actions,note);}output.append(article);
    }
    if(!output.children.length)empty(output,'공개된 입시자료가 없습니다. 미확인 수치와 일정은 추정하지 않습니다.');tools.hidden=!output.querySelector('article');offset+=20;more.hidden=legacy?records.length<20:!r.data.has_more;
+   const shown=output.querySelectorAll('article').length;count.hidden=!shown;count.textContent=shown?`검색 결과 ${shown.toLocaleString('ko-KR')}건${more.hidden?'':' 표시 · 아래 더보기로 이어서 볼 수 있어요'}`:'';
   }catch{if(current===token)empty(output,'자료를 불러오지 못했습니다. 연결 상태를 확인하고 다시 검색해 주세요.');}finally{if(current===token)more.disabled=false;}
  }
- form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())search();};more.onclick=()=>search(true);region.onchange=()=>{university.value='';search();};track.onchange=()=>search();
+ form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())search();};more.onclick=()=>search(true);reset.onclick=()=>{query.value='';dept.value='';year.value=2028;track.value='';region.value='';university.value='';period.value='';type.value='';search();};region.onchange=()=>{university.value='';search();};track.onchange=()=>search();
  return {query,year,search};
 }
 
