@@ -78,6 +78,12 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('#admissionDetail .detail-back').click();
   assert.equal(await page.locator('#admissionDetail').isVisible(),false);
   assert.equal(await page.locator('#admissionCompare').isVisible(),true);
+  // 대학별 변경사항 탭: 검색·비교 숨김, 변경 카드 또는 빈 상태 안내.
+  await page.locator('.admission-tab',{hasText:'대학별 변경사항'}).click();
+  await page.waitForFunction(()=>{const c=document.querySelector('#admissionChanges');return c&&!c.hidden&&c.textContent.trim()&&!c.textContent.includes('확인하고 있습니다');});
+  assert.equal(await page.locator('#admissionCompare').isVisible(),false);
+  assert.equal(await page.locator('#admissionFilters').isVisible(),false);
+  if(process.env.EDU_CHANGES_SHOT){await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.querySelector('.admission-hero').scrollIntoView());await page.waitForTimeout(300);await page.screenshot({path:process.env.EDU_CHANGES_SHOT,fullPage:false});await page.setViewportSize({width:1280,height:900});}
   await page.locator('.admission-tab',{hasText:'대학·전형 검색'}).click();
   assert.equal(await page.locator('#admissionFilters').isVisible(),true);
   if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await page.locator('#admissionFilters').screenshot({path:process.env.EDU_SEARCH_SHOT});await page.locator('#admissionResults article').first().screenshot({path:process.env.EDU_SEARCH_SHOT.replace('.png','-result.png')});await page.setViewportSize({width:1280,height:900});}

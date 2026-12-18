@@ -46,8 +46,10 @@ export function setupAdmissions(db,savers){
  const hero=node('div',undefined,'admission-hero');hero.append(node('p','ICHEONG EDU','admission-brand'),node('h3','2028학년도 대학입시'),node('p','배움의 기록, 미래의 설계','admission-slogan'));
  const stats=node('div',undefined,'admission-stats');const stat=(k,t)=>{const c=node('div',undefined,'admission-stat');c.dataset.stat=k;c.append(node('strong','—'),node('span',t));stats.append(c);};
  stat('universities','등록 대학·캠퍼스');stat('programs','등록 전형 자료');stat('changes','대학별 변경사항');stat('last_updated','최근 업데이트');hero.append(stats);
+ const quick=node('nav',undefined,'admission-quick');quick.setAttribute('aria-label','입시정보 바로가기');for(const[h,ic,t]of [['#briefings','📰','입시 주간 브리핑'],['#calendar','📅','입시 일정']]){const a=node('a');a.href=h;a.append(node('span',ic,'quick-icon'),node('span',t));quick.append(a);}hero.append(quick);
+ let statChanges=null;
  const links=parent.querySelector(':scope > ul');if(links)links.before(hero);else parent.append(hero);parent.append(form);const count=node('p',undefined,'admission-count');count.setAttribute('aria-live','polite');count.hidden=true;parent.append(count);
- db.rpc('edu_public_admission_stats',{p_year:2028}).then(r=>{if(r.error||!r.data)return;for(const k of ['universities','programs','changes'])if(Number.isFinite(r.data[k]))stats.querySelector(`[data-stat=${k}] strong`).textContent=r.data[k].toLocaleString('ko-KR');if(r.data.last_updated){const d=new Date(r.data.last_updated);if(!isNaN(d))stats.querySelector('[data-stat=last_updated] strong').textContent=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;}}).catch(()=>{});
+ db.rpc('edu_public_admission_stats',{p_year:2028}).then(r=>{if(r.error||!r.data)return;statChanges=Number(r.data.changes);for(const k of ['universities','programs','changes'])if(Number.isFinite(r.data[k]))stats.querySelector(`[data-stat=${k}] strong`).textContent=r.data[k].toLocaleString('ko-KR');if(r.data.last_updated){const d=new Date(r.data.last_updated);if(!isNaN(d))stats.querySelector('[data-stat=last_updated] strong').textContent=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;}}).catch(()=>{});
  const output=resultBox(parent,'admissionResults'),more=node('button','입시자료 더보기','admission-more-btn');more.hidden=true;parent.append(more);let offset=0,token=0;
  // 인쇄 · PDF: 지금 조건의 결과를 끝까지 불러온 뒤, 검색 조건 머리말과 함께 저장 버튼 없이 출력한다.
  const tools=node('div',undefined,'admission-print-tools'),printBtn=node('button','인쇄','alt'),pdfBtn=node('button','PDF 저장','alt'),printNote=node('p',undefined,'source-note');printBtn.type=pdfBtn.type='button';printNote.setAttribute('aria-live','polite');tools.hidden=true;tools.append(printBtn,pdfBtn,printNote);parent.append(tools);
@@ -111,8 +113,8 @@ export function setupAdmissions(db,savers){
  form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())search();};more.onclick=()=>search(true);reset.onclick=()=>{query.value='';dept.value='';year.value=2028;track.value='';region.value='';university.value='';period.value='';type.value='';search();};region.onchange=()=>{university.value='';search();};track.onchange=()=>search();
  // ── 대학별 비교: 대학 여러 곳(최대 4)을 골라 같은 조건의 전형을 나란히 본다. 합계는 내지 않는다(정원내·외 혼동 방지).
  const tabs=node('div',undefined,'admission-tabs');tabs.setAttribute('role','tablist');
- const tabSearch=node('button','대학·전형 검색','admission-tab'),tabCompare=node('button','대학별 비교','admission-tab');
- for(const t of [tabSearch,tabCompare]){t.type='button';t.setAttribute('role','tab');tabs.append(t);}
+ const tabSearch=node('button','대학·전형 검색','admission-tab'),tabCompare=node('button','대학별 비교','admission-tab'),tabChanges=node('button','대학별 변경사항','admission-tab');
+ for(const t of [tabSearch,tabCompare,tabChanges]){t.type='button';t.setAttribute('role','tab');tabs.append(t);}
  form.before(tabs);
  const cmp=node('div',undefined,'admission-compare');cmp.id='admissionCompare';cmp.hidden=true;
  const cmpForm=node('form',undefined,'admission-compare-form');
@@ -131,8 +133,8 @@ export function setupAdmissions(db,savers){
  function drawChosen(){chosen.replaceChildren(...[...picked].map(([id,name])=>{const b=node('button',name+' ✕','compare-chip');b.type='button';b.setAttribute('aria-label',name+' 빼기');b.onclick=()=>{picked.delete(id);drawChosen();};return b;}));add.disabled=picked.size>=4;}
  async function fillPick(){if(pick.options.length>1)return;try{const r=await db.rpc('edu_public_list_universities',{p_query:'',p_limit:100,p_offset:0});if(r.error||!Array.isArray(r.data?.records))return;pick.append(...r.data.records.map(u=>new Option(u.name+(u.region?` (${u.region})`:''),u.id)));}catch{}}
  add.onclick=()=>{if(!pick.value||picked.size>=4)return;picked.set(pick.value,pick.selectedOptions[0].textContent.replace(/ \(.*\)$/,''));pick.value='';drawChosen();};
- function setMode(compare){parent.classList.toggle('mode-compare',compare);cmp.hidden=!compare;tabSearch.setAttribute('aria-selected',String(!compare));tabCompare.setAttribute('aria-selected',String(compare));if(compare)fillPick();}
- tabSearch.onclick=()=>setMode(false);tabCompare.onclick=()=>setMode(true);setMode(false);
+ function setMode(mode){const compare=mode===true||mode==='compare',changes=mode==='changes';parent.classList.toggle('mode-compare',compare||changes);cmp.hidden=!compare;chg.hidden=!changes;tabSearch.setAttribute('aria-selected',String(!compare&&!changes));tabCompare.setAttribute('aria-selected',String(compare));tabChanges.setAttribute('aria-selected',String(changes));if(compare)fillPick();if(changes)loadChanges();}
+ tabSearch.onclick=()=>setMode(false);tabCompare.onclick=()=>setMode(true);tabChanges.onclick=()=>setMode('changes');
  const roundLabel={susi:'수시',jeongsi:'정시'},groupLabel={ga:'가군',na:'나군',da:'다군'},typeLabel=Object.fromEntries(programTypes);
  const blank=v=>v===null||v===undefined||v===''?'—':String(v);
  function itemFor(x){const a=node('article',undefined,'compare-item');a.append(node('strong',blank(x.program_name)),node('p',`${blank(x.unit)}${x.campus?' · '+x.campus:''} · ${typeLabel[x.program_type]||blank(x.program_type)}${x.csat_group?' · '+(groupLabel[x.csat_group]||x.csat_group):''}`,'source-note'));
@@ -140,8 +142,8 @@ export function setupAdmissions(db,savers){
       const src=x.source||{};const meta=[x.source_page?'원문 쪽 '+x.source_page:'',src.announced_on?'발표 '+src.announced_on:'',admissionReviewLabels[x.review_status]||''].filter(Boolean).join(' · ');if(meta)a.append(node('p',meta,'source-note'));source(a,src.source_url,'원문 PDF');return a;}
  let cmpToken=0;
  async function rowsFor(id,all){const filter={admission_year:Number(year.value)||2028,university_id:id};if(!all){if(cRound.value)filter.round=cRound.value;if(cType.value)filter.program_type=cType.value;if(cUnit.value.trim())filter.query=cUnit.value.trim();}return fetchAll(filter);}
- async function fetchAll(filter){const out=[];
-  for(let off=0;off<500;off+=50){const r=await db.rpc('edu_public_list_programs',{p_filter:filter,p_limit:50,p_offset:off});if(r.error)throw r.error;out.push(...(r.data?.records||[]));if(!r.data?.has_more)break;}return out;}
+ async function fetchAll(filter,cap=500){const out=[];
+  for(let off=0;off<cap;off+=50){const r=await db.rpc('edu_public_list_programs',{p_filter:filter,p_limit:50,p_offset:off});if(r.error)throw r.error;out.push(...(r.data?.records||[]));if(!r.data?.has_more)break;}return out;}
  cmpForm.onsubmit=async e=>{e.preventDefault();const current=++cmpToken;
   if(pick.value&&picked.size<4)add.onclick();
   if(picked.size<1){empty(board,'비교할 대학을 하나 이상 추가해 주세요.');return;}
@@ -192,7 +194,19 @@ export function setupAdmissions(db,savers){
    const rsec=node('section',undefined,'detail-block');rsec.append(node('h4','과거 입시결과'),node('p','입시결과는 회원 전용 서비스로 준비 중입니다.','source-note'));box.append(rsec);
   }catch{if(current===detToken)empty(box,'자료를 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');}
  }
- tabSearch.addEventListener('click',()=>{if(parent.classList.contains('mode-detail'))closeDetail();});tabCompare.addEventListener('click',()=>{if(parent.classList.contains('mode-detail'))closeDetail();});
+
+ // ── 대학별 변경사항: 공개 전형에 연결된 변경 전·후. 발표일·변경 전 값이 없으면 '미확인'(추정 금지).
+ const chg=node('div',undefined,'admission-changes');chg.id='admissionChanges';chg.hidden=true;det.before(chg);let chgLoaded=false;
+ async function loadChanges(){if(chgLoaded)return;chgLoaded=true;empty(chg,'변경사항을 확인하고 있습니다.');
+  try{if(statChanges===0){empty(chg,'아직 등록된 대학별 변경사항이 없습니다. 공식 발표가 확인되면 이곳에 표시됩니다.');return;}
+   const rows=await fetchAll({admission_year:Number(year.value)||2028},1000);chg.replaceChildren();let n=0;
+   for(const x of rows)for(const c of x.changes||[]){n++;const d=node('article',undefined,'change-card');d.append(node('strong',`${blank(x.university)} · ${blank(x.unit)}`),node('p',`${blank(x.program_name)} · ${c.field}`,'source-note'));
+    const diff=node('div',undefined,'change-diff');diff.append(node('span','변경 전 '+(c.before_value??'미확인'),'change-before'),node('span','→','change-arrow'),node('span','변경 후 '+(c.after_value??'미확인'),'change-after'));d.append(diff);
+    d.append(node('p','발표일 '+(c.announced_on||'미확인'),'source-note'));if(c.note)d.append(node('p',c.note));source(d,c.source?.source_url,'공식 출처');chg.append(d);}
+   if(!n)empty(chg,'아직 등록된 대학별 변경사항이 없습니다. 공식 발표가 확인되면 이곳에 표시됩니다.');
+  }catch{chgLoaded=false;empty(chg,'변경사항을 불러오지 못했습니다. 다시 시도해 주세요.');}}
+ setMode(false);
+ tabChanges.addEventListener('click',()=>{if(parent.classList.contains('mode-detail'))closeDetail();});tabSearch.addEventListener('click',()=>{if(parent.classList.contains('mode-detail'))closeDetail();});tabCompare.addEventListener('click',()=>{if(parent.classList.contains('mode-detail'))closeDetail();});
  return {query,year,search};
 }
 
@@ -202,7 +216,7 @@ export function setupBriefings(db){
   try{let r=await db.rpc('edu_public_search_briefings',{p_query:query.value.trim(),p_admission_year:year.value?Number(year.value):null,p_university:university.value.trim(),p_limit:20,p_offset:offset}),legacy=false;
    if(unavailable(r.error)){legacy=true;r=await db.from('edu_briefings').select('title,body,week_start,source_links').eq('published',true).order('week_start',{ascending:false}).range(offset,offset+19);}
    if(current!==token)return;if(r.error)throw r.error;const rows=legacy?r.data:r.data?.records;if(!Array.isArray(rows))throw Error('response');const parent=$('brief');if(!append)parent.replaceChildren();
-   for(const row of rows.filter(x=>!legacy||[query.value,university.value,year.value].filter(Boolean).every(q=>`${x.title} ${x.body}`.includes(q)))){const d=node('details',undefined,'content-record');d.append(node('summary',row.title+' · '+row.week_start),node('p',row.body));if(row.admission_year)d.append(node('p',row.admission_year+'학년도'));if(legacy&&year.value)d.append(node('p','기존 자료는 학년도 키워드로 검색했습니다.','source-note'));for(const s of Array.isArray(row.source_links)?row.source_links:[])source(d,typeof s==='string'?s:s.url,s.title||'공식 출처');parent.append(d);}
+   for(const row of rows.filter(x=>!legacy||[query.value,university.value,year.value].filter(Boolean).every(q=>`${x.title} ${x.body}`.includes(q)))){const d=node('details',undefined,'content-record');const ws=new Date(row.week_start+'T00:00:00');const we=new Date(ws);we.setDate(ws.getDate()+6);const fmt=d=>`${d.getMonth()+1}.${d.getDate()}`;d.append(node('summary',row.title+' · '+row.week_start),node('p',isNaN(ws)?'':`브리핑 대상 기간 ${fmt(ws)} ~ ${fmt(we)}`,'source-note'),node('p',row.body));if(row.admission_year)d.append(node('p',row.admission_year+'학년도'));if(legacy&&year.value)d.append(node('p','기존 자료는 학년도 키워드로 검색했습니다.','source-note'));for(const s of Array.isArray(row.source_links)?row.source_links:[])source(d,typeof s==='string'?s:s.url,s.title||'공식 출처');parent.append(d);}
    if(!parent.children.length)empty(parent,'조건에 맞는 공개 브리핑이 없습니다.');offset+=20;more.hidden=legacy?rows.length<20:!r.data.has_more;
   }catch{if(current===token)empty($('brief'),'브리핑을 불러오지 못했습니다. 다시 검색해 주세요.');}finally{if(current===token)more.disabled=false;}
  }
