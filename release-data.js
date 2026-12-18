@@ -67,7 +67,10 @@ export function setupAdmissions(db,savers){
   for(const r of [...groups.keys()].sort((a,b)=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99))){const row=node('div',undefined,'admission-picks');for(const u of groups.get(r))row.append(pick(u.name.replace(/학교$/,''),()=>{region.value='';university.value=u.id;}));box.append(node('h4',r),row);}
   output.append(box);}
  async function universities(){let offset=0,records=[],has=true;while(has&&offset<1000){const r=await db.rpc('edu_public_list_universities',{p_query:query.value.trim(),p_limit:50,p_offset:offset});if(r.error)return {error:r.error};if(!Array.isArray(r.data?.records))throw Error('response');records.push(...r.data.records);has=r.data.has_more;offset+=50;}return {records};}
- async function search(append=false){const current=++token;if(track.value||region.value||university.value||period.value||type.value)more_.open=true;more.disabled=true;if(!append){offset=0;tools.hidden=true;count.hidden=true;empty(output,'공식 자료를 확인하고 있습니다.');}
+ async function search(append=false){
+  // '수시'·'정시'를 모집단위 칸에 적으면 모집 시기 조건으로 옮긴다(글자 검색으로는 결과가 없기 때문).
+  if(!append){const words=dept.value.trim().split(/\s+/).filter(Boolean),rest=[];for(const w of words){if(w==='수시'||w==='정시')period.value=w==='수시'?'susi':'jeongsi';else rest.push(w);}if(rest.length!==words.length)dept.value=rest.join(' ');}
+  const current=++token;if(track.value||region.value||university.value||period.value||type.value)more_.open=true;more.disabled=true;if(!append){offset=0;tools.hidden=true;count.hidden=true;empty(output,'공식 자료를 확인하고 있습니다.');}
   try{const list=await universities();if(current!==token)return;const legacy=unavailable(list.error);if(list.error&&!legacy)throw list.error;
    if(!legacy){const old=university.value;university.replaceChildren(new Option('전체 대학',''),...list.records.filter(u=>!region.value||(u.region||'').includes(region.value)).map(u=>new Option(u.name,u.id)));if([...university.options].some(o=>o.value===old))university.value=old;if(region.value&&!university.value){empty(output,'지역에 해당하는 대학을 선택한 뒤 자료 검색을 눌러 주세요.');more.hidden=true;return;}
     // 아무 조건 없이 열면 전체 목록(가나다순) 대신 대학·계열 선택 안내를 보여 준다.

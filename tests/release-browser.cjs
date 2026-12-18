@@ -56,6 +56,10 @@ const sdk=require('./release-fixture-sdk.cjs');
   // 파일 이름은 브라우저마다 다르게 보고되므로(새 창 열기), PDF 내용만 확인한다.
   assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
   await page.locator('#admissionTrack').selectOption('');
+  // 모집단위 칸의 '수시'는 모집 시기 조건으로 옮겨진다.
+  await page.locator('#admissionDepartment').fill('수시');await page.locator('#admissionFilters button.search-submit').first().click();
+  await page.waitForFunction(()=>document.querySelector('#admissionPeriod')?.value==='susi'&&document.querySelector('#admissionDepartment').value==='');
+  await page.locator('#admissionPeriod').selectOption('');
   // 대학별 비교: 탭 전환 → 대학 추가 → 비교하기 → 대학별 열, 검색 화면 숨김, 합계 없음.
   await page.locator('.admission-tab',{hasText:'대학별 비교'}).click();
   assert.equal(await page.locator('#admissionFilters').isVisible(),false);
