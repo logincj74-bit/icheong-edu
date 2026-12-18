@@ -68,6 +68,16 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.ok((await page.locator('#compareBoard .compare-col h3').innerText()).includes('가상'));
   assert.ok(await page.locator('#compareBoard .compare-item').count()>=1);
   if(process.env.EDU_COMPARE_SHOT){for(const [w,h,n] of [[390,844,'phone'],[820,1180,'ipad']]){await page.setViewportSize({width:w,height:h});await page.evaluate(()=>document.querySelector('.admission-tabs').scrollIntoView());await page.waitForTimeout(300);await page.screenshot({path:process.env.EDU_COMPARE_SHOT+'-'+n+'.png'});}await page.setViewportSize({width:1280,height:900});}
+  // 대학 상세: 비교 열에서 열기 → 원문·전형·변경사항 블록, 검색·비교 숨김 → 목록으로 복귀.
+  await page.locator('#compareBoard .compare-detail-btn').first().click();
+  await page.waitForFunction(()=>document.querySelectorAll('#admissionDetail .detail-block').length>=4);
+  assert.equal(await page.locator('#admissionCompare').isVisible(),false);
+  assert.ok((await page.locator('#admissionDetail h3').innerText()).includes('가상'));
+  assert.ok(await page.locator('#admissionDetail .compare-item').count()>=1);
+  if(process.env.EDU_DETAIL_SHOT){for(const [w,h,n] of [[390,844,'phone'],[820,1180,'ipad']]){await page.setViewportSize({width:w,height:h});await page.evaluate(()=>document.querySelector('#admissionDetail').scrollIntoView());await page.waitForTimeout(300);await page.screenshot({path:process.env.EDU_DETAIL_SHOT+'-'+n+'.png'});}await page.setViewportSize({width:1280,height:900});}
+  await page.locator('#admissionDetail .detail-back').click();
+  assert.equal(await page.locator('#admissionDetail').isVisible(),false);
+  assert.equal(await page.locator('#admissionCompare').isVisible(),true);
   await page.locator('.admission-tab',{hasText:'대학·전형 검색'}).click();
   assert.equal(await page.locator('#admissionFilters').isVisible(),true);
   if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await page.locator('#admissionFilters').screenshot({path:process.env.EDU_SEARCH_SHOT});await page.locator('#admissionResults article').first().screenshot({path:process.env.EDU_SEARCH_SHOT.replace('.png','-result.png')});await page.setViewportSize({width:1280,height:900});}
