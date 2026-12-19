@@ -27,8 +27,9 @@
   const home = document.createElement('div'); home.id='dashboard'; home.dataset.screen='home';
   home.innerHTML=`<section class="welcome">
     <h2>오늘 무엇을 확인할까요?</h2>
+    <form class="home-search" role="search"><label class="sr-only" for="homeSearch">대학·학과 검색</label><input id="homeSearch" type="search" maxlength="100" placeholder="대학·학과 검색 (예: 전북대)" autocomplete="off"><button type="submit">${icon('university')}검색</button></form>
+    <div class="home-region"><strong>전북 지역 대학</strong><div class="home-chips">${['전북대','원광대','전주대','우석대','군산대','예수대'].map(n=>`<button type="button" data-home-univ="${n}">${n}</button>`).join('')}</div></div>
     <div class="welcome-actions">
-      <a class="primary-link" href="#admissions">${icon('university')}대학·전형 찾아보기</a>
       <a class="primary-link secondary-link" href="#scores">${icon('edit')}모의고사 성적 기록</a>
     </div>
   </section><nav class="home-shortcuts" aria-label="자주 찾는 메뉴">
@@ -36,7 +37,18 @@
     <a href="#calendar">${icon('calendar')}입시 일정</a>
     <a href="#briefings">${icon('news')}주간 입시 브리핑</a>
     <a href="#analysis">${icon('chart')}성적 분석</a>
-  </nav><h2 class="menu-heading">전체 메뉴</h2><div class="menu-grid"></div>`;
+  </nav><h2 class="menu-heading">전체 메뉴</h2><div class="menu-groups">${[['입시','admissions briefings calendar'],['성적','scores analysis universities'],['학습','coaching materials'],['기타','educationInstitutions notices my-page']].map(([t,ids])=>`<section class="menu-group" data-ids="${ids}"><h3>${t}</h3><div class="menu-grid"></div></section>`).join('')}</div>`;
+  const gridFor=id=>[...home.querySelectorAll('.menu-group')].find(g=>g.dataset.ids.split(' ').includes(id)).querySelector('.menu-grid');
+  function homeSearch(text){
+    const t=String(text||'').trim();if(!t)return;
+    window.EduShell.go('admissions');
+    let n=0;const fill=()=>{const f=document.getElementById('admissionFilters'),u=document.getElementById('universitySearch'),d=document.getElementById('admissionDepartment');
+      if(!f||!u||!d){if(++n<40)setTimeout(fill,100);return;}
+      const isUniv=/대(학교)?$|대학|교대$/.test(t);u.value=isUniv?t:'';d.value=isUniv?'':t;f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true}));};
+    fill();
+  }
+  home.querySelector('.home-search').addEventListener('submit',e=>{e.preventDefault();homeSearch(home.querySelector('#homeSearch').value);});
+  home.querySelectorAll('[data-home-univ]').forEach(b=>b.addEventListener('click',()=>homeSearch(b.dataset.homeUniv)));
   const coachingTopics=[['introduction','MBTI 학습법 소개'],['group','MBTI 기질별 학습성향'],['parent','학부모 MBTI 학습지도 안내'],['type','기질·유형별 MBTI 학습법']];
   function openCoaching(topic){window.EduShell.go('coaching');const select=document.getElementById('coachingCategory');if(select&&select.value!==topic){select.value=topic;select.dispatchEvent(new Event('change'));}}
   for(const [id,label,symbol,description] of menus){
@@ -47,11 +59,11 @@
       const list=document.createElement('ul');list.id='coachingMenuList';list.className='menu-sublist';list.hidden=true;
       for(const [topic,text] of coachingTopics){const li=document.createElement('li');const link=document.createElement('a');link.href='#coaching';link.textContent=text;link.onclick=e=>{e.preventDefault();openCoaching(topic);};li.append(link);list.append(li);}
       toggle.onclick=()=>{const open=list.hidden;list.hidden=!open;toggle.setAttribute('aria-expanded',String(open));t.textContent='나의 MBTI 학습법 '+(open?'▴':'▾');card.classList.toggle('open',open);};
-      card.append(toggle,list);home.querySelector('.menu-grid').append(card);continue;
+      card.append(toggle,list);gridFor(id).append(card);continue;
     }
     const a=document.createElement('a'); a.href='#'+id; a.className='menu-card';
     a.innerHTML=icon(symbol); const title=document.createElement('strong');title.textContent=label;
-    const p=document.createElement('span');p.textContent=description; a.append(title,p);home.querySelector('.menu-grid').append(a);
+    const p=document.createElement('span');p.textContent=description; a.append(title,p);gridFor(id).append(a);
   }
   main.prepend(home);
   function screen(id,title){const s=document.createElement('section');s.id=id;s.dataset.screen=id;s.innerHTML='<h2></h2>';s.firstChild.textContent=title;const state=document.createElement('p');state.className='initial-content-state';state.textContent='콘텐츠를 연결하고 있습니다. 표시되지 않으면 인터넷 연결을 확인하고 새로고침해 주세요.';s.append(state);main.append(s);return s;}
