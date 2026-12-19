@@ -9,13 +9,18 @@ const sdk=require('./release-fixture-sdk.cjs');
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://pilot.invalid/**',route=>{
    const file=new URL(route.request().url()).pathname.split('/').pop()||'index.html';
-   if(!/^[\w.-]+\.(html|js|css|webmanifest)$/.test(file)||!fs.existsSync(path.join(__dirname,'..',file)))return route.abort();
-   return route.fulfill({body:fs.readFileSync(path.join(__dirname,'..',file)),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
+   const extension=path.extname(file);
+   const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png'}[extension];
+   const asset=extension==='.png'?path.join('assets',file):file;
+   const local=path.join(__dirname,'..',asset);
+   if(!/^[\w.-]+$/.test(file)||!mime||!fs.existsSync(local))return route.abort();
+   return route.fulfill({body:fs.readFileSync(local),contentType:mime});
   });
   // Same auth/score fixture as regression suite; new API fixtures are deliberately isolated from production.
   await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({body:sdk,contentType:'application/javascript'}));
   await page.goto('https://pilot.invalid/?curriculum');
   await page.waitForFunction(()=>window.EduShell&&document.querySelector('#coachingCategory'));
+  await page.waitForFunction(()=>document.querySelector('header#home img').naturalWidth>0);
   assert.equal(await page.locator('.menu-card').count(),11);
   assert.equal(await page.locator('.edu-nav a').count(),5);
   assert(await page.locator('#dashboard').isVisible());assert(!(await page.locator('#exams').isVisible()));
