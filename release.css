@@ -201,3 +201,27 @@ header { padding-block: 16px; }
 @media print {
   .analysis-actions, .calendar-overview a, .admission-result-actions a { box-shadow: none; }
 }
+
+/* 홈 1단계: 상단 막대 전체 폭, 검색창, 전북 대학, 메뉴 묶음 */
+.edu-tools{box-shadow:0 0 0 100vmax #f3f7f4;clip-path:inset(0 -100vmax)}
+.home-search{display:flex;gap:8px;margin:12px 0 10px}
+.home-search input{flex:1;min-width:0;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;font-size:1rem;background:#fff;color:var(--ink)}
+.home-search button{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 16px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;white-space:nowrap}
+.home-search button svg{width:18px;height:18px}
+.home-region{margin:4px 0 12px}.home-region strong{display:block;font-size:.85rem;color:var(--muted);margin-bottom:6px}
+.home-chips{display:flex;flex-wrap:wrap;gap:6px}
+.home-chips button{min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--accent);font-weight:700}
+.menu-groups{display:grid;gap:14px}
+.menu-group h3{margin:0 0 6px;font-size:.9rem;color:var(--muted);letter-spacing:.02em}
+.menu-group .menu-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+@media (min-width:760px){.menu-groups{grid-template-columns:1fr 1fr}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.menu-group{background:none;border:0;box-shadow:none;padding:0;margin:0}
+.menu-group .menu-grid{grid-template-columns:1fr;gap:6px}
+.menu-group .menu-card,.menu-group .menu-toggle{display:grid;grid-template-columns:28px 1fr;column-gap:12px;align-items:center;min-height:0;padding:10px 14px}
+.menu-group .menu-card svg,.menu-group .menu-toggle svg{grid-row:span 2;width:24px;height:24px;margin:0}
+.menu-group .menu-card strong,.menu-group .menu-toggle strong{margin:0;font-size:.98rem}
+.menu-group .menu-card span,.menu-group .menu-toggle span{font-size:.82rem;margin:0}
+.menu-group .menu-expand{padding:0}
+.menu-group .menu-toggle{width:100%;text-align:left}.menu-group .menu-toggle strong,.menu-group .menu-toggle span{grid-column:2}
+.menu-group .menu-card.menu-expand{display:block;padding:0}
