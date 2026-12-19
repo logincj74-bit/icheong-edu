@@ -19,6 +19,14 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.locator('.menu-card').count(),11);
   assert.equal(await page.locator('.edu-nav a').count(),5);
   assert(await page.locator('#dashboard').isVisible());assert(!(await page.locator('#exams').isVisible()));
+  assert(await page.getByRole('link',{name:'대학·전형 찾아보기'}).isVisible());
+  assert(await page.getByRole('link',{name:'모의고사 성적 기록',exact:true}).isVisible());
+  await page.locator('.home-shortcuts a[href="#compare-universities"]').click();
+  await page.waitForSelector('#admissionCompare');
+  assert.equal(await page.locator('#admissionFilters').isVisible(),false);
+  await page.locator('.admission-tab',{hasText:'대학·전형 검색'}).click();
+  assert(await page.locator('#admissionFilters').isVisible());
+  await page.locator('.edu-nav a[href="#home"]').click();
   await page.locator('.edu-nav a[href="#admissions"]').click();
   assert(await page.locator('#admissions').isVisible());
   assert.equal(await page.title(),'대학입시 정보 · 이청 Edu');
@@ -40,10 +48,16 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
   // 전형명 is shown as a highlighted label + value so it stands out from the other lines.
   assert.equal(await page.locator('#admissionResults .program-name .program-name-label').first().textContent(),'전형명');
+  const firstCard=page.locator('#admissionResults article').first();
+  assert(await firstCard.locator('.admission-result-lead').isVisible());
+  assert.equal(await firstCard.locator('details.admission-result-details').evaluate(el=>el.open),false);
+  await firstCard.locator('details.admission-result-details summary').click();
+  assert.equal(await firstCard.locator('details.admission-result-details').evaluate(el=>el.open),true);
   assert.equal(await page.locator('#admissionResults article button',{hasText:'전형 저장'}).count()>0,true);
   assert.notEqual(await page.locator('#admissionResults .program-name-value').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
   // 계열 필터는 서버 검색 조건으로 전달되고, 인쇄·PDF 버튼은 결과가 있을 때만 보인다.
   assert(await page.locator('.admission-print-tools').isVisible());
+  if(!await page.locator('.admission-more').evaluate(el=>el.open)) await page.locator('.admission-more summary').click();
   await page.locator('#admissionTrack').selectOption('medical_pharm');
   await page.waitForFunction(()=>window.lastProgramFilter?.track==='medical_pharm');
   await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
@@ -91,6 +105,10 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('.admission-tab',{hasText:'대학·전형 검색'}).click();
   assert.equal(await page.locator('#admissionFilters').isVisible(),true);
   if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await page.locator('#admissionFilters').screenshot({path:process.env.EDU_SEARCH_SHOT});await page.locator('#admissionResults article').first().screenshot({path:process.env.EDU_SEARCH_SHOT.replace('.png','-result.png')});await page.setViewportSize({width:1280,height:900});}
+  await page.locator('.screen-links a[href="#calendar"]').click();
+  assert(await page.locator('.calendar-overview a',{hasText:'공식 일정 확인'}).isVisible());
+  await page.locator('.calendar-overview a[href="#briefings"]').click();
+  assert(await page.locator('#briefings').isVisible());
   await page.locator('.edu-nav a[href="#home"]').click();
   // MBTI home card expands inline into four topics and opens the chosen topic.
   assert(!(await page.locator('#coachingMenuList').isVisible()));
@@ -153,6 +171,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('#universitySearch').fill('가상');await page.locator('#admissionFilters button.search-submit').click();
   await page.waitForFunction(()=>document.querySelector('#admissionResults article button'));
   const first=page.locator('#admissionResults article').first(),note=first.locator('.favorite-note');
+  await first.locator('.admission-bookmarks summary').click();
   for(const label of ['대학 저장','전형 저장','학과 저장']){await first.getByRole('button',{name:label,exact:true}).click();await note.locator('a[href="#universities"]').waitFor();}
   if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await first.screenshot({path:process.env.EDU_SEARCH_SHOT.replace('.png','-buttons.png')});await page.setViewportSize({width:1280,height:900});}
   await first.getByRole('button',{name:'대학 저장',exact:true}).click();await note.locator('a').waitFor();

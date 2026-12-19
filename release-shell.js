@@ -25,7 +25,18 @@
   };
   const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
   const home = document.createElement('div'); home.id='dashboard'; home.dataset.screen='home';
-  home.innerHTML='<section class="welcome"><p class="eyebrow">ICHEONG EDU</p><h2>오늘의 기록에서,<br>내일의 가능성으로.</h2><p>나의 성적을 기록하고, 변화를 확인하고, 다음 목표를 설계하세요.</p><a class="primary-link" href="#scores">모의고사 기록 시작하기 →</a></section><h2 class="menu-heading">무엇을 시작할까요?</h2><div class="menu-grid"></div>';
+  home.innerHTML=`<section class="welcome">
+    <h2>오늘 무엇을 확인할까요?</h2>
+    <div class="welcome-actions">
+      <a class="primary-link" href="#admissions">${icon('university')}대학·전형 찾아보기</a>
+      <a class="primary-link secondary-link" href="#scores">${icon('edit')}모의고사 성적 기록</a>
+    </div>
+  </section><nav class="home-shortcuts" aria-label="자주 찾는 메뉴">
+    <a href="#compare-universities">${icon('university')}대학별 비교</a>
+    <a href="#calendar">${icon('calendar')}입시 일정</a>
+    <a href="#briefings">${icon('news')}주간 입시 브리핑</a>
+    <a href="#analysis">${icon('chart')}성적 분석</a>
+  </nav><h2 class="menu-heading">전체 메뉴</h2><div class="menu-grid"></div>`;
   const coachingTopics=[['introduction','MBTI 학습법 소개'],['group','MBTI 기질별 학습성향'],['parent','학부모 MBTI 학습지도 안내'],['type','기질·유형별 MBTI 학습법']];
   function openCoaching(topic){window.EduShell.go('coaching');const select=document.getElementById('coachingCategory');if(select&&select.value!==topic){select.value=topic;select.dispatchEvent(new Event('change'));}}
   for(const [id,label,symbol,description] of menus){
@@ -50,17 +61,31 @@
   const analysis=screen('analysis','성적 분석');
   const start=document.querySelector('#scorePanel .account-links');
   for(let n=start;n;){const next=n.nextSibling;analysis.append(n);n=next;}
-  const chart=document.createElement('div');chart.id='longTermChart';analysis.append(chart);
+  const chart=document.createElement('div');chart.id='longTermChart';analysis.querySelector('h2').after(chart);
+  const analysisActions=document.createElement('div');analysisActions.className='account-links analysis-actions';
+  analysisActions.innerHTML='<a class="primary-link secondary-link" href="#scores">성적 기록하기</a><a class="primary-link" href="#universities">목표 대학 보기</a>';
+  analysis.append(analysisActions);
   assign('admissions','admissions');assign('educationInstitutions','educationInstitutions');assign('notices','notices');
+  const accountMenu=document.createElement('section');accountMenu.id='accountMenu';accountMenu.dataset.screen='my-page';
+  accountMenu.innerHTML=`<h2>마이페이지</h2><nav class="account-shortcuts" aria-label="마이페이지 바로가기">
+    <a href="#universities">${icon('flag')}저장한 대학·전형</a>
+    <a href="#account-settings">${icon('user')}계정 관리</a>
+    <a href="#privacy-notice">${icon('book')}개인정보 안내</a>
+    <a href="support.html">${icon('news')}고객지원</a>
+  </nav>`;
+  document.getElementById('auth').before(accountMenu);
   for(const id of ['auth','account','recovery','deletionComplete','privacy-notice','adminPanel','noticeAdmin'])assign(id,'my-page');
   assign('exams','scores');assign('scorePanel','scores');
+  const steps=document.createElement('section');steps.className='score-overview';steps.dataset.screen='scores';
+  steps.innerHTML='<h2>모의고사 기록</h2><ol class="score-steps"><li>시험 선택</li><li>성적 입력</li><li>저장</li></ol>';
+  document.getElementById('exams').before(steps);
   const loginHint=document.createElement('section');loginHint.id='scoreLoginHint';loginHint.dataset.screen='scores';
   loginHint.innerHTML='<h2>나의 모의고사</h2><p>로그인하면 시험을 등록하고 다른 기기에서도 기록을 확인할 수 있습니다.</p><a href="#my-page">회원가입 · 로그인 →</a>';main.append(loginHint);
   screen('universities','목표 대학');screen('coaching','MBTI 학습코칭');screen('materials','학습자료');
   const status=document.getElementById('status').parentElement; status.classList.add('connection-status');
   const nav=document.querySelector('.edu-nav');nav.innerHTML=[['home','홈','school'],['admissions','입시정보','university'],['scores','성적관리','chart'],['coaching','학습코칭','compass'],['my-page','마이페이지','user']].map(([id,label,symbol])=>`<a href="#${id}">${icon(symbol)}<span>${label}</span></a>`).join('');
   const subnav=document.createElement('nav');subnav.className='screen-links';subnav.setAttribute('aria-label','관련 메뉴');main.insertBefore(subnav,home.nextSibling);
-  const aliases={trendHeading:'analysis',scoreHeading:'scores',privacy:'my-page','privacy-notice':'my-page','privacy-requests':'my-page',adminPanel:'my-page',noticeAdmin:'my-page',accountDeletion:'my-page'};
+  const aliases={'compare-universities':'admissions','account-settings':'my-page',trendHeading:'analysis',scoreHeading:'scores',privacy:'my-page','privacy-notice':'my-page','privacy-requests':'my-page',adminPanel:'my-page',noticeAdmin:'my-page',accountDeletion:'my-page'};
   const routes=new Set(['home',...menus.map(m=>m[0])]);let route='home';
   function render(){
     const previousRoute=route;
@@ -73,6 +98,15 @@
     const group=['admissions','briefings','calendar'].includes(route)?['admissions','briefings','calendar']:['scores','analysis','universities'].includes(route)?['scores','analysis','universities']:['coaching','materials'].includes(route)?['coaching','materials']:[];
     subnav.replaceChildren(...group.map(id=>{const a=document.createElement('a');a.href='#'+id;a.textContent=menus.find(m=>m[0]===id)[1];if(id===route)a.setAttribute('aria-current','page');return a;}));
     subnav.hidden=!group.length;
+    accountMenu.hidden=!document.getElementById('recovery').hidden;
+    if (hash==='account-settings' && route==='my-page') {
+      const panel=document.getElementById(document.getElementById('auth').hidden?'account':'auth');
+      if(!panel.hidden)requestAnimationFrame(()=>{
+        if(location.hash!=='#account-settings'||panel.hidden)return;
+        const heading=panel.querySelector('h2');heading.tabIndex=-1;heading.focus();
+        panel.scrollIntoView({block:'start'});
+      });
+    }
     document.getElementById('scoreLoginHint').hidden=!document.getElementById('exams').hidden;
     document.title=(menus.find(m=>m[0]===route)?.[1]||'홈')+' · 이청 Edu';
     if(previousRoute!==route){
