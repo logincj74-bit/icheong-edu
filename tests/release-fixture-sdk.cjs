@@ -56,6 +56,7 @@ module.exports=base.replace("from(name){", `from(name){
     conflicts:[{section:'programs',row:1,fields:['review_status','source_excerpt','file_sha256']}]}};
   }
   if(name==='edu_public_search_briefings')return {data:{records:[],has_more:false}};
+  if(name==='edu_public_list_university_changes')return {data:{records:[{id:'uc1',university:'가상대학교',category:'정시',field:'수능 성적 활용지표',scope:null,before_value:'표준점수',after_value:'<b>백분위</b>',source_page:'3',announced_on:'2026-04-30',note:null,source:{source_url:'javascript:alert(1)'}}]}};
   if(name==='edu_public_list_mbti')return window.contentMissing?{error:{code:'PGRST202'}}:{data:{records:[{id:'test-mbti',kind:args.p_kind,slug:args.p_kind==='type'?'INTJ':'intro',title:'가상 콘텐츠 · 자동 검사 전용',audience:'public',sort_order:1,updated_at:'2026-12-13'}],has_more:false}};
   if(name==='edu_public_get_mbti')return {data:{record:{id:'test-mbti',title:'가상 콘텐츠 · 자동 검사 전용',kind:args.p_kind,slug:args.p_slug,content:{format:'text',body:'<script>window.injected=true</script>\\n둘째 문단',subjects:{국어:'가상 과목 전략'},coaching:[{title:'시간관리',body:'가상 시간관리 설명'}]},updated_at:'2026-12-13'}}};
   if(name==='edu_admin_list_mbti')return adminMode==='owner'?{data:{records:[{id:'admin-mbti',kind:'type',slug:'INTJ',title:'검사용 관리자 콘텐츠',content:{title:'가상 학습법',overview:[{title:'개요',body:'가상 개요'}],coaching:[{title:'집중',body:'가상 집중 설명'}],subjects:{국어:'가상 국어 학습'}},audience:'members',sort_order:1,state:'draft',version:1}],has_more:false}}:{error:{code:'42501'}};
