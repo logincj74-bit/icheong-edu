@@ -11,6 +11,11 @@
 
 
 
+## 2026-12-20 학교 단위 변경사항 관리자 RPC (DB 먼저)
+- migration 20261223090000_edu_university_changes_admin.sql (운영 적용 완료): edu_admin_list_university_changes(p_year, p_university_id) → records + 같은 학년도 sources, edu_admin_save_university_change(p_id null=등록|수정, payload; 출처는 같은 대학·학년도만, 기본 state draft), edu_admin_set_university_change_state(p_id, 'draft'|'published'). 삭제 함수 없음(비공개 전환으로 되돌림). 모두 edu_admin_require, anon 실행 불가.
+- 운영 검증: 관리자 등록→공개 전환 성공(롤백), 비관리자 42501 admin_required. 기존 18행·programs 2382·results 279 그대로.
+- 다음: 관리 화면 UI(release-admin.js) 연결.
+
 ## 2026-12-20 학교 단위 변경사항 (원장 승인 A안)
 - DB(마이그레이션 20261222090000): 새 표 edu_university_changes(학교·학년도·구분·항목·대상·2027값·2028값·출처·쪽·발표일·비고·state) + 공개 함수 edu_public_list_university_changes(p_year, p_university_id) + stats 에 university_changes 키 추가. 기존 edu_admission_changes 표·함수는 그대로. 롤백 SQL은 마이그레이션 머리말.
 - 자료 18건(원문 '주요 변경사항' 표 그대로): 원광대 4(V2.1), 우석대 7(4·5쪽), 전주대 5(2·3쪽), 한일장신대 2. 전북대·호원대 원문에는 변경 표 없음. 쓰기는 관리자 RPC가 아직 없어 postgres 로 직접 넣음.
