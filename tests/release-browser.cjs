@@ -27,6 +27,8 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert(await page.locator('#homeSearch').isVisible());
   assert.equal(await page.locator('[data-home-univ]').count(),6);
   assert.equal(await page.locator('.menu-group').count(),4);
+  await page.waitForFunction(()=>document.querySelectorAll('.home-today .today-card').length===2&&document.querySelector('.today-news .today-actions'));
+  assert(await page.locator('.today-mine').isVisible());
   await page.fill('#homeSearch','간호학과');await page.locator('.home-search button').click();
   await page.waitForFunction(()=>location.hash==='#admissions'&&document.querySelector('#admissionDepartment')?.value==='간호학과');
   await page.goto('https://pilot.invalid/?curriculum');await page.reload();await page.waitForFunction(()=>window.EduShell&&document.querySelector('#homeSearch'));
