@@ -12,7 +12,7 @@ export function setupCalendar(db){
  function renderTimeline(){
   timeline.replaceChildren();const events=common();if(!events.length)return;
   timeline.append(node('h3',$('calendarYear').value+'학년도 대입 주요 일정'));const ol=node('ol',undefined,'calendar-timeline');
-  for(const e of events){const li=node('li');const b=node('button',e.date.slice(2).replaceAll('-','.')+' '+e.title);b.type='button';b.className='alt';b.onclick=()=>{month.value=e.date.slice(0,7);render();output.scrollIntoView?.({block:'nearest'});};li.append(b);if(e.note)li.append(node('small',' '+e.note));ol.append(li);}
+  for(const e of events){const li=node('li');const b=node('button',e.date.slice(2).replaceAll('-','.')+' '+e.title);b.type='button';b.className='alt';b.onclick=()=>{if(document.activeElement===month)month.blur();setTimeout(()=>{month.value=e.date.slice(0,7);render();},0);};li.append(b);if(e.note)li.append(node('small',' '+e.note));ol.append(li);}
   timeline.append(ol);timeline.append(node('p','대교협 「2028학년도 대학입학전형시행계획 주요사항」(2026.4.29) 기준. 원서접수 세부 날짜와 대학별 고사일은 대학마다 다르니 대학 원문을 확인하세요.','source-note'));source(timeline,events[0].source,'대교협 원문 PDF');
  }
  function renderOverview(){
