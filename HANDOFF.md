@@ -11,6 +11,10 @@
 
 
 
+## 2026-12-20 대학별 변경사항 관리 화면
+- release-univ-admin.js(신규): 관리 탭(#adminPanel)에 '대학별 변경사항 관리' — 학년도·대학 선택, 목록(공개/비공개), 등록(비공개 저장), 수정, 공개↔비공개 전환. 삭제 버튼 없음. RPC edu_admin_list_university_changes / save / set_state, 대학 목록은 edu_admin_list_admissions('university').
+- release-content.js에서 동적 import, build-web.mjs 목록 추가, 리소스 uadm12, 캐시 shell-24. 검사 tests/univ-admin-browser.cjs(test:browser에 포함).
+
 ## 2026-12-20 학교 단위 변경사항 관리자 RPC (DB 먼저)
 - migration 20261223090000_edu_university_changes_admin.sql (운영 적용 완료): edu_admin_list_university_changes(p_year, p_university_id) → records + 같은 학년도 sources, edu_admin_save_university_change(p_id null=등록|수정, payload; 출처는 같은 대학·학년도만, 기본 state draft), edu_admin_set_university_change_state(p_id, 'draft'|'published'). 삭제 함수 없음(비공개 전환으로 되돌림). 모두 edu_admin_require, anon 실행 불가.
 - 운영 검증: 관리자 등록→공개 전환 성공(롤백), 비관리자 42501 admin_required. 기존 18행·programs 2382·results 279 그대로.
