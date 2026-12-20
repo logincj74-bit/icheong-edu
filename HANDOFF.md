@@ -11,6 +11,11 @@
 
 
 
+## 2026-12-21 입시 일정 2028 공통 일정
+- release-calendar.js: common2028 17건(수시 원서접수 9.20~23 … 추가모집 2.22~29) — 출처 대교협 「2028학년도 대학입학전형시행계획 주요사항」(2026.4.29) 1쪽 https://www.kcue.or.kr/_upload/news/2026/04/30/application_ea0382f8ef4d92cda46a7e015aec3fef.pdf (SHA-256 724e9437…38d64ef1). 수능 11.18·성적통지 12.10은 기존 korea.kr 출처 유지.
+- '2028학년도 대입 주요 일정' 목록(.calendar-timeline): 항목 누르면 해당 달 달력으로 이동. DB 변경 없음. 리소스 cal13, 캐시 shell-25.
+- 다음: 대학별 면접·논술일(전형 interview_date/essay_date) 채우기 — 대부분 비어 있음.
+
 ## 2026-12-20 대학별 변경사항 관리 화면
 - release-univ-admin.js(신규): 관리 탭(#adminPanel)에 '대학별 변경사항 관리' — 학년도·대학 선택, 목록(공개/비공개), 등록(비공개 저장), 수정, 공개↔비공개 전환. 삭제 버튼 없음. RPC edu_admin_list_university_changes / save / set_state, 대학 목록은 edu_admin_list_admissions('university').
 - release-content.js에서 동적 import, build-web.mjs 목록 추가, 리소스 uadm12, 캐시 shell-24. 검사 tests/univ-admin-browser.cjs(test:browser에 포함).
