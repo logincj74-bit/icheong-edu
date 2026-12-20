@@ -11,6 +11,11 @@
 
 
 
+## 2026-12-20 홈 2단계: 나의 오늘·최근 업데이트
+- release-home.js(신규): .welcome 아래 .home-today 카드 2개. 나의 오늘 = 로그인 시 edu_favorites(최대 3곳 + 외 N곳)·edu_exams 최근 1건(RLS, 본인만), 비로그인은 로그인 안내. 최근 업데이트 = edu_public_admission_stats(2028)의 last_updated·대학 수·전형 수, edu_public_search_briefings 최신 1건.
+- 읽기 전용. DB 함수·구조 변경 없음. 환산점수·합격 가능성 계산 없음. 실패 시 안내 문구만 표시.
+- release-content.js setUser → homeToday.setUser. 버전 today10 / 캐시 shell-22.
+
 ## 2026-12-20 전북과학대·군산간호대 2028 보건계열 게시 (전문대)
 - 전북과학대 27행(303) / 군산간호대 12행(310) 신규 공개. 학과별 인원·정시 수능 반영비율 원문 일치
 - 전북과학대 외국인(제한없음) 1행 제외. 비고의 ChatGPT 메모 정리
