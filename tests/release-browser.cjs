@@ -113,6 +113,9 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.waitForFunction(()=>{const c=document.querySelector('#admissionChanges');return c&&!c.hidden&&c.textContent.trim()&&!c.textContent.includes('확인하고 있습니다');});
   assert.equal(await page.locator('#admissionCompare').isVisible(),false);
   assert.equal(await page.locator('#admissionFilters').isVisible(),false);
+  assert.equal(await page.locator('#admissionChanges .change-univ').first().textContent(),'가상대학교');
+  assert(await page.locator('#admissionChanges .change-after').first().textContent()==='2028 <b>백분위</b>');
+  assert.equal(await page.locator('#admissionChanges a[href^="javascript"]').count(),0);
   if(process.env.EDU_CHANGES_SHOT){await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.querySelector('.admission-hero').scrollIntoView());await page.waitForTimeout(300);await page.screenshot({path:process.env.EDU_CHANGES_SHOT,fullPage:false});await page.setViewportSize({width:1280,height:900});}
   await page.locator('.admission-tab',{hasText:'대학·전형 검색'}).click();
   assert.equal(await page.locator('#admissionFilters').isVisible(),true);

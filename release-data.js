@@ -47,9 +47,9 @@ export function setupAdmissions(db,savers){
  const stats=node('div',undefined,'admission-stats');const stat=(k,t)=>{const c=node('div',undefined,'admission-stat');c.dataset.stat=k;c.append(node('strong','—'),node('span',t));stats.append(c);};
  stat('universities','등록 대학·캠퍼스');stat('programs','등록 전형 자료');stat('changes','대학별 변경사항');stat('last_updated','최근 업데이트');hero.append(stats);
  const quick=node('nav',undefined,'admission-quick');quick.setAttribute('aria-label','입시정보 바로가기');for(const[h,ic,t]of [['#briefings','📰','입시 주간 브리핑'],['#calendar','📅','입시 일정']]){const a=node('a');a.href=h;a.append(node('span',ic,'quick-icon'),node('span',t));quick.append(a);}hero.append(quick);
- let statChanges=null;
+ let statChanges=null,statUnivChanges=0;
  const links=parent.querySelector(':scope > ul');const reference=node('details',undefined,'admission-reference');reference.append(node('summary','공개 자료 현황과 공식 기관'),hero);if(links)reference.append(links);parent.append(form);const count=node('p',undefined,'admission-count');count.setAttribute('aria-live','polite');count.hidden=true;parent.append(count);
- db.rpc('edu_public_admission_stats',{p_year:2028}).then(r=>{if(r.error||!r.data)return;statChanges=Number(r.data.changes);for(const k of ['universities','programs','changes'])if(Number.isFinite(r.data[k]))stats.querySelector(`[data-stat=${k}] strong`).textContent=r.data[k].toLocaleString('ko-KR');if(r.data.last_updated){const d=new Date(r.data.last_updated);if(!isNaN(d))stats.querySelector('[data-stat=last_updated] strong').textContent=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;}}).catch(()=>{});
+ db.rpc('edu_public_admission_stats',{p_year:2028}).then(r=>{if(r.error||!r.data)return;statChanges=Number(r.data.changes);statUnivChanges=Number(r.data.university_changes)||0;const shown={...r.data,changes:Number.isFinite(r.data.changes)?r.data.changes+statUnivChanges:r.data.changes};for(const k of ['universities','programs','changes'])if(Number.isFinite(shown[k]))stats.querySelector(`[data-stat=${k}] strong`).textContent=shown[k].toLocaleString('ko-KR');if(r.data.last_updated){const d=new Date(r.data.last_updated);if(!isNaN(d))stats.querySelector('[data-stat=last_updated] strong').textContent=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;}}).catch(()=>{});
  const output=resultBox(parent,'admissionResults'),more=node('button','입시자료 더보기','admission-more-btn');more.hidden=true;parent.append(more);let offset=0,token=0;
  // 인쇄 · PDF: 지금 조건의 결과를 끝까지 불러온 뒤, 검색 조건 머리말과 함께 저장 버튼 없이 출력한다.
  const tools=node('div',undefined,'admission-print-tools'),printBtn=node('button','인쇄','alt'),pdfBtn=node('button','PDF 저장','alt'),printNote=node('p',undefined,'source-note');printBtn.type=pdfBtn.type='button';printNote.setAttribute('aria-live','polite');tools.hidden=true;tools.append(printBtn,pdfBtn,printNote);parent.append(tools);
@@ -220,16 +220,23 @@ export function setupAdmissions(db,savers){
    // 변경사항
    const csec=node('section',undefined,'detail-block');csec.append(node('h4','대학별 변경사항'));let nc=0;
    for(const x of rows)for(const c of x.changes||[]){nc++;const d=node('div',undefined,'detail-change');d.append(node('strong',`${blank(x.program_name)} · ${c.field}`),node('p','변경 전: '+(c.before_value??'미확인')),node('p','변경 후: '+(c.after_value??'미확인')));if(c.announced_on)d.append(node('p','발표일: '+c.announced_on,'source-note'));source(d,c.source?.source_url,'변경 공식 출처');csec.append(d);}
+   try{for(const c of await fetchUnivChanges(id)){nc++;csec.append(univChangeCard(c,false));}}catch{}
    if(!nc)csec.append(node('p','등록된 변경사항이 없습니다.','empty-state'));box.append(csec);
    const rsec=node('section',undefined,'detail-block');rsec.append(node('h4','과거 입시결과'),node('p','입시결과는 회원 전용 서비스로 준비 중입니다.','source-note'));box.append(rsec);
   }catch{if(current===detToken)empty(box,'자료를 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');}
  }
 
+ // 학교 단위 변경사항(시행계획 '주요 변경사항' 표). 값이 없으면 '미확인'·'원문 표기 없음'(추정 금지).
+ const univChangeCard=(c,withName)=>{const d=node('article',undefined,'change-card');d.append(node('strong',withName?`${blank(c.university)} · ${c.category}`:c.category),node('p',c.field+(c.scope?` · 대상: ${c.scope}`:''),'source-note'));
+  const diff=node('div',undefined,'change-diff');diff.append(node('span','2027 '+(c.before_value??'원문 표기 없음'),'change-before'),node('span','→','change-arrow'),node('span','2028 '+(c.after_value??'원문 표기 없음'),'change-after'));d.append(diff);
+  d.append(node('p',`발표일 ${c.announced_on||'미확인'}${c.source_page?' · 원문 '+c.source_page+'쪽':''}`,'source-note'));if(c.note)d.append(node('p',c.note,'source-note'));source(d,c.source?.source_url,'공식 출처');return d;};
+ const fetchUnivChanges=async uid=>{const r=await db.rpc('edu_public_list_university_changes',{p_year:Number(year.value)||2028,p_university_id:uid||null});if(r.error)throw r.error;return r.data?.records||[];};
  // ── 대학별 변경사항: 공개 전형에 연결된 변경 전·후. 발표일·변경 전 값이 없으면 '미확인'(추정 금지).
  const chg=node('div',undefined,'admission-changes');chg.id='admissionChanges';chg.hidden=true;det.before(chg);let chgLoaded=false;
  async function loadChanges(){if(chgLoaded)return;chgLoaded=true;empty(chg,'변경사항을 확인하고 있습니다.');
-  try{if(statChanges===0){empty(chg,'아직 등록된 대학별 변경사항이 없습니다. 공식 발표가 확인되면 이곳에 표시됩니다.');return;}
-   const rows=await fetchAll({admission_year:Number(year.value)||2028},1000);chg.replaceChildren();let n=0;
+  try{const uc=await fetchUnivChanges(null).catch(()=>[]);chg.replaceChildren();let n=0,lastU='';
+   for(const c of uc){if(c.university!==lastU){lastU=c.university;chg.append(node('h4',c.university,'change-univ'));}chg.append(univChangeCard(c,false));n++;}
+   const rows=statChanges===0?[]:await fetchAll({admission_year:Number(year.value)||2028},5000);
    for(const x of rows)for(const c of x.changes||[]){n++;const d=node('article',undefined,'change-card');d.append(node('strong',`${blank(x.university)} · ${blank(x.unit)}`),node('p',`${blank(x.program_name)} · ${c.field}`,'source-note'));
     const diff=node('div',undefined,'change-diff');diff.append(node('span','변경 전 '+(c.before_value??'미확인'),'change-before'),node('span','→','change-arrow'),node('span','변경 후 '+(c.after_value??'미확인'),'change-after'));d.append(diff);
     d.append(node('p','발표일 '+(c.announced_on||'미확인'),'source-note'));if(c.note)d.append(node('p',c.note));source(d,c.source?.source_url,'공식 출처');chg.append(d);}

@@ -236,3 +236,4 @@ header { padding-block: 16px; }
 .today-actions{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px}
 .today-link{color:var(--accent);font-weight:700;font-size:.9rem;text-decoration:none}
 @media (max-width:640px){.home-today{grid-template-columns:minmax(0,1fr)}}
+.change-univ{margin:.8rem 0 0;font-size:1rem;color:var(--green,#14532d)}

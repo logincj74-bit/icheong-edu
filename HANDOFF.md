@@ -11,6 +11,11 @@
 
 
 
+## 2026-12-20 학교 단위 변경사항 (원장 승인 A안)
+- DB(마이그레이션 20261222090000): 새 표 edu_university_changes(학교·학년도·구분·항목·대상·2027값·2028값·출처·쪽·발표일·비고·state) + 공개 함수 edu_public_list_university_changes(p_year, p_university_id) + stats 에 university_changes 키 추가. 기존 edu_admission_changes 표·함수는 그대로. 롤백 SQL은 마이그레이션 머리말.
+- 자료 18건(원문 '주요 변경사항' 표 그대로): 원광대 4(V2.1), 우석대 7(4·5쪽), 전주대 5(2·3쪽), 한일장신대 2. 전북대·호원대 원문에는 변경 표 없음. 쓰기는 관리자 RPC가 아직 없어 postgres 로 직접 넣음.
+- 화면: 변경사항 탭 = 학교 단위 카드(학교별 제목, 2027→2028) + 전형 단위(1000건 제한 → 5000), 대학 상세에도 학교 단위 변경 표시, 현황 카드 변경사항 수 = 전형 단위 + 학교 단위. 버전 uchg11 / shell-23.
+
 ## 2026-12-20 홈 2단계: 나의 오늘·최근 업데이트
 - release-home.js(신규): .welcome 아래 .home-today 카드 2개. 나의 오늘 = 로그인 시 edu_favorites(최대 3곳 + 외 N곳)·edu_exams 최근 1건(RLS, 본인만), 비로그인은 로그인 안내. 최근 업데이트 = edu_public_admission_stats(2028)의 last_updated·대학 수·전형 수, edu_public_search_briefings 최신 1건.
 - 읽기 전용. DB 함수·구조 변경 없음. 환산점수·합격 가능성 계산 없음. 실패 시 안내 문구만 표시.
