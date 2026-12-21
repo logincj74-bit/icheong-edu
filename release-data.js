@@ -244,7 +244,7 @@ export function setupAdmissions(db,savers){
  // 값은 공식 발표값 그대로이며 빈칸은 비공개·미발표(추정·계산 금지).
  const resultRound={susi:'수시',jeongsi:'정시'},resultGroup={ga:'가군',na:'나군',da:'다군'};
  async function resultsBlock(sec,uname,tok){let rows=null,admin=false,acc=null;
-  try{acc=await import('./release-access.js?v=acc29');const r=await acc.loadResults(db,uname);rows=r.rows;admin=r.admin;}catch{}
+  try{acc=await import('./release-access.js?v=adm30');const r=await acc.loadResults(db,uname);rows=r.rows;admin=r.admin;}catch{}
   if(tok!==detToken)return;
   if(!rows){const box=node('div',undefined,'access-box');sec.append(box);if(acc)acc.accessNotice(db,box);else box.append(node('p','경쟁률·합격선·충원·수시이월 자료는 상담에서 확인할 수 있어요.','source-note'));return;}
   if(!rows.length){sec.append(node('p','등록된 입시결과가 없습니다.','empty-state'));return;}

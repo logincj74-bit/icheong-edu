@@ -1,5 +1,5 @@
-import {node,field,resultBox,safeSource} from './release-data.js?v=acc29';
-import {categories,managementError,filePath,materialFile} from './release-materials.js?v=acc29';
+import {node,field,resultBox,safeSource} from './release-data.js?v=adm30';
+import {categories,managementError,filePath,materialFile} from './release-materials.js?v=adm30';
 export function setupManagement(db,parent){
  const root=node('section');root.id='managementCenter';root.append(node('h3','자료·회원·운영 관리'));parent.append(root);
  const tabs=node('div',undefined,'filters'),mode=field(tabs,'managementMode','관리 메뉴','text',[['materials','학습자료'],['members','회원 관리'],['stats','운영 통계'],['ingest','브리핑 수동 가져오기'],['ingest_log','브리핑 수신 기록'],['audit','회원 관리 작업 기록']]),state=field(tabs,'managementState','자료 상태','text',[['draft','초안'],['published','게시 중'],['trashed','휴지통']]),query=field(tabs,'managementQuery','회원 검색: 이름·이메일 일부','search');query.maxLength=200;root.append(tabs);

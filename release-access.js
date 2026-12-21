@@ -45,7 +45,7 @@ export function setupAccessAdmin(db,parent){
  sec.append(node('h3','입결 열람 회원 (유료 상담)'),node('p','승인한 회원만, 아래 상담 기간 안에서 전체 대학 입결을 볼 수 있어요. 기간 밖에는 승인 회원도 못 봐요.','source-note'));
  const wbox=node('div',undefined,'access-windows'),status=node('p',undefined,'source-note'),list=node('ul',undefined,'access-list');status.setAttribute('role','status');
  const reload=node('button','새로 고침');reload.type='button';
- sec.append(node('h4','상담 기간'),wbox,node('h4','신청·승인 회원'),reload,status,list);parent.append(sec);
+ sec.append(node('h4','상담 기간'),wbox,node('h4','신청·승인 회원'),reload,status,list);(parent.querySelector('h2')||parent).after(sec);
  const draw=data=>{
   wbox.replaceChildren();
   for(const w of data.windows||[]){const row=node('div',undefined,'access-window');
