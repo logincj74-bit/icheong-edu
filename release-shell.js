@@ -26,18 +26,10 @@
   const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
   const home = document.createElement('div'); home.id='dashboard'; home.dataset.screen='home';
   home.innerHTML=`<section class="welcome">
-    <h2>오늘 무엇을 확인할까요?</h2>
-    <form class="home-search" role="search"><label class="sr-only" for="homeSearch">대학·학과 검색</label><input id="homeSearch" type="search" maxlength="100" placeholder="대학·학과 검색 (예: 전북대)" autocomplete="off"><button type="submit">${icon('university')}검색</button></form>
+    <h2>오늘 볼 것만 모았어요</h2>
+    <form class="home-search" role="search"><label class="sr-only" for="homeSearch">대학·학과 검색</label><input id="homeSearch" type="search" maxlength="100" placeholder="대학·학과 검색" autocomplete="off"><button type="submit">${icon('university')}검색</button></form>
     <div class="home-region"><strong>전북 지역 대학</strong><div class="home-chips">${['전북대','원광대','전주대','우석대','군산대','예수대'].map(n=>`<button type="button" data-home-univ="${n}">${n}</button>`).join('')}</div></div>
-    <div class="welcome-actions">
-      <a class="primary-link secondary-link" href="#scores">${icon('edit')}모의고사 성적 기록</a>
-    </div>
-  </section><nav class="home-shortcuts" aria-label="자주 찾는 메뉴">
-    <a href="#compare-universities">${icon('university')}대학별 비교</a>
-    <a href="#calendar">${icon('calendar')}입시 일정</a>
-    <a href="#briefings">${icon('news')}주간 입시 브리핑</a>
-    <a href="#analysis">${icon('chart')}성적 분석</a>
-  </nav><h2 class="menu-heading">전체 메뉴</h2><div class="menu-groups">${[['입시','admissions briefings calendar'],['성적','scores analysis universities'],['학습','coaching materials'],['기타','educationInstitutions notices my-page']].map(([t,ids])=>`<section class="menu-group" data-ids="${ids}"><h3>${t}</h3><div class="menu-grid"></div></section>`).join('')}</div>`;
+  </section><details class="home-all"><summary>모든 메뉴 보기</summary><div class="menu-groups">${[['입시','admissions briefings calendar'],['성적','scores analysis universities'],['학습','coaching materials'],['기타','educationInstitutions notices my-page']].map(([t,ids])=>`<section class="menu-group" data-ids="${ids}"><h3>${t}</h3><div class="menu-grid"></div></section>`).join('')}</div></details>`;
   const gridFor=id=>[...home.querySelectorAll('.menu-group')].find(g=>g.dataset.ids.split(' ').includes(id)).querySelector('.menu-grid');
   function homeSearch(text){
     const t=String(text||'').trim();if(!t)return;
