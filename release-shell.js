@@ -29,8 +29,9 @@
     <h2>오늘 볼 것만 모았어요</h2>
     <form class="home-search" role="search"><label class="sr-only" for="homeSearch">대학·학과 검색</label><input id="homeSearch" type="search" maxlength="100" placeholder="대학·학과 검색" autocomplete="off"><button type="submit">${icon('university')}검색</button></form>
     <div class="home-region"><strong>전북 지역 대학</strong><div class="home-chips">${['전북대','원광대','전주대','우석대','군산대','예수대'].map(n=>`<button type="button" data-home-univ="${n}">${n}</button>`).join('')}</div></div>
-  </section><details class="home-all"><summary>모든 메뉴 보기</summary><div class="menu-groups">${[['입시','admissions briefings calendar'],['성적','scores analysis universities'],['학습','coaching materials'],['기타','educationInstitutions notices my-page']].map(([t,ids])=>`<section class="menu-group" data-ids="${ids}"><h3>${t}</h3><div class="menu-grid"></div></section>`).join('')}</div></details>`;
-  const gridFor=id=>[...home.querySelectorAll('.menu-group')].find(g=>g.dataset.ids.split(' ').includes(id)).querySelector('.menu-grid');
+  </section>`;
+  const more=document.createElement('section');more.id='more';more.dataset.screen='more';more.innerHTML='<h2>더보기</h2><p class="more-note">입시와 따로 운영하는 메뉴예요.</p><div class="menu-grid more-grid"></div>';
+  const moreIds=['coaching','materials','notices','educationInstitutions','my-page'];const gridFor=()=>more.querySelector('.menu-grid');
   function homeSearch(text){
     const t=String(text||'').trim();if(!t)return;
     window.EduShell.go('admissions');
@@ -43,7 +44,7 @@
   home.querySelectorAll('[data-home-univ]').forEach(b=>b.addEventListener('click',()=>homeSearch(b.dataset.homeUniv)));
   const coachingTopics=[['introduction','MBTI 학습법 소개'],['group','MBTI 기질별 학습성향'],['parent','학부모 MBTI 학습지도 안내'],['type','기질·유형별 MBTI 학습법']];
   function openCoaching(topic){window.EduShell.go('coaching');const select=document.getElementById('coachingCategory');if(select&&select.value!==topic){select.value=topic;select.dispatchEvent(new Event('change'));}}
-  for(const [id,label,symbol,description] of menus){
+  for(const [id,label,symbol,description] of menus.filter(m=>moreIds.includes(m[0])).sort((x,y)=>moreIds.indexOf(x[0])-moreIds.indexOf(y[0]))){
     if(id==='coaching'){
       const card=document.createElement('div');card.className='menu-card menu-expand';
       const toggle=document.createElement('button');toggle.type='button';toggle.className='menu-toggle';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','coachingMenuList');
@@ -57,7 +58,7 @@
     a.innerHTML=icon(symbol); const title=document.createElement('strong');title.textContent=label;
     const p=document.createElement('span');p.textContent=description; a.append(title,p);gridFor(id).append(a);
   }
-  main.prepend(home);
+  main.prepend(home);main.append(more);
   function screen(id,title){const s=document.createElement('section');s.id=id;s.dataset.screen=id;s.innerHTML='<h2></h2>';s.firstChild.textContent=title;const state=document.createElement('p');state.className='initial-content-state';state.textContent='콘텐츠를 연결하고 있습니다. 표시되지 않으면 인터넷 연결을 확인하고 새로고침해 주세요.';s.append(state);main.append(s);return s;}
   function assign(id,name){const e=document.getElementById(id);if(e)e.dataset.screen=name;}
   const briefing=screen('briefings','입시 주간 브리핑');briefing.append(document.getElementById('brief'));
@@ -87,10 +88,12 @@
   loginHint.innerHTML='<h2>나의 모의고사</h2><p>로그인하면 시험을 등록하고 다른 기기에서도 기록을 확인할 수 있습니다.</p><a href="#my-page">회원가입 · 로그인 →</a>';main.append(loginHint);
   screen('universities','목표 대학');screen('coaching','MBTI 학습코칭');screen('materials','학습자료');
   const status=document.getElementById('status').parentElement; status.classList.add('connection-status');
-  const nav=document.querySelector('.edu-nav');nav.innerHTML=[['home','홈','school'],['admissions','입시정보','university'],['scores','성적관리','chart'],['coaching','학습코칭','compass'],['my-page','마이페이지','user']].map(([id,label,symbol])=>`<a href="#${id}">${icon(symbol)}<span>${label}</span></a>`).join('');
+  const nav=document.querySelector('.edu-nav');nav.innerHTML=[['home','찾기','university'],['universities','내 목표','flag'],['scores','내 성적','chart'],['briefings','소식','news'],['more','더보기','user']].map(([id,label,symbol])=>`<a href="#${id}">${icon(symbol)}<span>${label}</span></a>`).join('');
   const subnav=document.createElement('nav');subnav.className='screen-links';subnav.setAttribute('aria-label','관련 메뉴');main.insertBefore(subnav,home.nextSibling);
   const aliases={'compare-universities':'admissions','account-settings':'my-page',trendHeading:'analysis',scoreHeading:'scores',privacy:'my-page','privacy-notice':'my-page','privacy-requests':'my-page',adminPanel:'my-page',noticeAdmin:'notices',accountDeletion:'my-page'};
-  const routes=new Set(['home',...menus.map(m=>m[0])]);let route='home';
+  const routes=new Set(['home','more',...menus.map(m=>m[0])]);
+  const tabOf=r=>r==='admissions'?'home':['analysis'].includes(r)?'scores':r==='calendar'?'briefings':['coaching','materials','notices','educationInstitutions','my-page'].includes(r)?'more':r;
+  const groups=[['scores','analysis'],['briefings','calendar'],['coaching','materials']],subLabel={scores:'성적 입력',analysis:'성적 분석',briefings:'주간 브리핑',calendar:'입시 일정',coaching:'MBTI 학습코칭',materials:'학습자료'};let route='home';
   function render(){
     const previousRoute=route;
     let hash='';try{hash=decodeURIComponent(location.hash.slice(1));}catch{}
@@ -98,9 +101,9 @@
     // Email recovery tokens must never be copied into navigation links or storage.
     if(document.getElementById('recovery').hidden===false)route='my-page';
     for(const e of main.querySelectorAll('[data-screen]'))e.classList.toggle('screen-inactive',e.dataset.screen!==route);
-    for(const a of nav.querySelectorAll('a')){const selected=a.hash==='#'+(['briefings','calendar'].includes(route)?'admissions':['analysis','universities'].includes(route)?'scores':route);if(selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
-    const group=['admissions','briefings','calendar'].includes(route)?['admissions','briefings','calendar']:['scores','analysis','universities'].includes(route)?['scores','analysis','universities']:['coaching','materials'].includes(route)?['coaching','materials']:[];
-    subnav.replaceChildren(...group.map(id=>{const a=document.createElement('a');a.href='#'+id;a.textContent=menus.find(m=>m[0]===id)[1];if(id===route)a.setAttribute('aria-current','page');return a;}));
+    for(const a of nav.querySelectorAll('a')){const selected=a.hash==='#'+tabOf(route);if(selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
+    const group=groups.find(g=>g.includes(route))||[];
+    subnav.replaceChildren(...group.map(id=>{const a=document.createElement('a');a.href='#'+id;a.textContent=subLabel[id];if(id===route)a.setAttribute('aria-current','page');return a;}));
     subnav.hidden=!group.length;
     accountMenu.hidden=!document.getElementById('recovery').hidden;
     if (hash==='account-settings' && route==='my-page') {
@@ -112,7 +115,7 @@
       });
     }
     document.getElementById('scoreLoginHint').hidden=!document.getElementById('exams').hidden;
-    document.title=(menus.find(m=>m[0]===route)?.[1]||'홈')+' · 이청 Edu';
+    document.title=(route==='more'?'더보기':menus.find(m=>m[0]===route)?.[1]||'찾기')+' · 이청 Edu';
     if(previousRoute!==route){
       const panel=Array.from(main.querySelectorAll('[data-screen]')).find(e=>e.dataset.screen===route&&!e.hidden);
       const heading=panel?.querySelector('h2');

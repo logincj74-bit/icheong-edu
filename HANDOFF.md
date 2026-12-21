@@ -747,3 +747,9 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
 - 홈: '오늘 볼 것만 모았어요' + 검색창 + 전북 대학 칩 → 내 목표(지원 계획 순위·관심 대학, 최대 3) → 이번 주 브리핑 1편 → 2028 수능 D-day.
 - 바로가기 4개·'모의고사 성적 기록' 링크 제거, '전체 메뉴'는 '모든 메뉴 보기'(details)로 접음(메뉴 카드 11개 유지).
 - release-home.js 재작성(읽기 전용), release.css .home-today/.goal-card/.home-brief/.today-dday/.home-all. 리소스 home21, 캐시 shell-33. DB 변경 없음.
+
+## 2026-12-21 메뉴 5개로 정리 (원장 방향: 입시 하나)
+- 아래 탭: 찾기(#home) · 내 목표(#universities) · 내 성적(#scores) · 소식(#briefings) · 더보기(#more).
+- 새 화면 #more: MBTI 학습코칭(펼치기 유지) · 학습자료 · 공지사항 · 교육기관 · 마이페이지. 홈의 '모든 메뉴 보기' 제거.
+- 작은 탭: 내 성적(성적 입력·성적 분석), 소식(주간 브리핑·입시 일정), 더보기(MBTI·학습자료). 입시정보·내 목표에는 작은 탭 없음.
+- 탭 강조: admissions→찾기, analysis→내 성적, calendar→소식, 기타 메뉴→더보기. 기존 주소(#admissions 등) 그대로 동작. 리소스 nav22, 캐시 shell-34. DB 변경 없음.
