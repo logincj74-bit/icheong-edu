@@ -63,3 +63,11 @@ grant usage on schema storage to anon, authenticated, service_role;
 grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
 grant select on storage.buckets to anon, authenticated, service_role;
 alter table storage.objects add column if not exists metadata jsonb;
+
+-- pg_net 대역(로컬 전용): 호출 기록만 남김
+create schema if not exists net;
+create table if not exists net.calls (id bigserial primary key, url text, body jsonb, headers jsonb, at timestamptz default now());
+create or replace function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
+  headers jsonb default '{}'::jsonb, timeout_milliseconds integer default 5000) returns bigint language sql as $$
+  insert into net.calls(url, body, headers) values (url, body, headers) returning id
+$$;

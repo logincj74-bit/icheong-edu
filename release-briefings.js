@@ -1,4 +1,4 @@
-import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=brief15';
+import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=brief16';
 
 // 입시 주간 브리핑 매거진: 최신호 특집, 카드 목록(하나만 펼침), 통합 검색, 학년도·주제 필터,
 // 월별 아카이브, 전체 화면 읽기, 공유 링크(?b=<id>#briefings), PDF·인쇄.
@@ -50,6 +50,7 @@ export function setupBriefings(db){
  const reader=node('article',undefined,'brief-reader');reader.hidden=true;reader.id='briefingReader';
  wrap.append(form,years,topics,status,feature,listHead,cards,more,archive);
  parent.insertBefore(wrap,host);parent.insertBefore(reader,host);host.hidden=true;
+ let saved=new Set(),favs=[],user=null,onlySaved=false;
  let all=[],loaded=false,loading=null,year='',topic='',term='',newest=true,shown=PAGE,openId=null,readerFrom=null,pushed=false;
 
  const meta=(b)=>[b.issue?`제${b.issue}호`:'',dateText(b.week_start),b.admission_year?b.admission_year+'학년도':''].filter(Boolean).join(' · ');
@@ -60,7 +61,8 @@ export function setupBriefings(db){
   const read=node('button','전체 화면');read.type='button';read.onclick=e=>{e.stopPropagation();openReader(b);};
   const share=node('button','공유하기');share.type='button';share.className='alt';share.onclick=e=>{e.stopPropagation();shareBriefing(b,row);};
   const pdf=node('button','PDF·인쇄');pdf.type='button';pdf.className='alt';pdf.onclick=e=>{e.stopPropagation();printBriefing(b);};
-  row.append(read,share,pdf);return row;
+  const save=node('button',saved.has(b.id)?'★ 보관됨':'☆ 보관하기');save.type='button';save.className='alt brief-save';save.dataset.id=b.id;save.setAttribute('aria-pressed',String(saved.has(b.id)));save.onclick=e=>{e.stopPropagation();toggleSave(b);};
+  row.append(read,save,share,pdf);return row;
  }
  async function shareBriefing(b,row){
   const url=shareUrl(b),title=`이청 Edu 입시 주간 브리핑 ${b.issue?`제${b.issue}호`:''}`.trim();
@@ -95,6 +97,7 @@ export function setupBriefings(db){
   const c=node('article',undefined,isFeature?'brief-card brief-feature':'brief-card');c.dataset.id=b.id;
   const head=node('button',undefined,'brief-card-head');head.type='button';head.setAttribute('aria-expanded','false');
   if(isFeature)head.append(node('span','최신 브리핑','brief-badge'));
+  if(isMine(b))head.append(node('span','내 목표대학 소식','brief-badge brief-mine'));
   head.append(node('span',meta(b),'brief-meta'),node('strong',b.title,'brief-title'),node('span',b.summary,'brief-card-summary'));
   c.append(head,tagRow(b));
   const detail=node('div',undefined,'brief-detail');detail.hidden=true;c.append(detail,actions(b));
@@ -138,13 +141,13 @@ export function setupBriefings(db){
  function render(){
   chips();openId=null;
   const filtered=all.filter(matches).sort((a,b)=>newest?b.week_start.localeCompare(a.week_start):a.week_start.localeCompare(b.week_start));
-  const filtering=Boolean(year||topic||term);
+  const filtering=Boolean(year||topic||term||onlySaved);
   feature.replaceChildren();cards.replaceChildren();archive.replaceChildren();
   if(!all.length){empty(cards,'아직 공개된 브리핑이 없습니다. 매주 월요일에 새 브리핑이 올라옵니다.');listHead.hidden=true;more.hidden=true;status.textContent='';return;}
   const latest=[...all].sort((a,b)=>b.week_start.localeCompare(a.week_start))[0];
   let rest=filtered;
   if(!filtering){feature.append(card(latest,true));rest=filtered.filter(b=>b.id!==latest.id);}
-  listTitle.textContent=filtering?'검색 결과':'지난 브리핑';listHead.hidden=!rest.length&&!filtering;
+  listTitle.textContent=onlySaved?'내 보관함':filtering?'검색 결과':'지난 브리핑';listHead.hidden=!rest.length&&!filtering;
   status.textContent=filtering?`${filtered.length}건의 브리핑을 찾았습니다.`:`공개 브리핑 ${all.length}편`;
   if(filtering&&!filtered.length){empty(cards,'조건에 맞는 브리핑이 없습니다. 검색어를 줄이거나 필터를 초기화해 보세요.');}
   for(const b of rest.slice(0,shown))cards.append(card(b));
@@ -165,7 +168,7 @@ export function setupBriefings(db){
    if(legacy)break;more=r.data.has_more;offset+=20;
   }
   const asc=[...rows].sort((a,b)=>String(a.week_start).localeCompare(String(b.week_start)));
-  return rows.map(b=>({...b,issue:issueOf(b,asc.indexOf(b)+1),summary:summaryOf(b.body),topics:topicsOf(b)}));
+  return rows.map(b=>({...b,issue:issueOf(b,asc.indexOf(b)+1),summary:summaryOf(b.body),topics:Array.isArray(b.topics)&&b.topics.length?b.topics:topicsOf(b)}));
  }
  async function load(){
   if(loading)return loading;
@@ -175,8 +178,109 @@ export function setupBriefings(db){
  }
  form.onsubmit=e=>{e.preventDefault();term=q.value.trim();shown=PAGE;if(loaded)render();else load();};
  q.addEventListener('search',()=>{if(!q.value){term='';shown=PAGE;if(loaded)render();}});
- reset.onclick=()=>{q.value='';term='';year='';topic='';shown=PAGE;if(loaded)render();};
+ reset.onclick=()=>{q.value='';term='';year='';topic='';onlySaved=false;document.querySelector('.brief-saved-chip')?.setAttribute('aria-pressed','false');shown=PAGE;if(loaded)render();};
  sort.onclick=()=>{newest=!newest;sort.textContent=newest?'최신순':'오래된순';render();};
  more.onclick=()=>{shown+=PAGE;render();};
+
+ // ── 2단계: 보관함·목표대학·새 브리핑 배지·알림 ──
+ const isMine=b=>favs.length>0&&favs.some(u=>(b.universities||[]).includes(u)||String(b.body||'').includes(u)||String(b.title||'').includes(u));
+ const pushBox=node('div',undefined,'brief-push');wrap.insertBefore(pushBox,form);
+ const savedChip=node('button','★ 내 보관함','brief-chip brief-saved-chip');savedChip.type='button';savedChip.setAttribute('aria-pressed','false');
+ savedChip.onclick=()=>{if(!user){status.textContent='로그인하면 브리핑을 보관하고 다른 기기에서도 볼 수 있어요.';return;}onlySaved=!onlySaved;savedChip.setAttribute('aria-pressed',String(onlySaved));shown=PAGE;render();};
+ wrap.insertBefore(savedChip,status);
+ const baseMatches=matches;
+ matches=b=>(!onlySaved||saved.has(b.id))&&baseMatches(b);
+ function refreshSaveButtons(){for(const btn of document.querySelectorAll('.brief-save')){const on=saved.has(btn.dataset.id);btn.textContent=on?'★ 보관됨':'☆ 보관하기';btn.setAttribute('aria-pressed',String(on));}renderMyBox();}
+ async function toggleSave(b){
+  if(!user){status.textContent='보관하기는 로그인한 회원만 쓸 수 있어요. 마이페이지에서 로그인해 주세요.';return;}
+  const on=saved.has(b.id);
+  const r=on?await db.from('edu_briefing_bookmarks').delete().eq('user_id',user.id).eq('briefing_id',b.id)
+            :await db.from('edu_briefing_bookmarks').insert({user_id:user.id,briefing_id:b.id});
+  if(r.error&&!(r.error.code==='23505')){status.textContent='보관함에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';return;}
+  on?saved.delete(b.id):saved.add(b.id);status.textContent=on?'보관함에서 뺐어요.':'보관함에 저장했어요. 마이페이지에서도 볼 수 있어요.';
+  refreshSaveButtons();if(onlySaved)render();
+ }
+ // 마이페이지 보관함
+ const myBox=node('section',undefined,'brief-my-box');myBox.setAttribute('aria-label','관심 브리핑 보관함');
+ (function place(n=0){const my=document.getElementById('my-page');if(my){my.append(myBox);renderMyBox();}else if(n<50)setTimeout(()=>place(n+1),100);})();
+ async function renderMyBox(){
+  myBox.replaceChildren(node('h3','관심 브리핑 보관함'));
+  if(!user){myBox.append(node('p','로그인하면 보관한 브리핑을 어느 기기에서나 볼 수 있어요.','source-note'));return;}
+  if(!saved.size){myBox.append(node('p','아직 보관한 브리핑이 없어요. 브리핑의 ☆ 보관하기를 눌러 보세요.','source-note'));return;}
+  if(!loaded){try{await load();}catch{}}
+  const list=node('ul',undefined,'brief-my-list');
+  for(const b of all.filter(x=>saved.has(x.id))){const li=node('li');const a=node('button',`${meta(b)} — ${b.title}`,'linklike');a.type='button';a.onclick=()=>{location.hash='#briefings';setTimeout(()=>openReader(b),50);};li.append(a);list.append(li);}
+  myBox.append(list.childElementCount?list:node('p','보관한 브리핑이 지금은 공개되어 있지 않아요.','source-note'));
+ }
+ async function loadUserData(){
+  saved=new Set();favs=[];
+  if(user){
+   const [bm,fv]=await Promise.all([
+    db.from('edu_briefing_bookmarks').select('briefing_id').then(r=>r,()=>({error:true})),
+    db.from('edu_favorites').select('university').eq('user_id',user.id).then(r=>r,()=>({error:true}))]);
+   if(!bm.error)saved=new Set((bm.data||[]).map(r=>r.briefing_id));
+   if(!fv.error)favs=[...new Set((fv.data||[]).map(r=>r.university).filter(Boolean))];
+  }
+  if(!user&&onlySaved){onlySaved=false;savedChip.setAttribute('aria-pressed','false');}
+  refreshSaveButtons();if(loaded)render();setupPush();
+ }
+ // 새 브리핑 배지 (마지막으로 본 최신 발행 주를 이 기기에 기억)
+ const SEEN='icheong-edu-brief-seen';let latestWeek='';
+ function paintBadges(n){for(const a of document.querySelectorAll('a[href="#briefings"]')){let s=a.querySelector('.brief-new');if(!n){s?.remove();continue;}if(!s){s=node('span','','brief-new');a.append(s);}s.textContent=`새 ${n}`;s.setAttribute('aria-label',`새 브리핑 ${n}편`);}}
+ function updateBadge(weeks){
+  if(!weeks.length)return;latestWeek=weeks.reduce((a,b)=>a>b?a:b);
+  let seen='';try{seen=localStorage.getItem(SEEN)||'';}catch{}
+  if(!seen){try{localStorage.setItem(SEEN,latestWeek);}catch{}seen=latestWeek;}
+  if(location.hash==='#briefings'){markSeen();return;}
+  paintBadges(weeks.filter(w=>w>seen).length);
+ }
+ function markSeen(){if(latestWeek){try{localStorage.setItem(SEEN,latestWeek);}catch{}}paintBadges(0);}
+ addEventListener('hashchange',()=>{if(location.hash==='#briefings')markSeen();});
+ setTimeout(()=>{db.rpc('edu_public_search_briefings',{p_query:'',p_admission_year:null,p_university:'',p_limit:20,p_offset:0})
+  .then(r=>updateBadge((r.data?.records||[]).map(b=>String(b.week_start||'')).filter(Boolean)),()=>{});},600);
+ // 새 브리핑 알림 (웹 푸시)
+ const b64=s=>{const p='='.repeat((4-s.length%4)%4),raw=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0));};
+ const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+ let pushSeq=0;
+ async function callPush(action){
+  if(!db.functions?.invoke)throw Error('unsupported');
+  const r=await db.functions.invoke('edu-push',{body:{action}});if(r.error)throw r.error;return r.data;
+ }
+ async function setupPush(){
+  const t=++pushSeq;pushBox.replaceChildren();
+  const label=node('span','🔔 새 브리핑 알림','brief-push-label');pushBox.append(label);
+  const say=txt=>{if(t===pushSeq)pushBox.append(node('span',txt,'brief-push-note'));};
+  if(!user){say('로그인하면 새 브리핑이 올라올 때 알림을 받을 수 있어요.');return;}
+  if(!pushSupported()){say('이 기기에서는 알림을 켤 수 없어요. 아이폰은 iOS 16.4 이상에서 홈 화면에 설치한 앱으로 열어 주세요.');return;}
+  const cfg=await db.rpc('edu_push_config').then(r=>r,()=>({error:true}));if(t!==pushSeq)return;
+  if(cfg.error){say('알림 상태를 확인하지 못했어요.');return;}
+  if(!cfg.data?.enabled){
+   const adm=await db.rpc('edu_admin_context').then(r=>r,()=>({error:true}));if(t!==pushSeq)return;
+   if(adm.data?.is_admin){const b=node('button','알림 서버 켜기 (관리자)','alt');b.type='button';b.onclick=async()=>{b.disabled=true;try{await callPush('setup');setupPush();}catch{b.disabled=false;say('알림 서버를 켜지 못했어요.');}};pushBox.append(b);}
+   else say('알림 기능을 준비하고 있어요.');return;
+  }
+  const reg=await navigator.serviceWorker.ready.catch(()=>null);if(t!==pushSeq)return;
+  if(!reg){say('앱을 새로 고친 뒤 다시 시도해 주세요.');return;}
+  let sub=await reg.pushManager.getSubscription().catch(()=>null);
+  const on=!!sub&&Notification.permission==='granted'&&(await db.rpc('edu_push_device_status',{push_endpoint:sub.endpoint}).then(r=>r.data===true,()=>false));
+  if(t!==pushSeq)return;
+  const btn=node('button',on?'알림 끄기':'알림 켜기',on?'alt':'');btn.type='button';pushBox.append(btn);
+  if(on){say('이 기기에서 알림을 받고 있어요.');const test=node('button','시험 알림','alt');test.type='button';test.onclick=async()=>{test.disabled=true;try{await callPush('test');status.textContent='시험 알림을 보냈어요.';}catch{status.textContent='시험 알림을 보내지 못했어요.';}test.disabled=false;};pushBox.append(test);}
+  btn.onclick=async()=>{
+   btn.disabled=true;
+   try{
+    if(on){await db.rpc('edu_disable_push_subscription',{push_endpoint:sub.endpoint});await sub.unsubscribe().catch(()=>{});}
+    else{
+     if(await Notification.requestPermission()!=='granted'){status.textContent='알림 권한을 허용해야 받을 수 있어요. 기기 설정에서 허용해 주세요.';btn.disabled=false;return;}
+     sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(cfg.data.public_key)});
+     const j=sub.toJSON();const r=await db.rpc('edu_save_push_subscription',{push_endpoint:j.endpoint,push_p256dh:j.keys?.p256dh,push_auth:j.keys?.auth});if(r.error)throw r.error;
+     status.textContent='알림을 켰어요. 새 브리핑이 공개되면 알려 드릴게요.';
+    }
+   }catch{status.textContent='알림 설정을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.';}
+   setupPush();
+  };
+ }
+ load.setUser=next=>{if((next?.id||null)===(user?.id||null)&&next!==undefined&&pushBox.childElementCount)return;user=next||null;loadUserData();};
+ setupPush();renderMyBox();
  return load;
 }

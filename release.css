@@ -294,3 +294,17 @@ header { padding-block: 16px; }
 @media(max-width:520px){.brief-search{grid-template-columns:1fr 1fr}.brief-search input{grid-column:1/-1}}
 #briefingPrint{display:none}
 @media print{body.briefing-printing>*:not(#briefingPrint){display:none!important}body.briefing-printing #briefingPrint{display:block!important;color:#000;font-size:11pt;line-height:1.6}#briefingPrint h1{font-size:16pt;margin:4pt 0}#briefingPrint h2{font-size:12pt;margin:12pt 0 4pt;border-bottom:1px solid #999}#briefingPrint h4{font-size:11pt;margin:8pt 0 2pt;break-after:avoid}#briefingPrint p,#briefingPrint li{orphans:2;widows:2;word-break:keep-all;overflow-wrap:anywhere}.brief-print-brand{font-weight:700;color:#1b6550}.brief-print-foot{margin-top:14pt;font-size:9pt;color:#444}@page{size:A4 portrait;margin:15mm}}
+/* 브리핑 2단계: 알림·보관함·새 브리핑 배지 */
+.brief-push{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#eef5f0;border:1px solid #d5e6da}
+.brief-push-label{font-weight:700;color:#1f4d36}
+.brief-push-note{font-size:.88rem;color:#4a5a50;flex:1 1 200px}
+.brief-push button{min-height:44px;padding:0 14px}
+.brief-saved-chip{margin:0 0 10px}
+.brief-mine{background:#fff4d6;color:#7a5200}
+.brief-new{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#c0392b;color:#fff;font-size:.72rem;font-weight:700;vertical-align:middle}
+.brief-my-box{margin-top:16px;padding:14px;border-radius:12px;border:1px solid #d5e6da;background:#fff}
+.brief-my-box h3{margin:0 0 8px}
+.brief-my-list{margin:0;padding-left:18px}
+.brief-my-list li{margin:6px 0}
+.brief-my-list .linklike{background:none;border:0;padding:4px 0;color:#1f4d36;text-align:left;text-decoration:underline;min-height:44px;cursor:pointer;font:inherit}
+@media print{.brief-push,.brief-saved-chip,.brief-new{display:none!important}}
