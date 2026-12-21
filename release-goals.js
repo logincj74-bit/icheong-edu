@@ -1,6 +1,6 @@
 // 내 목표: 한 줄로 추가하고, 1·2·3을 눌러 순위를 정하고, ✕로 지운다.
 // 기존 표 두 개(edu_target_universities, edu_favorites)를 그대로 쓰며 DB 구조는 바꾸지 않는다.
-import {node} from './release-data.js?v=prof27';
+import {node} from './release-data.js?v=ref28';
 const YEAR=2028;
 // 받침에 맞춰 '을/를'
 const eul=w=>{const c=String(w).trim().slice(-1).charCodeAt(0);return w+(c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28?'을':'를');};
@@ -49,8 +49,40 @@ export function setupGoals(db,parent){
     items.sort((a,b)=>(a.rank||9)-(b.rank||9));
     if(!items.length){list.append(node('p','아직 저장한 목표가 없어요. 위에 적거나, 찾기에서 ☆를 누르세요.','today-empty'));return;}
     for(const it of items)list.append(card(it));
+    compare(t);
   }
 
+  // 참고 비교: 내 최근 모의고사와 작년 입결을 나란히 보여 준다(판정·확률·환산 계산 없음).
+  // 입결은 원장 전용 함수로만 읽히므로 그 밖의 계정에는 '상담에서 확인' 안내만 보인다.
+  const SHOW=['국어','수학','영어','탐구 1','탐구 2'];
+  const fmtN=v=>v==null?'':String(Number(v));
+  async function compare(t){
+    const safe=async f=>{try{return await f();}catch{return {error:true};}};
+    const ex=await safe(()=>db.from('edu_exams').select('id,exam_date,title').eq('user_id',user.id).order('exam_date',{ascending:false}).limit(1));
+    let mine='';
+    if(Array.isArray(ex.data)&&ex.data[0]){const e=ex.data[0];const sc=await safe(()=>db.from('edu_scores').select('subject,percentile,grade').eq('exam_id',e.id).eq('user_id',user.id));
+      const parts=(Array.isArray(sc.data)?sc.data:[]).filter(r=>SHOW.includes(r.subject)).sort((a,b)=>SHOW.indexOf(a.subject)-SHOW.indexOf(b.subject)).map(r=>`${r.subject} ${r.percentile!=null?'백분위 '+fmtN(r.percentile):r.grade!=null?fmtN(r.grade)+'등급':'-'}`);
+      if(parts.length)mine=`내 최근 모의고사(${e.title||e.exam_date}): ${parts.join(' · ')}`;}
+    if(t!==token)return;
+    const cache=new Map();
+    for(const it of items){if(t!==token)return;const ref=it.ref;if(!ref)continue;ref.replaceChildren();
+      const dep=it.kind==='target'?it.row.department:it.row.unit;
+      let rows=cache.get(it.university);if(rows===undefined){const r=await safe(()=>db.rpc('edu_admin_list_results',{p_university:it.university,p_year:null}));rows=!r.error&&Array.isArray(r.data)?r.data:null;cache.set(it.university,rows);}
+      if(t!==token)return;
+      const lines=[];
+      if(rows&&dep){const key=String(dep).replace(/\s/g,'');const hit=rows.filter(r=>String(r.unit||'').replace(/\s/g,'').includes(key));
+        const latest=Math.max(0,...hit.map(r=>r.result_year||0));
+        for(const r of hit.filter(r=>r.result_year===latest)){const cut=r.final_cut_70??r.final_cut_50;if(cut==null)continue;
+          lines.push(`${latest} ${r.round==='jeongsi'?'정시':'수시'} ${r.program_name||''}: 70% 컷 ${fmtN(cut)}${r.round==='jeongsi'?'(환산점수)':'등급'}${r.competition_rate!=null?' · 경쟁률 '+fmtN(r.competition_rate):''}`);}}
+      if(!mine&&!lines.length&&rows)continue;
+      ref.append(node('strong','참고: 내 성적과 작년 입결'));
+      ref.append(node('p',mine||'모의고사 성적을 입력하면 여기에 함께 보여요.'));
+      if(rows===null)ref.append(node('p','작년 입결(합격선·충원·수시이월)은 상담에서 확인할 수 있어요.'));
+      else if(!dep)ref.append(node('p','학과를 정하면 그 학과의 작년 입결이 보여요.'));
+      else if(!lines.length)ref.append(node('p','아직 이 학과의 입결 자료가 없어요.'));
+      else{const ul=node('ul');for(const l of lines.slice(0,4))ul.append(node('li',l));ref.append(ul);ref.append(node('small','대학마다 점수 기준이 달라 직접 비교·판정하지 않아요. 합격 가능성은 상담에서 함께 봐요.'));}
+      ref.hidden=false;}
+  }
   function card(it){
     const c=node('article',undefined,'goal-item'+(it.rank===1?' first':''));
     const head=node('div',undefined,'goal-item-head');const t=node('div',undefined,'goal-item-text');
@@ -60,7 +92,8 @@ export function setupGoals(db,parent){
     const ranks=node('div',undefined,'goal-ranks');ranks.setAttribute('role','group');ranks.setAttribute('aria-label','순위 정하기');
     for(const p of [1,2,3]){const b=node('button',p+'순위','goal-rank-btn');b.type='button';b.setAttribute('aria-pressed',String(it.rank===p));b.onclick=()=>setRank(it,p);ranks.append(b);}
     const open=node('button','입시정보·입결 보기 →','goal-open');open.type='button';open.onclick=()=>window.EduOpenUniversity?.(it.university,'results');
-    c.append(ranks,open);return c;
+    const ref=node('div',undefined,'goal-ref');ref.hidden=true;it.ref=ref;
+    c.append(ranks,ref,open);return c;
   }
 
   async function run(work,done){if(busy)return;busy=true;say('저장 중…');try{const msg=await work();say(msg||done);changed();await load();}catch(e){say(e?.message==='exists'?'이미 내 목표에 있어요.':'저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');}finally{busy=false;}}

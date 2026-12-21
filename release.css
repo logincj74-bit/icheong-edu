@@ -395,3 +395,7 @@ body:not([data-route="home"]) header#home{display:none}
 .profile-card .profile-text strong,.profile-card .profile-text small,.profile-card .profile-status{color:#fff}
 .profile-text strong{word-break:keep-all}
 #profileTop{margin:0 0 14px}
+.goal-ref{background:#f3f8f6;border-radius:10px;padding:10px 12px;font-size:.9rem;display:grid;gap:4px}
+.goal-ref p,.goal-ref ul{margin:0}
+.goal-ref ul{padding-left:1.1em}
+.goal-ref small{color:var(--muted)}
