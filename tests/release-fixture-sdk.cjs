@@ -44,6 +44,7 @@ module.exports=base.replace("from(name){", `from(name){
      {...program,id:'unknown',unit:'미확인 학과',review_status:'unconfirmed'}
     ]
    };
+   if(args.p_filter?.state==='trashed')return {data:{records:(records[args.p_kind]||[]).slice(0,1).map(r=>({...r,id:'trashed-1',unit:'휴지통 학과',state:'trashed'})),has_more:false}};
    return {data:{records:records[args.p_kind],has_more:false}};
   }
   if(name==='edu_admin_save_admission'){
@@ -52,6 +53,7 @@ module.exports=base.replace("from(name){", `from(name){
    const review_reset=args.p_kind==='program'&&p.quota!==0&&!p.review_confirmed&&!window.admissionsLegacy;
    return {data:{status:'ok',record:{review_reset}}};
   }
+  if(name==='edu_admin_purge_program'||name==='edu_admin_empty_program_trash'){window.releaseCalls.push({name,args});return {data:{status:'ok',deleted:1,kept:0}};}
   if(name==='edu_admin_admission_action'){
    window.releaseCalls.push({name,args});
    return args.p_id==='unknown'?{error:{message:'review_hold',code:'22023'}}:{data:{status:'ok'}};

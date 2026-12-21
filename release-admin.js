@@ -1,5 +1,5 @@
-import {node,field,resultBox,empty,programTypes,safeSource,unavailable,admissionReviewLabels,sourceRelationLabels} from './release-data.js?v=notice18';
-import {convert as convertCsv,PROGRAM_COLUMNS} from './admissions-csv.js?v=notice18';
+import {node,field,resultBox,empty,programTypes,safeSource,unavailable,admissionReviewLabels,sourceRelationLabels} from './release-data.js?v=purge19';
+import {convert as convertCsv,PROGRAM_COLUMNS} from './admissions-csv.js?v=purge19';
 const E=(name,label,type='text',required=false,choices)=>({name,label,type,required,choices});
 const choices=values=>values.map(v=>Array.isArray(v)?v:[v,v]);
 const schema={
@@ -61,12 +61,13 @@ async function hasReviewFields(db){
 export function setupReleaseAdmin(db,parent){
  const section=node('div');section.innerHTML='<h3>입시·학습 콘텐츠 관리</h3><p>초안 저장과 공개를 분리합니다. 게시 중인 글을 수정하면 초안으로 돌아가므로 검토 후 다시 게시하세요. 학생 개인정보를 입력하지 마세요.</p>';parent.append(section);
  const controls=node('div',undefined,'filters'),kind=field(controls,'releaseManageKind','관리할 자료','text',[['university','대학 정보'],['source','공식 출처'],['program','입시 전형'],['briefing','주간 브리핑'],['mbti','MBTI 학습코칭']]),state=field(controls,'releaseManageState','자료 상태','text',[['draft','초안'],['published','게시 중'],['trashed','휴지통']]);section.append(controls);
- const reload=node('button','콘텐츠 관리 조회'),create=node('button','새 자료 작성');reload.type=create.type='button';create.disabled=true;section.append(reload,create);const status=resultBox(section,'releaseManageStatus'),list=resultBox(section,'releaseManageList');
+ const reload=node('button','콘텐츠 관리 조회'),create=node('button','새 자료 작성');reload.type=create.type='button';create.disabled=true;section.append(reload,create);const emptyTrash=node('button','휴지통 비우기','danger');emptyTrash.type='button';emptyTrash.id='releaseEmptyTrash';emptyTrash.hidden=true;section.append(emptyTrash);const status=resultBox(section,'releaseManageStatus'),list=resultBox(section,'releaseManageList');
  const editor=node('form');editor.id='releaseContentForm';editor.hidden=true;const heading=node('h4','자료 편집'),fields=node('div');const save=node('button','콘텐츠 초안 저장'),cancel=node('button','편집 취소');cancel.type='button';editor.append(heading,fields,save,cancel);const editorStatus=resultBox(editor,'releaseContentStatus');section.append(editor);
  const importer = setupAdmissionsImport(db, section);
  const previous=node('button','이전 콘텐츠 목록'),next=node('button','다음 콘텐츠 목록');previous.type=next.type='button';previous.hidden=next.hidden=true;section.append(previous,next);
  let owner=null,epoch=0,request=0,editRequest=0,offset=0,edit=null,editingKind=null,busy=false,lookups={university:[],source:[]},allowed=false,reviewEnabled=false,activeFields=[];
  function errorText(error){
+  if(error.message==='program_in_use')return '회원의 목표 대학에 저장된 전형이라 지울 수 없습니다. 휴지통에 그대로 두세요.';
   if(error.message==='review_hold')return holdMessage();
   if(error.message==='review_evidence_required')return '원문 쪽 번호와 확인 근거를 모두 입력해 주세요.';
   return unavailable(error)?'이 관리 기능은 서버 적용 준비 중입니다.':error.code==='40001'?'다른 기기에서 먼저 수정했습니다. 입력을 유지했습니다. 최신 목록을 확인한 뒤 다시 편집하세요.':error.code==='42501'?'원장 권한을 확인하세요.':error.code==='23505'?'같은 자료나 같은 주의 브리핑이 이미 있습니다.':error.code==='23503'?'대학·공식 출처 연결을 확인하세요. 연결된 전형이 있는 대학은 삭제할 수 없습니다.':error.code==='P0002'?'자료가 없거나 이미 처리되었습니다. 목록을 다시 조회하세요.':error.message==='record_trashed'?'휴지통 자료를 먼저 초안으로 복원하세요.':error.hint||'입력값과 자료 상태를 확인하세요.';}
@@ -125,7 +126,7 @@ export function setupReleaseAdmin(db,parent){
      if(!record.review_status||record.review_status==='unconfirmed')article.append(node('p','게시 전 공식 원문을 확인해 주세요.','source-note'));
     }
     if(k==='source'&&reviewEnabled)article.append(node('p',sourceRelationLabels[record.supersede_relation]||'이전 문서 연결 없음','source-note'));
-    if(record.state!=='trashed'&&!record.trashed_at){const b=node('button','콘텐츠 수정');b.type='button';b.onclick=()=>open(record,k);article.append(b);}let actions=[];if(k==='university')actions=[['delete','대학 정보 삭제']];else if(k==='source')actions=[[record.published?'unpublish':'publish',record.published?'출처 공개 취소':'출처 공개']];else{const published=record.state==='published'||record.published===true,trashed=record.state==='trashed'||!!record.trashed_at;actions=trashed?[['restore','초안으로 복원'],...(k==='mbti'?[['purge','영구삭제']]:[])]:published?[['unpublish','게시 취소'],['trash','휴지통으로 이동']]:[['publish','게시'],['trash','휴지통으로 이동']];}
+    if(record.state!=='trashed'&&!record.trashed_at){const b=node('button','콘텐츠 수정');b.type='button';b.onclick=()=>open(record,k);article.append(b);}let actions=[];if(k==='university')actions=[['delete','대학 정보 삭제']];else if(k==='source')actions=[[record.published?'unpublish':'publish',record.published?'출처 공개 취소':'출처 공개']];else{const published=record.state==='published'||record.published===true,trashed=record.state==='trashed'||!!record.trashed_at;actions=trashed?[['restore','초안으로 복원'],...(['mbti','briefing','program'].includes(k)?[['purge','영구삭제']]:[])]:published?[['unpublish','게시 취소'],['trash','휴지통으로 이동']]:[['publish','게시'],['trash','휴지통으로 이동']];}
     for(const[action,label]of actions){const b=node('button',label);b.type='button';b.className='alt';b.disabled=k==='program'&&action==='publish'&&held(record.review_status);
      b.onclick=()=>{
       if(b.disabled)return;
@@ -135,12 +136,13 @@ export function setupReleaseAdmin(db,parent){
        : action==='purge'?'영구삭제하면 이력도 삭제되며 복구할 수 없습니다. 계속할까요?'
        : action==='publish'?'검토한 자료를 공개할까요? 전체 공개 자료는 비로그인 방문자도 볼 수 있습니다.'
        : label+'할까요?';
-      if(confirm(prompt))mutate(k,record,action);
+      if(confirm(prompt)&&(action!=='purge'||confirm('정말 영구삭제합니다. 되살릴 수 없습니다. 계속할까요?')))mutate(k,record,action);
      };article.append(b);}if(k==='program'){const b=node('button','변경 기록 추가');b.type='button';b.onclick=()=>open({program_id:record.id},'change');article.append(b);}list.append(article);
-   }next.hidden=!r.data.has_more;previous.hidden=offset===0;
+   }next.hidden=!r.data.has_more;previous.hidden=offset===0;emptyTrash.hidden=!(state.value==='trashed'&&['briefing','program'].includes(kind.value)&&r.data.records.length>0);
   }catch(error){if(version===epoch&&current===request){allowed=false;list.replaceChildren();status.textContent=errorText(error);}}}
  async function mutate(k,record,action,values){if(busy||!owner)return;const account=owner,version=epoch;busy=true;save.disabled=true;const args={p_id:record?.id??null,p_expected_version:record?.id?record.version:null};let rpc;
   if(action==='save'){args.p_values=values;rpc=k==='briefing'?'edu_admin_save_briefing':k==='mbti'?'edu_admin_save_mbti':'edu_admin_save_admission';if(!['briefing','mbti'].includes(k))args.p_kind=k;}
+  else if(action==='purge'&&(k==='briefing'||k==='program'))rpc=k==='briefing'?'edu_admin_purge_briefing':'edu_admin_purge_program';
   else{args.p_action=action;rpc=k==='briefing'?'edu_admin_briefing_action':k==='mbti'?'edu_admin_mbti_action':'edu_admin_admission_action';if(!['briefing','mbti'].includes(k))args.p_kind=k;}
   try{const r=await db.rpc(rpc,args);if(account!==owner||version!==epoch)return;if(r.error)throw r.error;if(r.data?.status!=='ok')throw Error('response');close();
    await load();
@@ -160,7 +162,13 @@ export function setupReleaseAdmin(db,parent){
    if(values.file_sha256&&!/^[0-9a-f]{64}$/i.test(values.file_sha256))throw Error('SHA-256 지문은 64자리 16진수로 입력해 주세요.');
   }
   if(k==='briefing'){values.body=editor.elements.body.value;values.universities=(values.universities||'').split('\n').map(v=>v.trim()).filter(Boolean);values.source_links=(values.source_links||'').split('\n').filter(v=>v.trim()).map(line=>{const i=line.indexOf('|');const title=line.slice(0,i).trim(),url=line.slice(i+1).trim();if(i<1||!safeSource(url))throw Error('출처를 제목 | HTTPS 주소로 입력해 주세요.');return {title,url};});}if(k==='mbti')values.content=editor._content();if(k==='university'&&edit?.id&&!confirm('대학 정보를 수정하면 연결된 공개 전형의 대학 정보도 바뀔 수 있습니다. 저장할까요?'))return;mutate(k,edit,'save',values);}catch(error){editorStatus.textContent=error.message;}};
- cancel.onclick=()=>{if(!busy&&(!window.EduDrafts?.dirty()||window.EduDrafts.confirmLeave()))close();};create.onclick=()=>open();reload.onclick=()=>{if(!busy)load();};kind.onchange=state.onchange=()=>{if(busy)return;if(window.EduDrafts?.dirty()&&!window.EduDrafts.confirmLeave())return;close();offset=0;load();};next.onclick=()=>{if(!busy){offset+=20;load();}};previous.onclick=()=>{if(!busy){offset=Math.max(0,offset-20);load();}};
+ cancel.onclick=()=>{if(!busy&&(!window.EduDrafts?.dirty()||window.EduDrafts.confirmLeave()))close();};create.onclick=()=>open();reload.onclick=()=>{if(!busy)load();};emptyTrash.onclick=async()=>{if(busy||!owner)return;const k=kind.value;if(!['briefing','program'].includes(k))return;
+  const what=k==='briefing'?'주간 브리핑':'입시 전형';
+  if(!confirm(`휴지통의 ${what}을(를) 모두 영구삭제할까요? 되살릴 수 없습니다.`)||!confirm('정말 휴지통을 비웁니다. 계속할까요?'))return;
+  busy=true;emptyTrash.disabled=true;
+  try{const r=await db.rpc(k==='briefing'?'edu_admin_empty_briefing_trash':'edu_admin_empty_program_trash');if(r.error)throw r.error;
+   await load();status.textContent=`휴지통에서 ${r.data?.deleted??0}건을 영구삭제했습니다.`+(r.data?.kept?` 회원이 저장한 전형 ${r.data.kept}건은 남겨 두었습니다.`:'');}
+  catch(error){status.textContent=errorText(error);}finally{busy=false;emptyTrash.disabled=false;}};kind.onchange=state.onchange=()=>{if(busy)return;if(window.EduDrafts?.dirty()&&!window.EduDrafts.confirmLeave())return;close();offset=0;load();};next.onclick=()=>{if(!busy){offset+=20;load();}};previous.onclick=()=>{if(!busy){offset=Math.max(0,offset-20);load();}};
  let authSequence=0;function auth(user){++epoch;++request;owner=user?.id||null;allowed=false;reviewEnabled=false;importer.reset();close();list.replaceChildren();status.textContent='';create.disabled=true;}
  document.addEventListener('edu:edit-mbti',async e=>{const id=e.detail?.id;if(!id||busy||!owner)return;const version=epoch;try{const role=await db.rpc('edu_admin_context');if(version!==epoch||role.error||role.data?.is_admin!==true)return;let match=null;for(let at=0;at<1000&&!match;at+=20){const r=await db.rpc('edu_admin_list_mbti',{p_state:'published',p_kind:null,p_limit:20,p_offset:at});if(version!==epoch)return;if(r.error)throw r.error;match=r.data?.records?.find(x=>x.id===id);if(!r.data?.has_more)break;}if(!match)throw {code:'P0002'};window.EduShell.go('my-page');kind.value='mbti';state.value='published';offset=0;allowed=true;await open(match,'mbti');editor.scrollIntoView({block:'start'});}catch(error){status.textContent=errorText(error);window.EduShell.go('my-page');section.scrollIntoView({block:'start'});}});
  document.addEventListener('edu:auth',e=>{++authSequence;auth(e.detail);});const initial=authSequence;db.auth.getUser().then(r=>{if(initial===authSequence)auth(r.data?.user);}).catch(()=>{});
