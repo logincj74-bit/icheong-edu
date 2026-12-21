@@ -158,6 +158,11 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('#briefingReader button',{hasText:'브리핑 목록으로'}).click();
   await page.waitForFunction(()=>document.querySelector('#briefingReader').hidden);
   assert.equal(new URL(page.url()).searchParams.get('b'),null);
+  await page.locator('.brief-feature button',{hasText:'전체 화면'}).click();
+  await page.locator('#briefingReader .brief-uni',{hasText:'가상대학교'}).click();
+  await page.waitForFunction(()=>location.hash==='#admissions'&&document.getElementById('universitySearch')?.value==='가상대학교');
+  assert(await page.locator('#admissions').isVisible());
+  await page.goBack();await page.goBack().catch(()=>{});
   await page.locator('.edu-nav a[href="#home"]').click();
   // MBTI home card expands inline into four topics and opens the chosen topic.
   assert(!(await page.locator('#coachingMenuList').isVisible()));

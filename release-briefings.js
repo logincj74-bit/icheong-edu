@@ -1,4 +1,4 @@
-import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=brief16';
+import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=brief17';
 
 // 입시 주간 브리핑 매거진: 최신호 특집, 카드 목록(하나만 펼침), 통합 검색, 학년도·주제 필터,
 // 월별 아카이브, 전체 화면 읽기, 공유 링크(?b=<id>#briefings), PDF·인쇄.
@@ -91,6 +91,8 @@ export function setupBriefings(db){
   if(b.summary){const s=node('div',undefined,'brief-summary');s.append(node('strong','핵심 요약'),node('p',b.summary));parent.append(s);}
   parent.append(tagRow(b));
   const body=node('div',undefined,'brief-body');renderBody(body,b.body);parent.append(body);
+  const unis=uniNames(b);if(unis.length){const u=node('div',undefined,'brief-unis');u.append(node('h4','이 브리핑의 대학 — 누르면 입시정보로 이동'));for(const n of unis){const a=node('button',n,'brief-uni');a.type='button';a.onclick=e=>{e.stopPropagation();openUniversity(n);};u.append(a);}parent.append(u);}
+  if(isAdmin)parent.append(topicEditor(b));
   const src=sourcesOf(b);if(src.length){const s=node('div',undefined,'brief-sources');s.append(node('h4','공식 출처'));for(const x of src)source(s,x.url,x.title);parent.append(s);}
  }
  function card(b,isFeature=false){
@@ -168,7 +170,7 @@ export function setupBriefings(db){
    if(legacy)break;more=r.data.has_more;offset+=20;
   }
   const asc=[...rows].sort((a,b)=>String(a.week_start).localeCompare(String(b.week_start)));
-  return rows.map(b=>({...b,issue:issueOf(b,asc.indexOf(b)+1),summary:summaryOf(b.body),topics:Array.isArray(b.topics)&&b.topics.length?b.topics:topicsOf(b)}));
+  return rows.map(b=>({...b,issue:issueOf(b,asc.indexOf(b)+1),summary:summaryOf(b.body),topicsSet:Array.isArray(b.topics)?b.topics:[],topics:Array.isArray(b.topics)&&b.topics.length?b.topics:topicsOf(b)}));
  }
  async function load(){
   if(loading)return loading;
@@ -182,6 +184,32 @@ export function setupBriefings(db){
  sort.onclick=()=>{newest=!newest;sort.textContent=newest?'최신순':'오래된순';render();};
  more.onclick=()=>{shown+=PAGE;render();};
 
+
+ // 대학 이름 → 입시정보 검색
+ let uniList=[];
+ db.rpc('edu_public_list_universities',{p_query:'',p_limit:100,p_offset:0}).then(r=>{uniList=(r.data?.records||[]).map(u=>u.name).filter(Boolean);},()=>{});
+ function uniNames(b){const text=`${b.title||''}\n${b.body||''}`;const set=new Set((b.universities||[]).filter(Boolean));for(const n of uniList)if(text.includes(n))set.add(n);return [...set].slice(0,20);}
+ function openUniversity(name){
+  if(!reader.hidden)closeReader(false);
+  location.hash='#admissions';
+  let n=0;(function go(){const q=document.getElementById('universitySearch'),f=document.getElementById('admissionFilters');
+   if(q&&f&&!document.getElementById('admissions')?.hidden){q.value=name;const d=document.getElementById('admissionDepartment');if(d)d.value='';f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));q.scrollIntoView?.({block:'start'});}
+   else if(++n<40)setTimeout(go,100);})();
+ }
+ // 관리자: 주제 지정
+ let isAdmin=false;
+ function topicEditor(b){
+  const box=node('details',undefined,'brief-topic-admin');box.append(node('summary','주제 지정 (관리자)'));
+  const grid=node('div',undefined,'brief-topic-grid');
+  for(const [t] of TOPICS){const l=node('label');const c=node('input');c.type='checkbox';c.value=t;c.checked=(b.topicsSet||[]).includes(t);l.append(c,' '+t);grid.append(l);}
+  const note=node('p',(b.topicsSet||[]).length?'원장님이 지정한 주제로 표시 중입니다.':'지정 전에는 본문 키워드로 자동 분류됩니다.','source-note');
+  const save=node('button','주제 저장');save.type='button';
+  save.onclick=async e=>{e.stopPropagation();save.disabled=true;const picked=[...grid.querySelectorAll('input:checked')].map(x=>x.value);
+   const r=await db.rpc('edu_admin_set_briefing_topics',{p_id:b.id,p_topics:picked}).then(x=>x,()=>({error:true}));save.disabled=false;
+   if(r.error){note.textContent='주제를 저장하지 못했어요. 다시 로그인한 뒤 시도해 주세요.';return;}
+   b.topicsSet=picked;b.topics=picked.length?picked:topicsOf(b);note.textContent=picked.length?'저장했어요. 목록과 주제 필터에 바로 반영됩니다.':'지정을 지웠어요. 본문 키워드로 자동 분류됩니다.';render();};
+  box.append(grid,save,note);box.addEventListener('click',e=>e.stopPropagation());return box;
+ }
  // ── 2단계: 보관함·목표대학·새 브리핑 배지·알림 ──
  const isMine=b=>favs.length>0&&favs.some(u=>(b.universities||[]).includes(u)||String(b.body||'').includes(u)||String(b.title||'').includes(u));
  const pushBox=node('div',undefined,'brief-push');wrap.insertBefore(pushBox,form);
@@ -222,6 +250,7 @@ export function setupBriefings(db){
    if(!fv.error)favs=[...new Set((fv.data||[]).map(r=>r.university).filter(Boolean))];
   }
   if(!user&&onlySaved){onlySaved=false;savedChip.setAttribute('aria-pressed','false');}
+  isAdmin=false;if(user){const a=await db.rpc('edu_admin_context').then(r=>r,()=>({}));isAdmin=a.data?.is_admin===true;}
   refreshSaveButtons();if(loaded)render();setupPush();
  }
  // 새 브리핑 배지 (마지막으로 본 최신 발행 주를 이 기기에 기억)
