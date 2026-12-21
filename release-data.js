@@ -244,12 +244,13 @@ export function setupAdmissions(db,savers){
 
  // 결과는 대학 상세 하나에 한 번만 불러온다(학과 카드·입결 표 공용).
  const resCache=new Map();
- function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=unit31');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
+ function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=prt32');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
  // 충원율: 앱이 화면에서 계산(DB에는 넣지 않음). 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원).
  // 대학이 '충원합격 순위·후보 순위'로 발표한 경우 순위를 인원으로 본 근사값(≈).
  const FILL_NOTE='충원율 = 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원), 앱이 계산한 값이에요. ≈ 표시는 대학이 충원을 순위로 발표해 순위를 인원으로 본 근사값이에요.';
  const fillByRank=x=>/칸 ?= ?[^;]*(순위|후보)/.test(x.note||'');
  function fillRate(x){const q=x.round==='jeongsi'&&x.final_quota?x.final_quota:x.quota;if(x.extra_admits==null||!q)return '';const r=Math.round(x.extra_admits/q*1000)/10;return (fillByRank(x)?'≈':'')+r+'%';}
+ function resultCells(x,unit){const v=y=>y==null?'':String(y);const kind=(resultRound[x.round]||'')+(x.csat_group?' '+(resultGroup[x.csat_group]||''):'');return [String(x.result_year),kind,x.program_name+(unitKey(x.unit)!==unitKey(unit)?' ('+x.unit+')':''),v(x.round==='jeongsi'&&x.final_quota?x.final_quota:x.quota),v(x.competition_rate),v(x.final_cut_70),v(x.extra_admits),fillRate(x),v(x.carryover)];}
  const unitKey=s=>String(s||'').replace(/\([^)]*\)|\s|·/g,'');
  const sameUnit=(a,b)=>{const x=unitKey(a),y=unitKey(b);return !!x&&!!y&&(x===y||(Math.min(x.length,y.length)>=2&&(x.includes(y)||y.includes(x))));};
  // 학과 한눈에: 2028 전형(모집인원·전형방법·수능최저) + 지난 입결(경쟁률·70% 컷·충원·충원율·수시이월)
@@ -257,21 +258,40 @@ export function setupAdmissions(db,savers){
   sec.append(node('h4','학과 한눈에 보기'));
   const units=[...new Set(programs.map(x=>x.unit).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
   const sel=node('select');sel.setAttribute('aria-label','학과 고르기');sel.append(new Option('학과를 고르세요',''));for(const u of units)sel.append(new Option(u,u));
-  const out=node('div',undefined,'unit-card');sec.append(sel,out);
+  const tools=node('div',undefined,'unit-print-tools'),pBtn=node('button','인쇄','alt'),dBtn=node('button','PDF 저장','alt'),pNote=node('p',undefined,'source-note');pBtn.type=dBtn.type='button';pNote.setAttribute('aria-live','polite');tools.hidden=true;tools.append(pBtn,dBtn,pNote);
+  const out=node('div',undefined,'unit-card');sec.append(sel,tools,out);let last=null;
+  const v0=x=>x==null||x===''?'—':String(x);
+  function printable(){const {unit,ps,list,locked}=last;const box=node('div');
+   box.append(node('h3',`이청 Edu 학과 입시 카드 · ${uname} ${unit}`),node('p',`출력일 ${new Date().toLocaleDateString('ko-KR')} · 공식 원문 기준 자료예요. 원문에 없는 값은 추정하지 않아요.`));
+   box.append(node('h4',`2028학년도 전형 · ${ps.length}건`));
+   for(const x of ps){box.append(node('h5',blank(x.program_name)),node('p',`${blank(x.unit)}${x.campus?' · '+x.campus:''} · ${typeLabel[x.program_type]||blank(x.program_type)}${x.csat_group?' · '+(groupLabel[x.csat_group]||x.csat_group):''}`));
+    for(const [k,l] of [['quota','모집인원'],['csat_minimum','수능최저'],['method','전형방법'],['essay_date','논술'],['interview_date','면접']])if(x[k]!=null&&x[k]!=='')box.append(node('p',`${l}: ${x[k]}`));
+    const src=x.source||{};const meta=[x.source_page?'원문 쪽 '+x.source_page:'',src.announced_on?'발표 '+src.announced_on:'',/^https:\/\//.test(src.source_url||'')?src.source_url:''].filter(Boolean).join(' · ');if(meta)box.append(node('p',meta));}
+   box.append(node('h4','지난 입결 (2025·2026학년도)'));
+   if(locked)box.append(node('p','입결은 유료 상담 회원에게 상담 기간에만 공개돼요.'));
+   else if(!list.length)box.append(node('p','이 학과의 입결이 아직 없어요.'));
+   else{const t=node('table');const tr=node('tr');for(const h of ['학년도','구분','전형','모집','경쟁률','70% 컷','충원','충원율','수시이월'])tr.append(node('th',h));t.append(tr);
+    for(const x of list){const r=node('tr');for(const c of resultCells(x,unit))r.append(node('td',c||'—'));t.append(r);}box.append(t);
+    const basis=[...new Set(list.map(x=>x.score_basis).filter(Boolean))].join(' / ');if(basis)box.append(node('p','70% 컷 기준: '+basis));box.append(node('p',FILL_NOTE+' — 표시는 대학이 공개하지 않은 값이에요.'));
+    const srcs=[...new Set(list.map(x=>x.source_url).filter(u=>/^https:\/\//.test(u||'')))];for(const u of srcs)box.append(node('p','입결 출처: '+u));}
+   box.append(node('p',`이청 Edu · ${location.origin}${location.pathname}`));return box;}
+  pBtn.onclick=()=>{if(!last)return;const box=printable();box.id='unitPrint';document.getElementById('unitPrint')?.remove();document.body.append(box);document.body.classList.add('unit-printing');addEventListener('afterprint',()=>{document.body.classList.remove('unit-printing');box.remove();},{once:true});window.print();};
+  dBtn.onclick=()=>{if(!last)return;try{const blob=coachingPdf(printable()),url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download=`이청Edu-${uname}-${last.unit}`.replace(/[^가-힣A-Za-z0-9-]+/g,'')+'.pdf';a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);pNote.textContent='PDF를 만들었어요. 아이폰에서는 공유 메뉴에서 파일에 저장할 수 있어요.';}catch{pNote.textContent='PDF를 만들지 못했어요. 인쇄에서 PDF로 저장을 이용해 주세요.';}};
   if(want){const hit=units.find(u=>u===want)||units.find(u=>sameUnit(u,want));if(hit)sel.value=hit;}
-  const draw=async()=>{const unit=sel.value;out.replaceChildren();if(!unit){out.append(node('p','학과를 고르면 2028 전형과 지난 입결(경쟁률·합격선·충원율·수시이월)을 한 번에 보여 줘요.','source-note'));return;}
+  const draw=async()=>{const unit=sel.value;out.replaceChildren();tools.hidden=true;last=null;pNote.textContent='';if(!unit){out.append(node('p','학과를 고르면 2028 전형과 지난 입결(경쟁률·합격선·충원율·수시이월)을 한 번에 보여 줘요.','source-note'));return;}
    const ps=programs.filter(x=>x.unit===unit);
    out.append(node('h5',`2028학년도 전형 · ${ps.length}건`));for(const x of ps)out.append(itemFor(x));
    out.append(node('h5','지난 입결 (2025·2026학년도)'));const slot=node('div');out.append(slot);empty(slot,'입결을 불러오고 있습니다.');
    const r=await getResults(uname);if(tok!==detToken||sel.value!==unit)return;slot.replaceChildren();
-   if(!r.rows){const b=node('div',undefined,'access-box');slot.append(b);if(r.acc)r.acc.accessNotice(db,b);else b.append(node('p','경쟁률·합격선·충원·수시이월 자료는 상담에서 확인할 수 있어요.','source-note'));return;}
+   if(!r.rows){last={unit,ps,list:[],locked:true};tools.hidden=false;const b=node('div',undefined,'access-box');slot.append(b);if(r.acc)r.acc.accessNotice(db,b);else b.append(node('p','경쟁률·합격선·충원·수시이월 자료는 상담에서 확인할 수 있어요.','source-note'));return;}
    const list=r.rows.filter(x=>sameUnit(x.unit,unit)).sort((a,b)=>b.result_year-a.result_year||(a.round===b.round?0:a.round==='susi'?-1:1));
+   last={unit,ps,list,locked:false};tools.hidden=false;
    if(!list.length){slot.append(node('p','이 학과의 입결이 아직 없어요.','empty-state'));return;}
    const v=x=>x==null?'':String(x);
    const wrap=node('div',undefined,'data-table-wrap'),tb=node('table',undefined,'data-table result-table');const tr=node('tr');
    for(const h of ['학년도','구분','전형','모집','경쟁률','70% 컷','충원','충원율','수시이월'])tr.append(node('th',h));const th=node('thead');th.append(tr);tb.append(th);const bd=node('tbody');
    for(const x of list){const row=node('tr');const kind=(resultRound[x.round]||'')+(x.csat_group?' '+(resultGroup[x.csat_group]||''):'');
-    for(const c of [x.result_year,kind,x.program_name+(unitKey(x.unit)!==unitKey(unit)?' ('+x.unit+')':''),v(x.round==='jeongsi'&&x.final_quota?x.final_quota:x.quota),v(x.competition_rate),v(x.final_cut_70),v(x.extra_admits),fillRate(x),v(x.carryover)])row.append(node('td',String(c)));bd.append(row);}
+    for(const c of resultCells(x,unit))row.append(node('td',c));bd.append(row);}
    tb.append(bd);wrap.append(tb);slot.append(wrap);
    const basis=[...new Set(list.map(x=>x.score_basis).filter(Boolean))].join(' / ');if(basis)slot.append(node('p','70% 컷 기준: '+basis,'source-note'));
    slot.append(node('p',FILL_NOTE+' 빈칸은 대학이 공개하지 않은 값이에요.','source-note'));};
@@ -352,7 +372,17 @@ export function setupBriefings(db){
  function page(){canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#172b25';y=M;}
  function finish(){const b=atob(canvas.toDataURL('image/jpeg',0.88).split(',')[1]);pages.push(Uint8Array.from(b,ch=>ch.charCodeAt(0)));}
  page();
- for(const el of article.querySelectorAll('h3,h4,p')){const bold=el.tagName!=='P';const size=el.tagName==='H3'?39:bold?32:27;const font=(bold?'bold ':'')+size+'px sans-serif';ctx.font=font;
+ // 표: 칸 너비는 글자 수에 비례, 칸 안 줄바꿈, 쪽이 넘어가면 머리줄을 다시 그린다.
+ function drawTable(t){const rows=[...t.querySelectorAll('tr')].map(r=>[...r.children].map(c=>({text:c.textContent.trim(),head:c.tagName==='TH'})));if(!rows.length)return;const n=Math.max(...rows.map(r=>r.length)),fs=21,lh=27,pad=8,avail=W-2*M;
+  const len=Array.from({length:n},(_,i)=>Math.min(14,Math.max(3,...rows.map(r=>(r[i]?.text||'').length))));const tot=len.reduce((a,b)=>a+b,0);const cw=len.map(l=>avail*l/tot);
+  const wrap=(txt,w,font)=>{ctx.font=font;const out=[];let line='';for(const ch of txt){if(line&&ctx.measureText(line+ch).width>w-2*pad){out.push(line);line=ch;}else line+=ch;}out.push(line);return out;};
+  const head=rows[0].every(c=>c.head)?rows[0]:null;
+  const drawRow=r=>{const font=(r[0]?.head?'bold ':'')+fs+'px sans-serif';const cells=cw.map((w,i)=>wrap(r[i]?.text||'',w,font));const h=Math.max(...cells.map(c=>c.length))*lh+2*pad;
+   if(y+h>H-M){finish();page();if(head&&r!==head)drawRow(head);}
+   let x=M;ctx.strokeStyle='#9fb5ad';ctx.lineWidth=1.5;if(r[0]?.head){ctx.fillStyle='#e6f0ec';ctx.fillRect(M,y,avail,h);}ctx.fillStyle='#172b25';ctx.font=font;
+   cells.forEach((c,i)=>{ctx.strokeRect(x,y,cw[i],h);c.forEach((l,k)=>ctx.fillText(l,x+pad,y+pad+fs+k*lh));x+=cw[i];});y+=h;};
+  for(const r of rows)drawRow(r);y+=18;}
+ for(const el of article.querySelectorAll('h3,h4,h5,p,table')){if(el.closest('table')&&el.tagName!=='TABLE')continue;if(el.tagName==='TABLE'){drawTable(el);continue;}const bold=el.tagName!=='P';const size=el.tagName==='H3'?39:el.tagName==='H5'?29:bold?32:27;const font=(bold?'bold ':'')+size+'px sans-serif';ctx.font=font;
  for(const paragraph of el.textContent.split('\n')){let line='';const lines=[];for(const ch of paragraph){if(line&&ctx.measureText(line+ch).width>W-2*M){lines.push(line);line=ch;}else line+=ch;}lines.push(line);
  for(const l of lines){if(y+step>H-M){finish();page();ctx.font=font;}ctx.fillText(l,M,y+size);y+=step;}}
  y+=bold?16:10;}
