@@ -2090,6 +2090,228 @@
             "rls_enabled": true,
             "column_grants": null
         },
+        "edu_result_access": {
+            "owner": "postgres",
+            "grants": {
+                "service_role": [
+                    "DELETE",
+                    "INSERT",
+                    "REFERENCES",
+                    "SELECT",
+                    "TRIGGER",
+                    "TRUNCATE",
+                    "UPDATE"
+                ],
+                "authenticated": [
+                    "SELECT"
+                ]
+            },
+            "columns": [
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "status",
+                    "type": "text",
+                    "default": "'requested'::text",
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "requester_name",
+                    "type": "text",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
+                },
+                {
+                    "name": "contact_note",
+                    "type": "text",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
+                },
+                {
+                    "name": "requested_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "decided_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
+                },
+                {
+                    "name": "decided_by",
+                    "type": "uuid",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
+                }
+            ],
+            "indexes": [
+                {
+                    "def": "CREATE UNIQUE INDEX edu_result_access_pkey ON public.edu_result_access USING btree (user_id)",
+                    "name": "edu_result_access_pkey"
+                }
+            ],
+            "policies": [
+                {
+                    "cmd": "SELECT",
+                    "name": "own_read",
+                    "roles": [
+                        "authenticated"
+                    ],
+                    "using": "(user_id = ( SELECT auth.uid() AS uid))",
+                    "permissive": "PERMISSIVE",
+                    "with_check": null
+                }
+            ],
+            "triggers": null,
+            "rls_forced": false,
+            "constraints": [
+                {
+                    "def": "CHECK (((contact_note IS NULL) OR (char_length(contact_note) <= 200)))",
+                    "name": "edu_result_access_contact_note_check",
+                    "type": "c"
+                },
+                {
+                    "def": "PRIMARY KEY (user_id)",
+                    "name": "edu_result_access_pkey",
+                    "type": "p"
+                },
+                {
+                    "def": "CHECK (((requester_name IS NULL) OR ((char_length(requester_name) >= 1) AND (char_length(requester_name) <= 80))))",
+                    "name": "edu_result_access_requester_name_check",
+                    "type": "c"
+                },
+                {
+                    "def": "CHECK ((status = ANY (ARRAY['requested'::text, 'approved'::text, 'revoked'::text])))",
+                    "name": "edu_result_access_status_check",
+                    "type": "c"
+                },
+                {
+                    "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+                    "name": "edu_result_access_user_id_fkey",
+                    "type": "f"
+                }
+            ],
+            "rls_enabled": true,
+            "column_grants": null
+        },
+        "edu_result_windows": {
+            "owner": "postgres",
+            "grants": {
+                "service_role": [
+                    "DELETE",
+                    "INSERT",
+                    "REFERENCES",
+                    "SELECT",
+                    "TRIGGER",
+                    "TRUNCATE",
+                    "UPDATE"
+                ],
+                "authenticated": [
+                    "SELECT"
+                ]
+            },
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "smallint",
+                    "default": null,
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "label",
+                    "type": "text",
+                    "default": null,
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "starts_on",
+                    "type": "date",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
+                },
+                {
+                    "name": "ends_on",
+                    "type": "date",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                }
+            ],
+            "indexes": [
+                {
+                    "def": "CREATE UNIQUE INDEX edu_result_windows_pkey ON public.edu_result_windows USING btree (id)",
+                    "name": "edu_result_windows_pkey"
+                }
+            ],
+            "policies": [
+                {
+                    "cmd": "SELECT",
+                    "name": "read_all",
+                    "roles": [
+                        "authenticated"
+                    ],
+                    "using": "true",
+                    "permissive": "PERMISSIVE",
+                    "with_check": null
+                }
+            ],
+            "triggers": null,
+            "rls_forced": false,
+            "constraints": [
+                {
+                    "def": "CHECK (((starts_on IS NULL) OR (ends_on IS NULL) OR (starts_on <= ends_on)))",
+                    "name": "edu_result_windows_check",
+                    "type": "c"
+                },
+                {
+                    "def": "CHECK ((id = ANY (ARRAY[1, 2])))",
+                    "name": "edu_result_windows_id_check",
+                    "type": "c"
+                },
+                {
+                    "def": "PRIMARY KEY (id)",
+                    "name": "edu_result_windows_pkey",
+                    "type": "p"
+                }
+            ],
+            "rls_enabled": true,
+            "column_grants": null
+        },
         "edu_admin_audit_log": {
             "owner": "postgres",
             "grants": {
@@ -4765,6 +4987,14 @@
             "security_definer": true
         },
         {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_result_access()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return jsonb_build_object(\n    'members', coalesce((select jsonb_agg(jsonb_build_object('user_id', a.user_id, 'status', a.status, 'name', a.requester_name,\n        'note', a.contact_note, 'email', u.email, 'requested_at', a.requested_at, 'decided_at', a.decided_at)\n        order by case a.status when 'requested' then 0 when 'approved' then 1 else 2 end, a.requested_at desc)\n      from public.edu_result_access a left join auth.users u on u.id = a.user_id), '[]'::jsonb),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
+            "name": "edu_admin_list_result_access",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
             "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_results(p_university text, p_year integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return coalesce((select jsonb_agg(public.edu_admission_result_record(r)\n      order by r.result_year desc, r.round, r.program_name, r.unit)\n    from public.edu_admission_results r join public.edu_universities u on u.id = r.university_id\n    where r.state <> 'trashed' and (p_university is null or u.name = p_university)\n      and (p_year is null or r.result_year = p_year)), '[]'::jsonb);\nend;\n$function$\n",
             "name": "edu_admin_list_results",
             "config": [
@@ -4935,6 +5165,22 @@
         {
             "def": "CREATE OR REPLACE FUNCTION public.edu_admin_set_csat_groups(p_items jsonb, p_dry_run boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  it jsonb; n integer; v_id uuid; v_round text; v_cur text; v_group text;\n  v_errors jsonb := '[]'; v_set integer := 0; v_same integer := 0; v_status text;\nbegin\n  perform public.edu_admin_require();\n  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) > 3000 then\n    raise exception using errcode = '22023', message = 'invalid_payload', hint = '배열, 3000행 이하';\n  end if;\n  begin\n    for it, n in select value, ordinality from jsonb_array_elements(p_items) with ordinality loop\n      begin\n        v_group := nullif(btrim(it->>'csat_group'), '');\n        if v_group is not null and v_group not in ('ga', 'na', 'da') then\n          raise exception using errcode = '22023', message = 'invalid_csat_group', detail = v_group;\n        end if;\n        select pr.id, pr.round, pr.csat_group into v_id, v_round, v_cur\n          from public.edu_admission_programs pr join public.edu_universities u on u.id = pr.university_id\n          where u.name = btrim(it->>'university') and pr.admission_year = (it->>'admission_year')::integer\n            and coalesce(pr.campus, '') = coalesce(nullif(btrim(it->>'campus'), ''), '') and pr.unit = btrim(it->>'unit')\n            and pr.program_name = btrim(it->>'program_name') and pr.doc_stage = it->>'doc_stage' and pr.state <> 'trashed';\n        if v_id is null then raise exception using errcode = '23503', message = 'program_not_found'; end if;\n        if v_group is not null and v_round <> 'jeongsi' then\n          raise exception using errcode = '22023', message = 'csat_group_requires_jeongsi';\n        end if;\n        if v_cur is not distinct from v_group then v_same := v_same + 1;\n        else update public.edu_admission_programs set csat_group = v_group where id = v_id; v_set := v_set + 1; end if;\n      exception when others then\n        v_errors := v_errors || jsonb_build_object('row', n, 'code', sqlstate, 'message', sqlerrm);\n      end;\n      v_id := null;\n    end loop;\n    if jsonb_array_length(v_errors) > 0 or coalesce(p_dry_run, true) then\n      raise exception using errcode = 'P0001', message = 'edu_import_rollback';\n    end if;\n  exception when sqlstate 'P0001' then\n    if sqlerrm <> 'edu_import_rollback' then raise; end if;\n  end;\n  v_status := case when jsonb_array_length(v_errors) > 0 then 'invalid' when coalesce(p_dry_run, true) then 'dry_run' else 'ok' end;\n  return jsonb_build_object('status', v_status, 'applied', v_status = 'ok',\n    'counts', jsonb_build_object('set', v_set, 'unchanged', v_same), 'errors', v_errors);\nend;\n$function$\n",
             "name": "edu_admin_set_csat_groups",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_set_result_access(p_user uuid, p_status text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_admin uuid := public.edu_admin_require();\nbegin\n  if p_status not in ('approved', 'revoked') then raise exception using errcode = '22023', message = 'invalid_status'; end if;\n  update public.edu_result_access set status = p_status, decided_at = now(), decided_by = v_admin where user_id = p_user;\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  return public.edu_admin_list_result_access();\nend;\n$function$\n",
+            "name": "edu_admin_set_result_access",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_set_result_window(p_id smallint, p_starts date, p_ends date)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  if (p_starts is null) <> (p_ends is null) or (p_starts is not null and p_starts > p_ends) then\n    raise exception using errcode = '22023', message = 'invalid_window', hint = '시작일과 종료일을 함께, 시작일이 먼저 오게 적어 주세요.';\n  end if;\n  update public.edu_result_windows set starts_on = p_starts, ends_on = p_ends, updated_at = now() where id = p_id;\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  return public.edu_admin_list_result_access();\nend;\n$function$\n",
+            "name": "edu_admin_set_result_window",
             "config": [
                 "search_path=\"\""
             ],
@@ -5165,6 +5411,14 @@
             "security_definer": false
         },
         {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_member_list_results(p_university text, p_year integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_uid uuid := auth.uid();\nbegin\n  if v_uid is null or not (exists (select 1 from public.edu_admins where user_id = v_uid) or public.edu_result_access_open(v_uid)) then\n    raise exception using errcode = '42501', message = 'result_access_required', hint = '유료 상담 회원에게 상담 기간에만 공개됩니다.';\n  end if;\n  return coalesce((select jsonb_agg(public.edu_admission_result_record(r) - 'review_note'\n      order by r.result_year desc, r.round, r.program_name, r.unit)\n    from public.edu_admission_results r join public.edu_universities u on u.id = r.university_id\n    where r.state <> 'trashed' and (p_university is null or u.name = p_university)\n      and (p_year is null or r.result_year = p_year)), '[]'::jsonb);\nend;\n$function$\n",
+            "name": "edu_member_list_results",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
             "def": "CREATE OR REPLACE FUNCTION public.edu_notice_admin_record(n edu_notices)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n  select jsonb_build_object('id', n.id, 'title', n.title, 'body', n.body, 'is_pinned', n.is_pinned, 'state', n.state,\n                            'version', n.version, 'created_at', n.created_at, 'updated_at', n.updated_at,\n                            'published_at', n.published_at)\n$function$\n",
             "name": "edu_notice_admin_record",
             "config": [
@@ -5309,12 +5563,36 @@
             "security_definer": true
         },
         {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_request_result_access(p_name text, p_note text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_uid uuid := auth.uid(); v_name text := nullif(btrim(p_name), ''); v_note text := nullif(btrim(p_note), '');\nbegin\n  if v_uid is null then raise exception using errcode = '42501', message = 'login_required', hint = '로그인 후 신청해 주세요.'; end if;\n  if v_name is null or char_length(v_name) > 80 then raise exception using errcode = '22023', message = 'invalid_name', hint = '이름을 80자 이내로 적어 주세요.'; end if;\n  if v_note is not null and char_length(v_note) > 200 then raise exception using errcode = '22023', message = 'invalid_note', hint = '메모는 200자 이내로 적어 주세요.'; end if;\n  insert into public.edu_result_access(user_id, status, requester_name, contact_note)\n  values (v_uid, 'requested', v_name, v_note)\n  on conflict (user_id) do update\n    set requester_name = excluded.requester_name, contact_note = excluded.contact_note,\n        status = case when public.edu_result_access.status = 'approved' then 'approved' else 'requested' end,\n        requested_at = case when public.edu_result_access.status = 'approved' then public.edu_result_access.requested_at else now() end;\n  return public.edu_result_access_state();\nend;\n$function$\n",
+            "name": "edu_request_result_access",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
             "def": "CREATE OR REPLACE FUNCTION public.edu_require_keys(p_values jsonb, p_allowed text[])\n RETURNS void\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\ndeclare k text;\nbegin\n  if p_values is null or jsonb_typeof(p_values) <> 'object' then\n    raise exception using errcode = '22023', message = 'invalid_values';\n  end if;\n  for k in select jsonb_object_keys(p_values) loop\n    if k <> all (p_allowed) then raise exception using errcode = '22023', message = 'invalid_field', detail = k; end if;\n  end loop;\nend;\n$function$\n",
             "name": "edu_require_keys",
             "config": [
                 "search_path=\"\""
             ],
             "security_definer": false
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_result_access_open(p_user uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select exists (select 1 from public.edu_result_access a where a.user_id = p_user and a.status = 'approved')\n    and exists (select 1 from public.edu_result_windows w\n      where w.starts_on is not null and w.ends_on is not null\n        and (now() at time zone 'Asia/Seoul')::date between w.starts_on and w.ends_on)\n$function$\n",
+            "name": "edu_result_access_open",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_result_access_state()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_uid uuid := auth.uid(); a public.edu_result_access%rowtype;\nbegin\n  if v_uid is null then return jsonb_build_object('signed_in', false); end if;\n  select * into a from public.edu_result_access where user_id = v_uid;\n  return jsonb_build_object('signed_in', true,\n    'status', coalesce(a.status, 'none'),\n    'open', public.edu_result_access_open(v_uid),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
+            "name": "edu_result_access_state",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
         },
         {
             "def": "CREATE OR REPLACE FUNCTION public.edu_save_push_subscription(push_endpoint text, push_p256dh text, push_auth text)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare result_id uuid;\nbegin\n  if (select auth.uid()) is null then raise exception using errcode = '42501', message = 'login_required'; end if;\n  if not exists (select 1 from edu_private.push_settings where singleton and enabled) then\n    raise exception using errcode = '55000', message = 'push_not_ready';\n  end if;\n  if push_endpoint is null or length(push_endpoint) > 2000\n     or push_endpoint !~ '^https://(fcm\\.googleapis\\.com|updates\\.push\\.services\\.mozilla\\.com|[a-zA-Z0-9-]+\\.push\\.apple\\.com|[a-zA-Z0-9.-]+\\.notify\\.windows\\.com)/'\n     or push_p256dh is null or push_p256dh !~ '^[A-Za-z0-9_-]{80,100}$'\n     or push_auth is null or push_auth !~ '^[A-Za-z0-9_-]{16,32}$' then\n    raise exception using errcode = '22023', message = 'invalid_subscription';\n  end if;\n  insert into public.edu_push_subscriptions(user_id, endpoint, p256dh, auth_key)\n  values ((select auth.uid()), push_endpoint, push_p256dh, push_auth)\n  on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth_key = excluded.auth_key,\n    enabled = true, updated_at = clock_timestamp()\n  where public.edu_push_subscriptions.user_id = (select auth.uid())\n     or (public.edu_push_subscriptions.p256dh = excluded.p256dh and public.edu_push_subscriptions.auth_key = excluded.auth_key)\n  returning id into result_id;\n  if result_id is null then raise exception using errcode = '42501', message = 'subscription_conflict'; end if;\n  return result_id;\nend;$function$\n",

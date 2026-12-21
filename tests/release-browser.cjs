@@ -107,8 +107,15 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.locator('#admissionCompare').isVisible(),false);
   assert.ok((await page.locator('#admissionDetail h3').innerText()).includes('가상'));
   assert.ok(await page.locator('#admissionDetail .compare-item').count()>=1);
-  await page.waitForFunction(()=>/상담에서 확인|원장 전용/.test(document.querySelector('#admissionDetail').innerText));
-  if(!(await page.locator('#admissionDetail .result-table').count()))assert.ok((await page.locator('#admissionDetail').innerText()).includes('상담에서 확인'));
+  await page.waitForFunction(()=>/유료 상담|원장 화면/.test(document.querySelector('#admissionDetail').innerText));
+  if(!(await page.locator('#admissionDetail .result-table').count())){
+    assert.ok((await page.locator('#admissionDetail').innerText()).includes('상담 기간'));
+    if(await page.locator('#admissionDetail .access-form').count()){
+      await page.locator('#admissionDetail .access-form input').first().fill('가상 학생');
+      await page.locator('#admissionDetail .access-form button').click();
+      await page.waitForFunction(()=>document.querySelector('#admissionDetail').innerText.includes('신청을 받았어요'));
+    }
+  }
   if(process.env.EDU_DETAIL_SHOT){for(const [w,h,n] of [[390,844,'phone'],[820,1180,'ipad']]){await page.setViewportSize({width:w,height:h});await page.evaluate(()=>document.querySelector('#admissionDetail').scrollIntoView());await page.waitForTimeout(300);await page.screenshot({path:process.env.EDU_DETAIL_SHOT+'-'+n+'.png'});}await page.setViewportSize({width:1280,height:900});}
   await page.locator('#admissionDetail .detail-back').click();
   assert.equal(await page.locator('#admissionDetail').isVisible(),false);

@@ -817,3 +817,14 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
   - extra_admits = 후보순위, 정시 carryover 6·final_quota 21(대학 발표), 대학 안내 '대략적 수치' note 표기
 - 우석대(enter.woosuk.ac.kr): 대학 웹방화벽이 접속 차단 / 군산대(ipsi.kunsan.ac.kr): 접속 끊김 → 원장이 파일을 받아 주면 적재
 - 결과 표: 1240 → 1775행(공개 0)
+
+## 2026-12-21 입결 열람: 유료 상담 회원·원장 승인·상담 기간 (PR: claude/result-access)
+- DB(원장 요청): migration 20261229090000_edu_result_access.sql 운영 적용
+  - 표 edu_result_access(회원별 신청·승인 상태, 본인 행만 읽기), edu_result_windows(1 수시·2 정시 상담 기간)
+  - 함수: edu_result_access_state / edu_request_result_access(회원 신청) / edu_member_list_results(원장 또는 승인+기간 안, 전체 대학, review_note 제외) / edu_admin_list_result_access / edu_admin_set_result_access(approved·revoked) / edu_admin_set_result_window
+  - 기간은 한국 시간 날짜 기준. 기간 밖에는 승인 회원도 못 봄. anon 실행 불가. 되돌리기는 마이그레이션 머리말
+- 화면: release-access.js 신설(build-web 목록 추가)
+  - 대학 상세 '과거 입시결과'·내 목표 참고: 원장 → 회원 함수 순으로 읽고, 거절되면 상태 안내 + '유료 상담 신청' 양식
+  - 마이페이지 원장 관리(adminPanel) 끝에 '입결 열람 회원 (유료 상담)': 수시·정시 기간 저장/닫기, 신청 회원 승인·승인 취소
+- 검사: 로컬 DB 23단계(result_access_test: 신청 전·미승인·기간 밖·타인·anon 차단, 기간 안 열람, 취소 즉시 차단), 단위 52, 브라우저 5종
+- 리소스 acc29, 캐시 shell-41
