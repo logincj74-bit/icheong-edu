@@ -492,7 +492,7 @@ const sdk = require('./fixture-sdk.cjs');
     await page.getByLabel('공지 본문',{exact:true}).fill('바로 게시 본문');
     await page.getByRole('button',{name:'저장하고 게시',exact:true}).click();
     await page.getByText('공지를 저장하고 게시했습니다.',{exact:true}).waitFor();
-    await page.locator('#noticeList').getByText('바로 게시 가상 공지').waitFor();
+    await page.locator('#noticeAdminList li').filter({hasText:'바로 게시 가상 공지'}).getByText(/게시 중/).waitFor();
     page.off('dialog',acceptAll);
     for(const width of [320,390,768]){
       await page.setViewportSize({width,height:844});
