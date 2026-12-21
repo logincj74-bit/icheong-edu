@@ -762,3 +762,9 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
 ## 2026-12-21 입결 표 수시이월 칸 (원장 승인)
 - migration 20261227090000_edu_results_carryover.sql: edu_admission_results에 carryover(수시이월 인원)·final_quota(이월 반영 정시 최종 모집인원) 추가. 공식 발표값만 입력.
 - 충원 인원(extra_admits)·충원율(fill_rate)·컷(50/70)은 기존 칸 사용. 기존 행·함수 변경 없음.
+
+## 2026-12-21 전북대 입시결과 2025·2026 적재 (비공개)
+- 원문: enter.jbnu.ac.kr 수시·정시 자료실 '입시 결과 안내' 엑셀 5개(2025 학부 통합, 2026 교과·종합·정시).
+- edu_admission_results 604행 추가(draft·unconfirmed): 2025 296, 2026 308. 기존 279행 변경 없음.
+- 칸: quota(정시는 최초 A), carryover(이월 B), final_quota(A+B), applicants, competition_rate, final_cut_50/70(수시=최종등록자 학생부 등급, 2026 교과는 진로선택 미포함 / 정시=수능 환산점수), extra_admits=충원합격 순위(note에 명시), note=단과대학·충원합격 등록인원·환산점수 만점.
+- fill_rate는 원문에 없어 비움(계산 금지). 등록 1명 이하 등 비공개 칸은 NULL.
