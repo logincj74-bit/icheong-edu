@@ -801,3 +801,7 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
 - DB(원장 요청): migration 20261228090000_edu_profile_avatar.sql 운영 적용 — edu_profiles.avatar_data(text, 200,000자 이하 image data URL). 기존 own_rows RLS 그대로(본인만). 버킷·공개 URL 없음. 롤백: drop column avatar_data
 - release-profile.js: 마이페이지 맨 위(#profileTop, data-screen=my-page)와 더보기 맨 위(작게)에 사진·이름·'목표 N곳 · 모의고사 N회'·프로필 편집. 📷로 사진 고르면 기기에서 256px JPEG로 줄여 저장
 - 이름이 있으면 기존 이름 양식은 접고 '프로필 편집'을 누르면 펼쳐 이동. 리소스 prof27, 캐시 shell-39
+
+## 2026-12-21 내 목표: 내 성적 vs 작년 입결 참고
+- release-goals.js compare(): 카드마다 '참고: 내 성적과 작년 입결' — 내 최근 모의고사(국·수·영·탐1·탐2 백분위/등급)와 그 학과 최신 학년도 입결(70% 컷, 정시는 환산점수 표기, 경쟁률)을 나란히. 판정·확률·환산 계산 없음
+- 입결은 edu_admin_list_results(원장 전용)로만 읽음. 그 밖의 계정은 '작년 입결은 상담에서 확인' 안내. DB 변경 없음. 리소스 ref28, 캐시 shell-40
