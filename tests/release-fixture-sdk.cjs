@@ -55,7 +55,10 @@ module.exports=base.replace("from(name){", `from(name){
     detail:{stored_sha256:'a'.repeat(64),input_sha256:'b'.repeat(64)}}],
     conflicts:[{section:'programs',row:1,fields:['review_status','source_excerpt','file_sha256']}]}};
   }
-  if(name==='edu_public_search_briefings')return {data:{records:[],has_more:false}};
+  if(name==='edu_public_search_briefings'){const all=[
+   {id:'brief-2',week_start:'2026-12-21',title:'가상 브리핑 제2호 | 정시 학생부와 수능최저',body:'보고 기준일 2026.12.21\\n\\n[이번 주 핵심]\\n가상대학교 정시에 학생부가 반영됩니다.\\n- 수능최저 완화\\n\\n[대학별 주요 변경사항]\\n<b>강조</b> 지역인재 확대',source_links:[{url:'https://example.invalid/b2.pdf',title:'가상 원문'},{url:'javascript:alert(1)',title:'나쁜 링크'}],admission_year:2028,universities:['가상대학교']},
+   {id:'brief-1',week_start:'2026-12-14',title:'가상 브리핑 제1호 | 수시 확대',body:'[이번 주 핵심]\\n수시 모집인원이 늘었습니다.',source_links:[],admission_year:2028,universities:[]}];
+   return {data:{records:all.slice(args.p_offset,args.p_offset+args.p_limit),has_more:all.length>args.p_offset+args.p_limit}};}
   if(name==='edu_public_list_university_changes')return {data:{records:[{id:'uc1',university:'가상대학교',category:'정시',field:'수능 성적 활용지표',scope:null,before_value:'표준점수',after_value:'<b>백분위</b>',source_page:'3',announced_on:'2026-04-30',note:null,source:{source_url:'javascript:alert(1)'}}]}};
   if(name==='edu_public_list_mbti')return window.contentMissing?{error:{code:'PGRST202'}}:{data:{records:[{id:'test-mbti',kind:args.p_kind,slug:args.p_kind==='type'?'INTJ':'intro',title:'가상 콘텐츠 · 자동 검사 전용',audience:'public',sort_order:1,updated_at:'2026-12-13'}],has_more:false}};
   if(name==='edu_public_get_mbti')return {data:{record:{id:'test-mbti',title:'가상 콘텐츠 · 자동 검사 전용',kind:args.p_kind,slug:args.p_slug,content:{format:'text',body:'<script>window.injected=true</script>\\n둘째 문단',subjects:{국어:'가상 과목 전략'},coaching:[{title:'시간관리',body:'가상 시간관리 설명'}]},updated_at:'2026-12-13'}}};

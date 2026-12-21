@@ -245,3 +245,52 @@ header { padding-block: 16px; }
 .calendar-planned { margin: .8rem 0; }
 .calendar-planned ul { margin: .3rem 0 .5rem; padding-left: 1.1rem; }
 .calendar-planned li { word-break: keep-all; margin: .2rem 0; }
+/* 입시 주간 브리핑 매거진 */
+.brief-mag{display:grid;gap:12px}
+.brief-intro{margin:0;font-size:1.02rem;color:#1b6550;font-weight:700;word-break:keep-all}
+.brief-search{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
+.brief-search input{margin:0;min-height:48px}
+.brief-search button{margin:0;min-height:48px;white-space:nowrap}
+.brief-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.brief-chip{flex:0 0 auto;margin:0;min-height:44px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#193c35;font-size:.9rem}
+.brief-chip[aria-pressed=true]{background:#1b6550;color:#fff;border-color:#1b6550}
+.brief-chip:disabled{opacity:.45}
+.brief-status{margin:0}
+.brief-card{border:1px solid var(--line);border-radius:18px;background:#fff;padding:4px 4px 10px;overflow-wrap:anywhere}
+.brief-card.open{border-color:#6f9c8a;box-shadow:0 4px 18px #19372c12}
+.brief-feature{background:linear-gradient(135deg,#e3f1ea,#f7fbf9);border-color:#9fc4b4}
+.brief-card-head{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;margin:0;padding:14px 14px 6px;background:transparent;color:inherit;border:0;text-align:left;cursor:pointer;min-height:44px}
+.brief-badge{font-size:.75rem;font-weight:800;color:#fff;background:#1b6550;border-radius:999px;padding:2px 10px}
+.brief-meta{font-size:.84rem;color:var(--muted)}
+.brief-title{font-size:1.08rem;line-height:1.45;word-break:keep-all}
+.brief-feature .brief-title{font-size:clamp(1.15rem,3.2vw,1.45rem)}
+.brief-card-summary{font-size:.93rem;color:#2c4d45;word-break:keep-all}
+.brief-tags{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px}
+.brief-tag{font-size:.78rem;color:#0f4a37;background:#e3f1ea;border-radius:999px;padding:2px 9px}
+.brief-detail{padding:4px 14px}
+.brief-body h4.brief-section{margin:1.1rem 0 .3rem;font-size:1rem;color:#1b6550;border-left:4px solid #1b6550;padding-left:8px}
+.brief-body p{margin:.3rem 0;word-break:keep-all}
+.brief-list{margin:.2rem 0 .4rem;padding-left:1.2rem}
+.brief-sources{margin-top:12px;display:flex;flex-direction:column;gap:2px}
+.brief-sources h4{margin:0 0 4px}
+.brief-actions{display:flex;flex-wrap:wrap;gap:8px;padding:8px 14px 0}
+.brief-actions button{margin:0;min-height:44px;padding:6px 10px;font-size:.9rem;flex:1 1 0;min-width:0;white-space:nowrap}
+.brief-share{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding-top:6px}
+.brief-share a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.brief-share input{flex:1 1 100%;margin:0}
+.brief-list-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.brief-list-head h3{margin:8px 0 0}
+.brief-sort{margin:0;min-height:40px}
+.brief-cards{display:grid;gap:10px}
+.brief-archive-year{border-top:1px solid var(--line);padding:6px 0}
+.brief-archive-year summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.brief-archive-month{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.brief-reader{padding-bottom:12px;overflow-wrap:anywhere}
+.brief-reader>button{margin:0 0 10px;min-height:44px}
+.brief-summary{background:#e3f1ea;border-radius:14px;padding:10px 14px;margin:8px 0}
+.brief-summary p{margin:.2rem 0 0}
+.brief-reader .brief-tags,.brief-reader .brief-actions{padding-left:0;padding-right:0}
+@media(min-width:900px){.brief-cards{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.brief-card.open{grid-column:1/-1}}
+@media(max-width:520px){.brief-search{grid-template-columns:1fr 1fr}.brief-search input{grid-column:1/-1}}
+#briefingPrint{display:none}
+@media print{body.briefing-printing>*:not(#briefingPrint){display:none!important}body.briefing-printing #briefingPrint{display:block!important;color:#000;font-size:11pt;line-height:1.6}#briefingPrint h1{font-size:16pt;margin:4pt 0}#briefingPrint h2{font-size:12pt;margin:12pt 0 4pt;border-bottom:1px solid #999}#briefingPrint h4{font-size:11pt;margin:8pt 0 2pt;break-after:avoid}#briefingPrint p,#briefingPrint li{orphans:2;widows:2;word-break:keep-all;overflow-wrap:anywhere}.brief-print-brand{font-weight:700;color:#1b6550}.brief-print-foot{margin-top:14pt;font-size:9pt;color:#444}@page{size:A4 portrait;margin:15mm}}
