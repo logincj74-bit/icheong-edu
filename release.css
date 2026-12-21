@@ -242,3 +242,6 @@ header { padding-block: 16px; }
 .calendar-timeline li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; }
 .calendar-timeline button { min-height: 40px; padding: .35rem .7rem; font-size: .95rem; text-align: left; }
 .calendar-timeline small { color: var(--muted, #4b5563); word-break: keep-all; }
+.calendar-planned { margin: .8rem 0; }
+.calendar-planned ul { margin: .3rem 0 .5rem; padding-left: 1.1rem; }
+.calendar-planned li { word-break: keep-all; margin: .2rem 0; }
