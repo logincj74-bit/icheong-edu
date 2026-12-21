@@ -709,3 +709,15 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
 ## 2026-12-14 네이티브 인증 1단계 화면
 
 기존 허용 웹 주소로 메일 복귀 고정·별도 네이티브 세션 키·local/others/global 안내와 버튼·재개 시 서버 확인. 앱 서명 SHA256/Apple Team ID는 미발급으로 실제 App Links 활성화는 보류. 운영 설정·도메인 변경 없음. docs/release/NATIVE_AUTH_UI_HANDOFF.md에 DNS 값·2단계 전제·검사·롤백 기록. 최종 통합·배포는 일반 ChatGPT 담당.
+
+## 2026-12-21 · 입시 주간 브리핑 2단계 (보관함·주제 태그·새 브리핑 알림) — 원장 승인
+- DB: `supabase/migrations/20261224090000_edu_briefing_bookmarks_push.sql` 운영 적용(되돌리기 SQL은 파일 머리글)
+  - `edu_briefing_bookmarks`(RLS 본인만, 공개 브리핑만 저장) / `edu_briefings.topics` + `edu_admin_set_briefing_topics`(관리자, 12개 주제만)
+  - 공개 조회·레코드 함수에 `topics` 키 추가(기존 키 유지)
+  - 웹 푸시(청라앱 방식): pg_net 켬, `edu_private.push_settings/push_notified/push_deliveries`, `edu_push_subscriptions`(RPC 전용),
+    트리거 `edu_briefing_push_enqueue` — 브리핑이 **처음 공개될 때 1회만** 대기열 등록 후 서버 함수 호출. 제1·2호는 알림 제외로 표시
+  - pg_cron 미사용: 실패 발송은 다음 공개 때 재시도되지 않음(필요 시 별도 승인)
+- 서버 함수 `edu-push`(verify_jwt=false, 자체 인증): webhook 비밀값 → 발송 / 관리자 `setup` → VAPID 키 생성·켜기 / `test` → 내 기기 시험
+- 화면(brief16, shell-28): ☆ 보관하기, ★ 내 보관함 필터, 마이페이지 '관심 브리핑 보관함', '내 목표대학 소식' 표시(edu_favorites),
+  메뉴·홈 '새 N' 배지(기기에 마지막 본 주 저장), 🔔 알림 켜기/끄기·시험 알림, 관리자 '알림 서버 켜기', sw.js push/notificationclick(?b=<id>#briefings)
+- 남은 일: 원장이 앱에서 '알림 서버 켜기' 1회 클릭(키 생성) → 휴대폰에서 알림 켜기·시험 알림 확인. 아이폰은 iOS 16.4+ 홈 화면 설치 앱만 가능

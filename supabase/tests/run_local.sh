@@ -138,5 +138,8 @@ psql_q < "$here/program_tracks_test.sql"
 psql_q < "$root/rollback/20261220_program_tracks_rollback.sql"
 psql_q -At -c "select to_regprocedure('public.edu_program_track(text,text,text,text)') is null" | grep -qx t \
   && echo "OK: 계열 되돌리기" || { echo "FAIL: 계열 되돌리기"; exit 1; }
+echo "== 21. 브리핑 보관함·주제·웹 푸시"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/briefing_push_test.sql"
 dropdb "$db"
 echo "== 모든 테스트 통과"

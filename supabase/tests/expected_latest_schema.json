@@ -780,6 +780,14 @@
                     "identity": null,
                     "not_null": true,
                     "generated": null
+                },
+                {
+                    "name": "topics",
+                    "type": "text[]",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
                 }
             ],
             "indexes": [
@@ -805,7 +813,12 @@
                     "with_check": null
                 }
             ],
-            "triggers": null,
+            "triggers": [
+                {
+                    "def": "CREATE TRIGGER edu_briefing_push_enqueue AFTER INSERT OR UPDATE OF published ON public.edu_briefings FOR EACH ROW EXECUTE FUNCTION edu_private.enqueue_briefing_push()",
+                    "name": "edu_briefing_push_enqueue"
+                }
+            ],
             "rls_forced": false,
             "constraints": [
                 {
@@ -822,6 +835,11 @@
                     "def": "PRIMARY KEY (id)",
                     "name": "edu_briefings_pkey",
                     "type": "p"
+                },
+                {
+                    "def": "CHECK (((topics IS NULL) OR (cardinality(topics) <= 12)))",
+                    "name": "edu_briefings_topics_check",
+                    "type": "c"
                 },
                 {
                     "def": "CHECK ((NOT (published AND (trashed_at IS NOT NULL))))",
@@ -3627,6 +3645,218 @@
             "rls_enabled": true,
             "column_grants": null
         },
+        "edu_briefing_bookmarks": {
+            "owner": "postgres",
+            "grants": {
+                "service_role": [
+                    "DELETE",
+                    "INSERT",
+                    "REFERENCES",
+                    "SELECT",
+                    "TRIGGER",
+                    "TRUNCATE",
+                    "UPDATE"
+                ],
+                "authenticated": [
+                    "DELETE",
+                    "INSERT",
+                    "SELECT"
+                ]
+            },
+            "columns": [
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "briefing_id",
+                    "type": "uuid",
+                    "default": null,
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                }
+            ],
+            "indexes": [
+                {
+                    "def": "CREATE UNIQUE INDEX edu_briefing_bookmarks_pkey ON public.edu_briefing_bookmarks USING btree (user_id, briefing_id)",
+                    "name": "edu_briefing_bookmarks_pkey"
+                }
+            ],
+            "policies": [
+                {
+                    "cmd": "DELETE",
+                    "name": "edu_briefing_bookmarks_own_delete",
+                    "roles": [
+                        "authenticated"
+                    ],
+                    "using": "(user_id = ( SELECT auth.uid() AS uid))",
+                    "permissive": "PERMISSIVE",
+                    "with_check": null
+                },
+                {
+                    "cmd": "INSERT",
+                    "name": "edu_briefing_bookmarks_own_insert",
+                    "roles": [
+                        "authenticated"
+                    ],
+                    "using": null,
+                    "permissive": "PERMISSIVE",
+                    "with_check": "((user_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1\n   FROM edu_briefings b\n  WHERE ((b.id = edu_briefing_bookmarks.briefing_id) AND b.published))))"
+                },
+                {
+                    "cmd": "SELECT",
+                    "name": "edu_briefing_bookmarks_own_select",
+                    "roles": [
+                        "authenticated"
+                    ],
+                    "using": "(user_id = ( SELECT auth.uid() AS uid))",
+                    "permissive": "PERMISSIVE",
+                    "with_check": null
+                }
+            ],
+            "triggers": null,
+            "rls_forced": false,
+            "constraints": [
+                {
+                    "def": "FOREIGN KEY (briefing_id) REFERENCES edu_briefings(id) ON DELETE CASCADE",
+                    "name": "edu_briefing_bookmarks_briefing_id_fkey",
+                    "type": "f"
+                },
+                {
+                    "def": "PRIMARY KEY (user_id, briefing_id)",
+                    "name": "edu_briefing_bookmarks_pkey",
+                    "type": "p"
+                },
+                {
+                    "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+                    "name": "edu_briefing_bookmarks_user_id_fkey",
+                    "type": "f"
+                }
+            ],
+            "rls_enabled": true,
+            "column_grants": null
+        },
+        "edu_push_subscriptions": {
+            "owner": "postgres",
+            "grants": {
+                "service_role": [
+                    "DELETE",
+                    "INSERT",
+                    "REFERENCES",
+                    "SELECT",
+                    "TRIGGER",
+                    "TRUNCATE",
+                    "UPDATE"
+                ]
+            },
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "endpoint",
+                    "type": "text",
+                    "default": null,
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "p256dh",
+                    "type": "text",
+                    "default": null,
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "auth_key",
+                    "type": "text",
+                    "default": null,
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "enabled",
+                    "type": "boolean",
+                    "default": "true",
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "default": "clock_timestamp()",
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                }
+            ],
+            "indexes": [
+                {
+                    "def": "CREATE UNIQUE INDEX edu_push_subscriptions_endpoint_key ON public.edu_push_subscriptions USING btree (endpoint)",
+                    "name": "edu_push_subscriptions_endpoint_key"
+                },
+                {
+                    "def": "CREATE UNIQUE INDEX edu_push_subscriptions_pkey ON public.edu_push_subscriptions USING btree (id)",
+                    "name": "edu_push_subscriptions_pkey"
+                },
+                {
+                    "def": "CREATE INDEX edu_push_subscriptions_user ON public.edu_push_subscriptions USING btree (user_id) WHERE enabled",
+                    "name": "edu_push_subscriptions_user"
+                }
+            ],
+            "policies": null,
+            "triggers": null,
+            "rls_forced": false,
+            "constraints": [
+                {
+                    "def": "UNIQUE (endpoint)",
+                    "name": "edu_push_subscriptions_endpoint_key",
+                    "type": "u"
+                },
+                {
+                    "def": "PRIMARY KEY (id)",
+                    "name": "edu_push_subscriptions_pkey",
+                    "type": "p"
+                },
+                {
+                    "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+                    "name": "edu_push_subscriptions_user_id_fkey",
+                    "type": "f"
+                }
+            ],
+            "rls_enabled": true,
+            "column_grants": null
+        },
         "edu_university_changes": {
             "owner": "postgres",
             "grants": {
@@ -4608,6 +4838,14 @@
             "security_definer": true
         },
         {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_set_briefing_topics(p_id uuid, p_topics text[])\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare b public.edu_briefings%rowtype; t text[];\nbegin\n  perform public.edu_admin_require();\n  select coalesce(array_agg(distinct x order by x), '{}') into t from unnest(coalesce(p_topics, '{}')) x;\n  if exists (select 1 from unnest(t) x where x not in ('수시','정시','학생부교과','학생부종합','논술','수능최저',\n      '지역인재','지역의사','의약학계열','모집인원','입시제도 변경','입시 일정')) then\n    raise exception using errcode = '22023', message = 'invalid_topic';\n  end if;\n  update public.edu_briefings set topics = nullif(t, '{}'), updated_at = now() where id = p_id returning * into b;\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  return jsonb_build_object('status', 'ok', 'record', public.edu_briefing_record(b));\nend;$function$\n",
+            "name": "edu_admin_set_briefing_topics",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
             "def": "CREATE OR REPLACE FUNCTION public.edu_admin_set_csat_groups(p_items jsonb, p_dry_run boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  it jsonb; n integer; v_id uuid; v_round text; v_cur text; v_group text;\n  v_errors jsonb := '[]'; v_set integer := 0; v_same integer := 0; v_status text;\nbegin\n  perform public.edu_admin_require();\n  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) > 3000 then\n    raise exception using errcode = '22023', message = 'invalid_payload', hint = '배열, 3000행 이하';\n  end if;\n  begin\n    for it, n in select value, ordinality from jsonb_array_elements(p_items) with ordinality loop\n      begin\n        v_group := nullif(btrim(it->>'csat_group'), '');\n        if v_group is not null and v_group not in ('ga', 'na', 'da') then\n          raise exception using errcode = '22023', message = 'invalid_csat_group', detail = v_group;\n        end if;\n        select pr.id, pr.round, pr.csat_group into v_id, v_round, v_cur\n          from public.edu_admission_programs pr join public.edu_universities u on u.id = pr.university_id\n          where u.name = btrim(it->>'university') and pr.admission_year = (it->>'admission_year')::integer\n            and coalesce(pr.campus, '') = coalesce(nullif(btrim(it->>'campus'), ''), '') and pr.unit = btrim(it->>'unit')\n            and pr.program_name = btrim(it->>'program_name') and pr.doc_stage = it->>'doc_stage' and pr.state <> 'trashed';\n        if v_id is null then raise exception using errcode = '23503', message = 'program_not_found'; end if;\n        if v_group is not null and v_round <> 'jeongsi' then\n          raise exception using errcode = '22023', message = 'csat_group_requires_jeongsi';\n        end if;\n        if v_cur is not distinct from v_group then v_same := v_same + 1;\n        else update public.edu_admission_programs set csat_group = v_group where id = v_id; v_set := v_set + 1; end if;\n      exception when others then\n        v_errors := v_errors || jsonb_build_object('row', n, 'code', sqlstate, 'message', sqlerrm);\n      end;\n      v_id := null;\n    end loop;\n    if jsonb_array_length(v_errors) > 0 or coalesce(p_dry_run, true) then\n      raise exception using errcode = 'P0001', message = 'edu_import_rollback';\n    end if;\n  exception when sqlstate 'P0001' then\n    if sqlerrm <> 'edu_import_rollback' then raise; end if;\n  end;\n  v_status := case when jsonb_array_length(v_errors) > 0 then 'invalid' when coalesce(p_dry_run, true) then 'dry_run' else 'ok' end;\n  return jsonb_build_object('status', v_status, 'applied', v_status = 'ok',\n    'counts', jsonb_build_object('set', v_set, 'unchanged', v_same), 'errors', v_errors);\nend;\n$function$\n",
             "name": "edu_admin_set_csat_groups",
             "config": [
@@ -4696,12 +4934,20 @@
             "security_definer": true
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_briefing_record(b edu_briefings)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n  select jsonb_build_object('id', b.id, 'week_start', b.week_start, 'title', b.title, 'body', b.body,\n    'source_links', b.source_links, 'admission_year', b.admission_year, 'universities', to_jsonb(b.universities),\n    'published', b.published, 'trashed_at', b.trashed_at, 'origin', b.origin, 'version', b.version,\n    'created_at', b.created_at, 'updated_at', b.updated_at)\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_briefing_record(b edu_briefings)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n  select jsonb_build_object('id', b.id, 'week_start', b.week_start, 'title', b.title, 'body', b.body,\n    'source_links', b.source_links, 'admission_year', b.admission_year, 'universities', to_jsonb(b.universities),\n    'published', b.published, 'trashed_at', b.trashed_at, 'origin', b.origin, 'version', b.version,\n    'created_at', b.created_at, 'updated_at', b.updated_at, 'topics', to_jsonb(coalesce(b.topics, '{}')))\n$function$\n",
             "name": "edu_briefing_record",
             "config": [
                 "search_path=\"\""
             ],
             "security_definer": false
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_claim_push_deliveries()\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare item record; batch jsonb := '[]'::jsonb;\nbegin\n  for item in\n    select d.id as delivery_id, b.id as briefing_id, b.title, b.published, b.trashed_at,\n           s.id as subscription_id, s.endpoint, s.p256dh, s.auth_key, s.enabled\n    from edu_private.push_deliveries d\n    join public.edu_briefings b on b.id = d.briefing_id\n    join public.edu_push_subscriptions s on s.id = d.subscription_id\n    where d.attempts < 3 and ((d.state in ('pending','failed') and d.next_attempt_at <= clock_timestamp())\n       or (d.state = 'processing' and d.last_attempt_at < clock_timestamp() - interval '2 minutes'))\n    order by d.created_at, d.id limit 20 for update of d skip locked\n  loop\n    if not item.enabled or not item.published or item.trashed_at is not null then\n      update edu_private.push_deliveries set state = 'cancelled', finished_at = clock_timestamp() where id = item.delivery_id;\n      continue;\n    end if;\n    update edu_private.push_deliveries set state = 'processing', attempts = attempts + 1, last_attempt_at = clock_timestamp()\n    where id = item.delivery_id;\n    batch := batch || jsonb_build_array(jsonb_build_object('delivery_id', item.delivery_id, 'briefing_id', item.briefing_id,\n      'title', item.title, 'endpoint', item.endpoint, 'p256dh', item.p256dh, 'auth_key', item.auth_key));\n  end loop;\n  return batch;\nend;$function$\n",
+            "name": "edu_claim_push_deliveries",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
         },
         {
             "def": "CREATE OR REPLACE FUNCTION public.edu_curriculum_label(p text)\n RETURNS text\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\n  select case p when 'integrated' then '통합형 수능' when 'selective' then '선택형 수능' else p end\n$function$\n",
@@ -4710,6 +4956,22 @@
                 "search_path=\"\""
             ],
             "security_definer": false
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_disable_push_subscription(push_endpoint text)\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  update public.edu_push_subscriptions set enabled = false, updated_at = clock_timestamp()\n  where user_id = (select auth.uid()) and endpoint = push_endpoint\n$function$\n",
+            "name": "edu_disable_push_subscription",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_finish_push_delivery(delivery bigint, response_status integer)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare sub uuid;\nbegin\n  update edu_private.push_deliveries set\n    state = case when response_status between 200 and 299 then 'sent' when response_status in (404, 410) then 'cancelled' else 'failed' end,\n    http_status = response_status,\n    finished_at = case when response_status between 200 and 299 or response_status in (404, 410) then clock_timestamp() end,\n    next_attempt_at = clock_timestamp() + interval '1 minute'\n  where id = delivery and state = 'processing' returning subscription_id into sub;\n  if response_status in (404, 410) and sub is not null then\n    update public.edu_push_subscriptions set enabled = false where id = sub;\n  end if;\nend;$function$\n",
+            "name": "edu_finish_push_delivery",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
         },
         {
             "def": "CREATE OR REPLACE FUNCTION public.edu_import_row(p_row jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\nbegin\n  if jsonb_typeof(p_row) is distinct from 'object' then raise exception using errcode = '22023', message = 'invalid_row'; end if;\n  return (select coalesce(jsonb_object_agg(e.key, case when e.value = '\"\"'::jsonb then 'null'::jsonb else e.value end), '{}')\n          from jsonb_each(p_row) e);\nend;\n$function$\n",
@@ -4730,6 +4992,14 @@
         {
             "def": "CREATE OR REPLACE FUNCTION public.edu_ingest_briefing_draft(p_payload jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  b   public.edu_briefings%rowtype;\n  v_u text[];\nbegin\n  perform public.edu_briefing_check(p_payload);\n  v_u := coalesce((select array_agg(btrim(x)) from jsonb_array_elements_text(\n           case when jsonb_typeof(p_payload->'universities') = 'array' then p_payload->'universities' else '[]' end) x), '{}');\n  perform pg_advisory_xact_lock(hashtext('edu_briefings'), hashtext(p_payload->>'week_start'));\n  select * into b from public.edu_briefings where week_start = (p_payload->>'week_start')::date for update;\n  if not found then\n    insert into public.edu_briefings(week_start, title, body, source_links, admission_year, universities, published, origin)\n      values ((p_payload->>'week_start')::date, btrim(p_payload->>'title'), p_payload->>'body',\n              coalesce(p_payload->'source_links', '[]'), (p_payload->>'admission_year')::integer, v_u, false, 'automation')\n      returning * into b;\n    return jsonb_build_object('status', 'created', 'id', b.id, 'version', b.version);\n  end if;\n  if b.origin <> 'automation' or b.published or b.trashed_at is not null then\n    return jsonb_build_object('status', 'locked', 'id', b.id, 'version', b.version);\n  end if;\n  if b.title = btrim(p_payload->>'title') and b.body = p_payload->>'body'\n     and b.source_links = coalesce(p_payload->'source_links', '[]')\n     and b.admission_year is not distinct from (p_payload->>'admission_year')::integer and b.universities = v_u then\n    return jsonb_build_object('status', 'unchanged', 'id', b.id, 'version', b.version);\n  end if;\n  update public.edu_briefings set title = btrim(p_payload->>'title'), body = p_payload->>'body',\n    source_links = coalesce(p_payload->'source_links', '[]'), admission_year = (p_payload->>'admission_year')::integer,\n    universities = v_u, version = version + 1, updated_at = now()\n  where id = b.id returning * into b;\n  return jsonb_build_object('status', 'updated', 'id', b.id, 'version', b.version);\nend;\n$function$\n",
             "name": "edu_ingest_briefing_draft",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_initialize_web_push(vapid_public text, vapid_private text, vapid_subject text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  if vapid_public is null or vapid_public !~ '^[A-Za-z0-9_-]{87}$' or vapid_private is null or vapid_private !~ '^[A-Za-z0-9_-]{43}$'\n     or vapid_subject is distinct from 'https://logincj74-bit.github.io/icheong-edu/' then\n    raise exception using errcode = '22023', message = 'invalid_vapid';\n  end if;\n  update edu_private.push_settings set public_key = coalesce(public_key, vapid_public),\n    private_key = coalesce(private_key, vapid_private), subject = coalesce(subject, vapid_subject), enabled = true\n  where singleton;\n  return jsonb_build_object('enabled', true, 'public_key', (select public_key from edu_private.push_settings where singleton));\nend;$function$\n",
+            "name": "edu_initialize_web_push",
             "config": [
                 "search_path=\"\""
             ],
@@ -4912,8 +5182,40 @@
             "security_definer": true
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_public_search_briefings(p_query text, p_admission_year integer, p_university text, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 10), 1), 20);\n  v_q     text := nullif(btrim(coalesce(p_query, '')), '');\n  v_u     text := nullif(btrim(coalesce(p_university, '')), '');\n  v_rows  jsonb;\nbegin\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by b.week_start desc, b.id) ord,\n      jsonb_build_object('id', b.id, 'week_start', b.week_start, 'title', b.title, 'body', b.body,\n        'source_links', b.source_links, 'admission_year', b.admission_year,\n        'universities', to_jsonb(b.universities), 'updated_at', b.updated_at) r\n    from public.edu_briefings b\n    where b.published\n      and (p_admission_year is null or b.admission_year = p_admission_year)\n      and (v_u is null or v_u = any (b.universities))\n      and (v_q is null or strpos(lower(b.title || ' ' || b.body), lower(v_q)) > 0)\n    order by b.week_start desc, b.id\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_public_search_briefings(p_query text, p_admission_year integer, p_university text, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 10), 1), 20);\n  v_q     text := nullif(btrim(coalesce(p_query, '')), '');\n  v_u     text := nullif(btrim(coalesce(p_university, '')), '');\n  v_rows  jsonb;\nbegin\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by b.week_start desc, b.id) ord,\n      jsonb_build_object('id', b.id, 'week_start', b.week_start, 'title', b.title, 'body', b.body,\n        'source_links', b.source_links, 'admission_year', b.admission_year,\n        'universities', to_jsonb(b.universities), 'updated_at', b.updated_at,\n        'topics', to_jsonb(coalesce(b.topics, '{}'))) r\n    from public.edu_briefings b\n    where b.published\n      and (p_admission_year is null or b.admission_year = p_admission_year)\n      and (v_u is null or v_u = any (b.universities))\n      and (v_q is null or strpos(lower(b.title || ' ' || b.body), lower(v_q)) > 0)\n    order by b.week_start desc, b.id\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;$function$\n",
             "name": "edu_public_search_briefings",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_push_config()\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select jsonb_build_object('enabled', s.enabled, 'public_key', case when s.enabled then s.public_key end)\n  from edu_private.push_settings s where singleton\n$function$\n",
+            "name": "edu_push_config",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_push_device_status(push_endpoint text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select exists (select 1 from public.edu_push_subscriptions\n    where user_id = (select auth.uid()) and endpoint = push_endpoint and enabled)\n$function$\n",
+            "name": "edu_push_device_status",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_push_server_config()\n RETURNS jsonb\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select to_jsonb(s) from edu_private.push_settings s where singleton\n$function$\n",
+            "name": "edu_push_server_config",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_push_user_subscriptions(p_user uuid)\n RETURNS jsonb\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select coalesce(jsonb_agg(jsonb_build_object('endpoint', endpoint, 'p256dh', p256dh, 'auth_key', auth_key)), '[]')\n  from public.edu_push_subscriptions where user_id = p_user and enabled\n$function$\n",
+            "name": "edu_push_user_subscriptions",
             "config": [
                 "search_path=\"\""
             ],
@@ -4926,6 +5228,14 @@
                 "search_path=\"\""
             ],
             "security_definer": false
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_save_push_subscription(push_endpoint text, push_p256dh text, push_auth text)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare result_id uuid;\nbegin\n  if (select auth.uid()) is null then raise exception using errcode = '42501', message = 'login_required'; end if;\n  if not exists (select 1 from edu_private.push_settings where singleton and enabled) then\n    raise exception using errcode = '55000', message = 'push_not_ready';\n  end if;\n  if push_endpoint is null or length(push_endpoint) > 2000\n     or push_endpoint !~ '^https://(fcm\\.googleapis\\.com|updates\\.push\\.services\\.mozilla\\.com|[a-zA-Z0-9-]+\\.push\\.apple\\.com|[a-zA-Z0-9.-]+\\.notify\\.windows\\.com)/'\n     or push_p256dh is null or push_p256dh !~ '^[A-Za-z0-9_-]{80,100}$'\n     or push_auth is null or push_auth !~ '^[A-Za-z0-9_-]{16,32}$' then\n    raise exception using errcode = '22023', message = 'invalid_subscription';\n  end if;\n  insert into public.edu_push_subscriptions(user_id, endpoint, p256dh, auth_key)\n  values ((select auth.uid()), push_endpoint, push_p256dh, push_auth)\n  on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth_key = excluded.auth_key,\n    enabled = true, updated_at = clock_timestamp()\n  where public.edu_push_subscriptions.user_id = (select auth.uid())\n     or (public.edu_push_subscriptions.p256dh = excluded.p256dh and public.edu_push_subscriptions.auth_key = excluded.auth_key)\n  returning id into result_id;\n  if result_id is null then raise exception using errcode = '42501', message = 'subscription_conflict'; end if;\n  return result_id;\nend;$function$\n",
+            "name": "edu_save_push_subscription",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
         },
         {
             "def": "CREATE OR REPLACE FUNCTION public.edu_score_goals_touch()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nbegin\n  new.updated_at := now();\n  return new;\nend;\n$function$\n",
@@ -5033,6 +5343,7 @@
         }
     ],
     "extensions": [
+        "pgcrypto 1.3",
         "plpgsql 1.0"
     ],
     "missing_tables": null,

@@ -8,6 +8,12 @@ const program={
  changes:[{field:'수능최저',before_value:'가상 변경 전',after_value:'가상 변경 후',source:{source_url:'https://example.invalid/source'}}]
 };
 module.exports=base.replace("from(name){", `from(name){
+  if(name==='edu_briefing_bookmarks'){window.fixtureBookmarks??=new Set();const B=window.fixtureBookmarks;
+   const done=v=>({then:(f,r)=>Promise.resolve(v).then(f,r)});
+   return {select:()=>done({data:[...B].map(briefing_id=>({briefing_id})),error:null}),
+    insert:row=>{B.add(row.briefing_id);return done({error:null});},
+    delete:()=>{const q={eq:(c,v)=>{if(c==='briefing_id')B.delete(v);return q;},then:(f,r)=>Promise.resolve({error:null}).then(f,r)};return q;}};
+  }
   if(name==='edu_admission_sources')return {select:column=>{
    if(column!=='supersede_relation')throw Error('unexpected probe query');
    return {limit:()=>({error:window.admissionsLegacy?{code:'42703'}:null})};
@@ -15,6 +21,7 @@ module.exports=base.replace("from(name){", `from(name){
 `).replace("async rpc(name, args = {}) {",`async rpc(name, args = {}) {
   window.releaseCalls??=[];
   if(name.startsWith('edu_public_')||name.startsWith('edu_admin_save_')||name==='edu_admin_list_mbti')window.releaseCalls.push({name,args});
+  if(name==='edu_push_config')return {data:{enabled:false,public_key:null},error:null};
   if(name==='edu_public_list_universities')return {data:{records:[{id:'test-university',name:'가상대학교',region:'전북',homepage_url:null,admission_url:null}],has_more:false}};
   const program=${JSON.stringify(program)};
   if(name==='edu_public_list_programs'){
