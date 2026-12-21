@@ -141,5 +141,8 @@ psql_q -At -c "select to_regprocedure('public.edu_program_track(text,text,text,t
 echo "== 21. 브리핑 보관함·주제·웹 푸시"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/briefing_push_test.sql"
+echo "== 22. 관리 휴지통 영구 삭제(브리핑·전형)"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/purge_test.sql"
 dropdb "$db"
 echo "== 모든 테스트 통과"

@@ -732,3 +732,10 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
 - 화면: 원장 공지 관리 패널을 마이페이지 → **공지 화면**으로 옮김. 휴지통 목록에 '영구 삭제'(확인 2회), '휴지통 비우기'(확인 2회), 작성 화면에 '저장하고 게시'
 - 관심 브리핑 보관함 상자가 공지 화면에 잘못 보이던 문제 수정(마이페이지 메뉴 아래, data-screen=my-page)
 - 리소스 notice18, notices.js notices2, 캐시 shell-30
+
+## 2026-12-21 · 관리 화면 휴지통 영구삭제: 주간 브리핑·입시 전형 (원장 요청)
+- DB: `20261226090000_edu_admin_purge_briefing_program.sql` 운영 적용 — `edu_admin_purge_briefing`, `edu_admin_empty_briefing_trash`, `edu_admin_purge_program`, `edu_admin_empty_program_trash`
+  - 휴지통 자료만. 전형은 회원 목표 대학(edu_favorites.program_id)이 가리키면 지우지 않음(program_in_use, 비우기는 kept 수 반환)
+  - 브리핑 삭제 시 보관함·알림 기록 cascade, 전형 삭제 시 그 전형의 변경 기록 cascade. 되돌리기 = 함수 drop(삭제 자료 복구 불가)
+- 화면(release-admin.js): 휴지통 상태에서 브리핑·전형 '영구삭제'(확인 2회), '휴지통 비우기'(확인 2회). 리소스 purge19, 캐시 shell-31
+- 로컬 DB 22단계(purge_test.sql) 통과
