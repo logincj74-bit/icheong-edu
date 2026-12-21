@@ -331,3 +331,6 @@ header { padding-block: 16px; }
 .more-note{margin:0 0 12px;color:var(--muted)}
 .more-grid .menu-card,.more-grid .menu-toggle{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:12px;row-gap:0;align-items:center;padding:12px 16px;min-height:56px;text-align:left}.more-grid .menu-card svg,.more-grid .menu-toggle svg{grid-row:span 2;width:24px;height:24px}
 .more-grid .menu-card.menu-expand{display:block;padding:0;min-height:0}.more-grid .menu-expand .menu-toggle{width:100%;border:0;background:none;font:inherit;color:inherit}.more-grid .menu-sublist{margin:0 16px 12px 56px}
+.field-hidden{display:none!important}
+#admissions .admission-search-top{grid-template-columns:minmax(0,1fr)}
+.admission-tabs{justify-content:flex-end;flex-wrap:wrap;gap:6px 14px;margin:0 0 .6rem}.admission-tab{flex:none;min-height:40px;border:0;background:none;color:var(--accent);text-decoration:underline;padding:0 4px;font-size:.92rem}.admission-tab[aria-selected="true"]{display:none}

@@ -38,7 +38,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.evaluate(()=>{location.hash='#compare-universities';});
   await page.waitForSelector('#admissionCompare');
   assert.equal(await page.locator('#admissionFilters').isVisible(),false);
-  await page.locator('.admission-tab',{hasText:'대학·전형 검색'}).click();
+  await page.locator('.admission-tab',{hasText:'← 검색으로'}).click();
   assert(await page.locator('#admissionFilters').isVisible());
   await page.locator('.edu-nav a[href="#home"]').click();
   await page.evaluate(()=>window.EduShell.go('admissions'));
@@ -56,10 +56,10 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
   assert.equal(await page.locator('#admissionUniversity').inputValue(),'test-university');
   await page.locator('#admissionUniversity').selectOption('');
-  const icon=page.locator('#admissionFilters label:has(#universitySearch) .search-icon-button');
-  assert.equal(await icon.getAttribute('aria-label'),'검색');assert.equal(await page.locator('#universitySearch').getAttribute('enterkeyhint'),'search');
+  const icon=page.locator('#admissionFilters label:has(#admissionQuery) .search-icon-button');
+  assert.equal(await icon.getAttribute('aria-label'),'검색');assert.equal(await page.locator('#admissionQuery').getAttribute('enterkeyhint'),'search');
   assert.equal(await page.locator('#admissionFilters button.search-submit svg').count(),1);
-  await page.locator('#universitySearch').fill('가상');await icon.click();
+  await page.locator('#admissionQuery').fill('가상');await icon.click();
   await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
   // 전형명 is shown as a highlighted label + value so it stands out from the other lines.
   assert.equal(await page.locator('#admissionResults .program-name .program-name-label').first().textContent(),'전형명');
@@ -86,11 +86,11 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
   await page.locator('#admissionTrack').selectOption('');
   // 모집단위 칸의 '수시'는 모집 시기 조건으로 옮겨진다.
-  await page.locator('#admissionDepartment').fill('수시');await page.locator('#admissionFilters button.search-submit').first().click();
+  await page.locator('#admissionQuery').fill('수시');await page.locator('#admissionFilters button.search-submit').first().click();
   await page.waitForFunction(()=>document.querySelector('#admissionPeriod')?.value==='susi'&&document.querySelector('#admissionDepartment').value==='');
   await page.locator('#admissionPeriod').selectOption('');
   // 대학별 비교: 탭 전환 → 대학 추가 → 비교하기 → 대학별 열, 검색 화면 숨김, 합계 없음.
-  await page.locator('.admission-tab',{hasText:'대학별 비교'}).click();
+  await page.locator('.admission-tab',{hasText:'여러 대학 비교'}).click();
   assert.equal(await page.locator('#admissionFilters').isVisible(),false);
   await page.waitForFunction(()=>document.querySelector('#compareUniversity').options.length>1);
   await page.locator('#compareUniversity').selectOption('test-university');await page.locator('#admissionCompare button',{hasText:'추가'}).click();
@@ -112,7 +112,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.locator('#admissionDetail').isVisible(),false);
   assert.equal(await page.locator('#admissionCompare').isVisible(),true);
   // 대학별 변경사항 탭: 검색·비교 숨김, 변경 카드 또는 빈 상태 안내.
-  await page.locator('.admission-tab',{hasText:'대학별 변경사항'}).click();
+  await page.locator('.admission-tab',{hasText:'2028 변경사항 모아보기'}).click();
   await page.waitForFunction(()=>{const c=document.querySelector('#admissionChanges');return c&&!c.hidden&&c.textContent.trim()&&!c.textContent.includes('확인하고 있습니다');});
   assert.equal(await page.locator('#admissionCompare').isVisible(),false);
   assert.equal(await page.locator('#admissionFilters').isVisible(),false);
@@ -120,7 +120,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert(await page.locator('#admissionChanges .change-after').first().textContent()==='2028 <b>백분위</b>');
   assert.equal(await page.locator('#admissionChanges a[href^="javascript"]').count(),0);
   if(process.env.EDU_CHANGES_SHOT){await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.querySelector('.admission-hero').scrollIntoView());await page.waitForTimeout(300);await page.screenshot({path:process.env.EDU_CHANGES_SHOT,fullPage:false});await page.setViewportSize({width:1280,height:900});}
-  await page.locator('.admission-tab',{hasText:'대학·전형 검색'}).click();
+  await page.locator('.admission-tab',{hasText:'← 검색으로'}).click();
   assert.equal(await page.locator('#admissionFilters').isVisible(),true);
   if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await page.locator('#admissionFilters').screenshot({path:process.env.EDU_SEARCH_SHOT});await page.locator('#admissionResults article').first().screenshot({path:process.env.EDU_SEARCH_SHOT.replace('.png','-result.png')});await page.setViewportSize({width:1280,height:900});}
   assert.equal(await page.locator('.screen-links').isVisible(),false);
@@ -231,7 +231,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.locator('#favoriteYear').inputValue(),'2028');
   // 관심 전형 저장: saved from a search result with its 전형명, confirmed inline, then listed in 목표 대학.
   await page.evaluate(()=>window.EduShell.go('admissions'));
-  await page.locator('#universitySearch').fill('가상');await page.locator('#admissionFilters button.search-submit').click();
+  await page.locator('#admissionQuery').fill('가상');await page.locator('#admissionFilters button.search-submit').click();
   await page.waitForFunction(()=>document.querySelector('#admissionResults article button'));
   const first=page.locator('#admissionResults article').first(),note=first.locator('.favorite-note');
   await first.locator('.admission-bookmarks summary').click();
