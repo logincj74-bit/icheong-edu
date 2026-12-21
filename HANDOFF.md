@@ -768,3 +768,8 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
 - edu_admission_results 604행 추가(draft·unconfirmed): 2025 296, 2026 308. 기존 279행 변경 없음.
 - 칸: quota(정시는 최초 A), carryover(이월 B), final_quota(A+B), applicants, competition_rate, final_cut_50/70(수시=최종등록자 학생부 등급, 2026 교과는 진로선택 미포함 / 정시=수능 환산점수), extra_admits=충원합격 순위(note에 명시), note=단과대학·충원합격 등록인원·환산점수 만점.
 - fill_rate는 원문에 없어 비움(계산 금지). 등록 1명 이하 등 비공개 칸은 NULL.
+
+## 2026-12-21 대학 상세 '과거 입시결과' (원장 전용)
+- release-data.js resultsBlock: 기존 원장 전용 함수 edu_admin_list_results(p_university, null)만 호출. 배열을 받으면 표(학년도·수시/정시 선택, 모집단위·전형 검색), 아니면 '상담에서 확인' 안내.
+- 수시: 모집·경쟁률·50/70% 컷·충원 순위 / 정시: 군·모집·이월·최종·경쟁률·컷·충원 순위. 합격선 기준과 공식 출처 링크 표시. 빈칸 = 비공개(계산 없음).
+- DB 변경 없음. 리소스 res24, 캐시 shell-36. 상세 화면 가로 넘침 수정(#admissionDetail>div min-width:0).
