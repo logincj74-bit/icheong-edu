@@ -100,7 +100,7 @@
     route=aliases[hash]|| (routes.has(hash)?hash:'home');
     // Email recovery tokens must never be copied into navigation links or storage.
     if(document.getElementById('recovery').hidden===false)route='my-page';
-    for(const e of main.querySelectorAll('[data-screen]'))e.classList.toggle('screen-inactive',e.dataset.screen!==route);
+    for(const e of main.querySelectorAll('[data-screen]'))e.classList.toggle('screen-inactive',e.dataset.screen!==route);document.body.dataset.route=route;
     for(const a of nav.querySelectorAll('a')){const selected=a.hash==='#'+tabOf(route);if(selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
     const group=groups.find(g=>g.includes(route))||[];
     subnav.replaceChildren(...group.map(id=>{const a=document.createElement('a');a.href='#'+id;a.textContent=subLabel[id];if(id===route)a.setAttribute('aria-current','page');return a;}));

@@ -283,6 +283,14 @@ export function setupScores(db, el) {
       options(trendSubject, subjectsFor(trendCurriculum.value).map(name => [name, name]));
       trendSubject.value = row.subject;
       msg(remove ? '과목 성적을 삭제했습니다.' : demo ? '연습 성적을 반영했습니다.' : '과목 성적을 저장했습니다.');
+      // 저장하면 '다음 과목 입력' 버튼을 보여 한 시험의 성적을 이어서 입력하게 한다.
+      if (!remove) {
+        const list = [...subjectSelect.options].filter(o => !o.disabled), at = list.findIndex(o => o.value === row.subject);
+        let hint = document.getElementById('scoreNext');
+        if (!hint) {hint = document.createElement('button'); hint.type = 'button'; hint.id = 'scoreNext'; hint.className = 'score-next'; el('scoreStatus').after(hint);}
+        hint.hidden = !(at >= 0 && at < list.length - 1);
+        if (!hint.hidden) {const next = list[at + 1]; hint.textContent = '다음 과목 입력 → ' + next.textContent; hint.onclick = () => {subjectSelect.value = next.value; fillScore(); hint.hidden = true; form.querySelector('input:not([disabled])')?.focus();};}
+      }
     } catch (error) {
       if (version === revision) {
         if (error.code === '23505' && inquiry(row.subject) && row.elective) {

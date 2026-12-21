@@ -1,4 +1,4 @@
-import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=goal25';
+import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=easy26';
 
 // 입시 주간 브리핑 매거진: 최신호 특집, 카드 목록(하나만 펼침), 통합 검색, 학년도·주제 필터,
 // 월별 아카이브, 전체 화면 읽기, 공유 링크(?b=<id>#briefings), PDF·인쇄.
@@ -276,7 +276,7 @@ export function setupBriefings(db){
   const r=await db.functions.invoke('edu-push',{body:{action}});if(r.error)throw r.error;return r.data;
  }
  async function setupPush(){
-  const t=++pushSeq;pushBox.replaceChildren();
+  const t=++pushSeq;pushBox.replaceChildren();pushBox.hidden=false;
   const label=node('span','🔔 새 브리핑 알림','brief-push-label');pushBox.append(label);
   const say=txt=>{if(t===pushSeq)pushBox.append(node('span',txt,'brief-push-note'));};
   if(!user){say('로그인하면 새 브리핑이 올라올 때 알림을 받을 수 있어요.');return;}
@@ -286,7 +286,7 @@ export function setupBriefings(db){
   if(!cfg.data?.enabled){
    const adm=await db.rpc('edu_admin_context').then(r=>r,()=>({error:true}));if(t!==pushSeq)return;
    if(adm.data?.is_admin){const b=node('button','알림 서버 켜기 (관리자)','alt');b.type='button';b.onclick=async()=>{b.disabled=true;try{await callPush('setup');setupPush();}catch{b.disabled=false;say('알림 서버를 켜지 못했어요.');}};pushBox.append(b);}
-   else say('알림 기능을 준비하고 있어요.');return;
+   else pushBox.hidden=true;return;
   }
   const reg=await navigator.serviceWorker.ready.catch(()=>null);if(t!==pushSeq)return;
   if(!reg){say('앱을 새로 고친 뒤 다시 시도해 주세요.');return;}

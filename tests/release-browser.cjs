@@ -145,7 +145,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('.brief-topics .brief-chip',{hasText:'수능최저'}).click();
   assert.equal(await page.locator('.brief-cards .brief-card').count(),1);
   await page.locator('.brief-search button',{hasText:'초기화'}).click();
-  await page.waitForFunction(()=>/준비하고|켤 수 없어요|로그인하면/.test(document.querySelector('.brief-push')?.innerText||''));
+  await page.waitForFunction(()=>{const b=document.querySelector('.brief-push');return b&&(b.hidden||/켤 수 없어요|로그인하면/.test(b.innerText));});
   await page.locator('.brief-feature .brief-save').click();
   await page.waitForFunction(()=>document.querySelector('.brief-feature .brief-save')?.getAttribute('aria-pressed')==='true');
   assert.match(await page.locator('.brief-status').innerText(),/보관함에 저장했어요/);
