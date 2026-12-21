@@ -1,6 +1,6 @@
 // 홈 2단계: 나의 오늘(로그인 시 내 관심 대학·최근 시험)과 최근 업데이트(공개 자료 현황·최신 브리핑).
 // 읽기 전용이다. 합격 가능성이나 환산점수는 계산하지 않는다.
-import {node} from './release-data.js?v=purge19';
+import {node} from './release-data.js?v=btn20';
 const fmt=d=>{const t=new Date(d);return isNaN(t)?'':t.toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});};
 export function setupHome(db){
   const wrap=node('section',undefined,'home-today');wrap.setAttribute('aria-label','오늘의 요약');

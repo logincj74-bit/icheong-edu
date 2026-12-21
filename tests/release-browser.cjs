@@ -146,6 +146,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.locator('.brief-feature').count()+await page.locator('.brief-cards .brief-card').count()>=1,true);
   assert.match(await page.locator('.brief-status').innerText(),/1건/);
   await page.locator('.brief-saved-chip').click();
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.brief-actions button')].filter(b=>b.offsetParent&&b.scrollWidth>b.clientWidth+1).map(b=>b.textContent)),[],'브리핑 버튼 글자 잘림');
   assert.match(await page.locator('.brief-my-box[data-screen="my-page"]').innerText(),/관심 브리핑 보관함[\s\S]*제2호/);
   assert.equal(await page.locator('a[href="#briefings"] .brief-new').count(),0);
   if(process.env.EDU_BRIEF_SHOT)await page.screenshot({path:process.env.EDU_BRIEF_SHOT,fullPage:true});
