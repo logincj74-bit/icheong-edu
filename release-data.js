@@ -40,7 +40,11 @@ export function setupAdmissions(db,savers){
  // 먼저 검색하고, 필요한 경우 상세 조건을 사용한다.
  const top=node('div',undefined,'admission-search-top'),more_=node('details',undefined,'admission-more'),grid=node('div',undefined,'admission-grid');
  more_.append(node('summary','상세 검색 조건'),grid);
- top.append(query.closest('label'),dept.closest('label'));for(const e of [year,track,region,university,period,type])grid.append(e.closest('label'));
+ const uq=field(form,'admissionQuery','대학·학과·전형 검색','search');uq.maxLength=200;uq.placeholder='예: 전북대 의예과, 지역인재';let uqDirty=false;uq.oninput=()=>{uqDirty=true;};
+ const isUniv=t=>/(대|대학|대학교)$/.test(t)&&!/^(의|치|한의|약|수의|간호)대$/.test(t)&&!/(학과|학부|전공)$/.test(t);
+ function splitQuery(){const parts=uq.value.trim().split(/\s+/).filter(Boolean),u=[],d=[];for(const t of parts)(isUniv(t)&&!d.length?u:d).push(t);query.value=u.join(' ');dept.value=d.join(' ');uqDirty=false;}
+ query.closest('label').classList.add('field-hidden');dept.closest('label').classList.add('field-hidden');
+ top.append(uq.closest('label'),query.closest('label'),dept.closest('label'));for(const e of [year,track,region,university,period,type])grid.append(e.closest('label'));
  const reset=node('button','조건 초기화','alt admission-reset');reset.type='button';const actions=node('div',undefined,'admission-actions');actions.append(searchButton('자료 검색'),reset);
  form.replaceChildren(top,more_,actions);
  const hero=node('div',undefined,'admission-hero');hero.append(node('h3','2028학년도 공개 자료 현황'));
@@ -67,7 +71,7 @@ export function setupAdmissions(db,savers){
   for(const r of [...groups.keys()].sort((a,b)=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99))){const row=node('div',undefined,'admission-picks');for(const u of groups.get(r))row.append(pick(u.name.replace(/학교$/,''),()=>{region.value='';university.value=u.id;}));box.append(node('h4',r),row);}
   output.append(box);}
  async function universities(){let offset=0,records=[],has=true;while(has&&offset<1000){const r=await db.rpc('edu_public_list_universities',{p_query:query.value.trim(),p_limit:50,p_offset:offset});if(r.error)return {error:r.error};if(!Array.isArray(r.data?.records))throw Error('response');records.push(...r.data.records);has=r.data.has_more;offset+=50;}return {records};}
- async function search(append=false){
+ async function search(append=false){if(uqDirty)splitQuery();else uq.value=[query.value.trim(),dept.value.trim()].filter(Boolean).join(' ');
   // '수시'·'정시'를 모집단위 칸에 적으면 모집 시기 조건으로 옮긴다(글자 검색으로는 결과가 없기 때문).
   if(!append){const words=dept.value.trim().split(/\s+/).filter(Boolean),rest=[];for(const w of words){if(w==='수시'||w==='정시')period.value=w==='수시'?'susi':'jeongsi';else rest.push(w);}if(rest.length!==words.length)dept.value=rest.join(' ');}
   const current=++token;if(track.value||region.value||university.value||period.value||type.value)more_.open=true;more.disabled=true;if(!append){offset=0;tools.hidden=true;count.hidden=true;empty(output,'공식 자료를 확인하고 있습니다.');}
@@ -137,10 +141,10 @@ export function setupAdmissions(db,savers){
    const shown=output.querySelectorAll('article').length;count.hidden=!shown;count.textContent=shown?`검색 결과 ${shown.toLocaleString('ko-KR')}건${more.hidden?'':' 표시 · 아래 더보기로 이어서 볼 수 있어요'}`:'';
   }catch{if(current===token)empty(output,'자료를 불러오지 못했습니다. 연결 상태를 확인하고 다시 검색해 주세요.');}finally{if(current===token)more.disabled=false;}
  }
- form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())search();};more.onclick=()=>search(true);reset.onclick=()=>{query.value='';dept.value='';year.value=2028;track.value='';region.value='';university.value='';period.value='';type.value='';search();};region.onchange=()=>{university.value='';search();};track.onchange=()=>search();
+ form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())search();};more.onclick=()=>search(true);reset.onclick=()=>{uq.value='';uqDirty=false;query.value='';dept.value='';year.value=2028;track.value='';region.value='';university.value='';period.value='';type.value='';search();};region.onchange=()=>{university.value='';search();};track.onchange=()=>search();
  // ── 대학별 비교: 대학 여러 곳(최대 4)을 골라 같은 조건의 전형을 나란히 본다. 합계는 내지 않는다(정원내·외 혼동 방지).
  const tabs=node('div',undefined,'admission-tabs');tabs.setAttribute('role','tablist');
- const tabSearch=node('button','대학·전형 검색','admission-tab'),tabCompare=node('button','대학별 비교','admission-tab'),tabChanges=node('button','대학별 변경사항','admission-tab');
+ const tabSearch=node('button','← 검색으로','admission-tab'),tabCompare=node('button','여러 대학 비교','admission-tab'),tabChanges=node('button','2028 변경사항 모아보기','admission-tab');
  tabCompare.id='compare-universities';
  for(const t of [tabSearch,tabCompare,tabChanges]){t.type='button';t.setAttribute('role','tab');tabs.append(t);}
  form.before(tabs);
