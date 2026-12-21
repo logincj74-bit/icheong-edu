@@ -273,8 +273,9 @@ header { padding-block: 16px; }
 .brief-list{margin:.2rem 0 .4rem;padding-left:1.2rem}
 .brief-sources{margin-top:12px;display:flex;flex-direction:column;gap:2px}
 .brief-sources h4{margin:0 0 4px}
-.brief-actions{display:flex;flex-wrap:wrap;gap:8px;padding:8px 14px 0}
-.brief-actions button{margin:0;min-height:44px;padding:6px 10px;font-size:.9rem;flex:1 1 0;min-width:0;white-space:nowrap}
+.brief-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 14px 0}
+.brief-actions button{margin:0;min-height:44px;padding:6px 8px;font-size:.92rem;min-width:0;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+@media(min-width:640px){.brief-actions{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .brief-share{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding-top:6px}
 .brief-share a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
 .brief-share input{flex:1 1 100%;margin:0}
