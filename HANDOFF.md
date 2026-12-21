@@ -758,3 +758,7 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
 - 제목 '대학·학과 찾기'. 검색창 하나(#admissionQuery): 입력을 대학(…대/대학/대학교, 의대·약대 등 계열 약칭 제외)과 학과·전형으로 나눠 기존 #universitySearch·#admissionDepartment(숨김)에 채움. 다른 코드가 숨김 칸을 채우면 검색 때 통합창에 표시.
 - 상단 탭 3개 → 작은 링크 '여러 대학 비교' · '2028 변경사항 모아보기'(현재 화면 링크는 숨김, 다른 화면에서 '← 검색으로'). 대학 상세 안 변경사항은 그대로.
 - 리소스 find23, 캐시 shell-35. DB 변경 없음.
+
+## 2026-12-21 입결 표 수시이월 칸 (원장 승인)
+- migration 20261227090000_edu_results_carryover.sql: edu_admission_results에 carryover(수시이월 인원)·final_quota(이월 반영 정시 최종 모집인원) 추가. 공식 발표값만 입력.
+- 충원 인원(extra_admits)·충원율(fill_rate)·컷(50/70)은 기존 칸 사용. 기존 행·함수 변경 없음.

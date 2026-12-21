@@ -2701,6 +2701,22 @@
                     "identity": null,
                     "not_null": false,
                     "generated": null
+                },
+                {
+                    "name": "carryover",
+                    "type": "integer",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
+                },
+                {
+                    "name": "final_quota",
+                    "type": "integer",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
                 }
             ],
             "indexes": [
@@ -2737,6 +2753,11 @@
                     "type": "c"
                 },
                 {
+                    "def": "CHECK ((carryover >= 0))",
+                    "name": "edu_admission_results_carryover_check",
+                    "type": "c"
+                },
+                {
                     "def": "CHECK (((csat_group IS NULL) OR ((csat_group = ANY (ARRAY['ga'::text, 'na'::text, 'da'::text])) AND (round = 'jeongsi'::text))))",
                     "name": "edu_admission_results_check",
                     "type": "c"
@@ -2764,6 +2785,11 @@
                 {
                     "def": "CHECK ((final_cut_70 >= (0)::numeric))",
                     "name": "edu_admission_results_final_cut_70_check",
+                    "type": "c"
+                },
+                {
+                    "def": "CHECK ((final_quota >= 0))",
+                    "name": "edu_admission_results_final_quota_check",
                     "type": "c"
                 },
                 {
