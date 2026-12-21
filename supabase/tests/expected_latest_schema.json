@@ -615,6 +615,14 @@
                     "identity": null,
                     "not_null": true,
                     "generated": null
+                },
+                {
+                    "name": "avatar_data",
+                    "type": "text",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
                 }
             ],
             "indexes": [
@@ -638,6 +646,11 @@
             "triggers": null,
             "rls_forced": false,
             "constraints": [
+                {
+                    "def": "CHECK (((avatar_data IS NULL) OR ((char_length(avatar_data) <= 200000) AND (avatar_data ~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'::text))))",
+                    "name": "edu_profiles_avatar_data_check",
+                    "type": "c"
+                },
                 {
                     "def": "CHECK (((char_length(display_name) >= 1) AND (char_length(display_name) <= 80)))",
                     "name": "edu_profiles_display_name_check",

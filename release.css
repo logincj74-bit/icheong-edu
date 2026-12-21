@@ -374,3 +374,24 @@ body:not([data-route="home"]) header#home{display:none}
 #examList li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
 #examList li button{min-height:44px;margin:6px 6px 0 0}
 .score-next{margin:6px 0 0;min-height:44px;font-weight:700}
+/* 프로필 카드 (이청Trip과 같은 모양) */
+.profile-card{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:18px;border-radius:20px;color:#fff;background:linear-gradient(135deg,#1f5e4c,#2f7a62 60%,#4f8f7a);margin:0 0 16px}
+.profile-card.compact{padding:14px;gap:12px}
+.profile-pic-wrap{position:relative;width:76px;height:76px}
+.compact .profile-pic-wrap{width:56px;height:56px}
+.profile-pic{width:100%;height:100%;border-radius:50%;overflow:hidden;background:#e3eeea;display:flex;align-items:center;justify-content:center;border:3px solid rgba(255,255,255,.7)}
+.profile-pic img{width:100%;height:100%;object-fit:cover}
+.profile-initial{font-size:1.8rem;font-weight:800;color:var(--accent)}
+.profile-cam{position:absolute;right:-4px;bottom:-4px;width:32px;height:32px;border-radius:50%;background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:pointer;font-size:.95rem}
+.compact .profile-cam{width:26px;height:26px;font-size:.8rem}
+.profile-text{min-width:0;display:grid;gap:4px}
+.profile-text strong{font-size:1.3rem;overflow-wrap:anywhere}
+.compact .profile-text strong{font-size:1.1rem}
+.profile-text small{opacity:.9}
+.profile-edit{background:transparent;border:1.5px solid rgba(255,255,255,.85);color:#fff;border-radius:999px;padding:0 14px;min-height:44px;font-weight:700;white-space:nowrap}
+.profile-status{grid-column:1/-1;margin:0;font-size:.9rem;min-height:0}
+.profile-status:empty{display:none}
+@media (max-width:360px){.profile-card{grid-template-columns:auto 1fr}.profile-edit{grid-column:1/-1}}
+.profile-card .profile-text strong,.profile-card .profile-text small,.profile-card .profile-status{color:#fff}
+.profile-text strong{word-break:keep-all}
+#profileTop{margin:0 0 14px}
