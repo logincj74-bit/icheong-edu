@@ -1,4 +1,4 @@
-import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=brief17';
+import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=notice18';
 
 // 입시 주간 브리핑 매거진: 최신호 특집, 카드 목록(하나만 펼침), 통합 검색, 학년도·주제 필터,
 // 월별 아카이브, 전체 화면 읽기, 공유 링크(?b=<id>#briefings), PDF·인쇄.
@@ -230,7 +230,7 @@ export function setupBriefings(db){
  }
  // 마이페이지 보관함
  const myBox=node('section',undefined,'brief-my-box');myBox.setAttribute('aria-label','관심 브리핑 보관함');
- (function place(n=0){const my=document.getElementById('my-page');if(my){my.append(myBox);renderMyBox();}else if(n<50)setTimeout(()=>place(n+1),100);})();
+ myBox.dataset.screen='my-page';(function place(n=0){const menu=document.getElementById('accountMenu');if(menu){menu.after(myBox);myBox.classList.toggle('screen-inactive',location.hash!=='#my-page');renderMyBox();}else if(n<50)setTimeout(()=>place(n+1),100);})();
  async function renderMyBox(){
   myBox.replaceChildren(node('h3','관심 브리핑 보관함'));
   if(!user){myBox.append(node('p','로그인하면 보관한 브리핑을 어느 기기에서나 볼 수 있어요.','source-note'));return;}

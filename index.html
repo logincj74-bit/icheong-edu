@@ -60,7 +60,7 @@ html{scroll-padding-top:calc(76px + env(safe-area-inset-top))}
 .edu-institution-card p{margin:0;line-height:1.6;color:#53685f;font-size:.92rem}
 .edu-institution-card a{display:flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:3px;margin-top:auto;overflow-wrap:anywhere}
 @media(max-width:520px){.edu-institution-grid{grid-template-columns:1fr}}
-</style><link rel="stylesheet" href="release.css?v=brief17"></head><body><a class="skip-link" href="#dashboard">본문 바로가기</a><header id="home"><img alt="" src="assets/cheongla-icon-192-v2.png" width="56" height="56"><div><h1>이청(以聽) Edu</h1><small>배움의 기록, 미래의 설계 · v0.4.8</small></div></header><main>
+</style><link rel="stylesheet" href="release.css?v=notice18"></head><body><a class="skip-link" href="#dashboard">본문 바로가기</a><header id="home"><img alt="" src="assets/cheongla-icon-192-v2.png" width="56" height="56"><div><h1>이청(以聽) Edu</h1><small>배움의 기록, 미래의 설계 · v0.4.8</small></div></header><main>
 <section id="notices" aria-labelledby="noticeHeading">
 <h2 id="noticeHeading">이청 Edu 공지</h2>
 <p><small>제목을 누르면 전체 내용을 읽을 수 있습니다.</small></p>
@@ -190,6 +190,7 @@ html{scroll-padding-top:calc(76px + env(safe-area-inset-top))}
 <ul id="noticeAdminList"></ul>
 <button type="button" class="alt" id="noticePrevious" hidden>이전 공지 목록</button>
 <button type="button" class="alt" id="noticeNext" hidden>다음 공지 목록</button>
+<button type="button" class="danger" id="noticeEmptyTrash" hidden>휴지통 비우기</button>
 <form id="noticeForm" hidden aria-labelledby="noticeFormHeading">
 <h3 id="noticeFormHeading">새 공지</h3>
 <p id="noticeEditWarning"></p>
@@ -197,9 +198,10 @@ html{scroll-padding-top:calc(76px + env(safe-area-inset-top))}
 <label>공지 본문<textarea id="noticeBody" rows="9" maxlength="10000" required></textarea></label>
 <label><input id="noticePinned" type="checkbox"> 중요 공지로 고정</label>
 <details id="noticePreview"><summary>게시 전 미리보기</summary><h3 id="noticePreviewTitle"></h3><p class="notice-body" id="noticePreviewBody"></p></details>
-<button type="submit">초안 저장</button>
+<button type="submit" id="noticeSavePublish">저장하고 게시</button>
+<button type="submit" class="alt">초안 저장</button>
 <button type="button" class="alt" id="noticeCancel">공지 수정 취소</button>
 <p id="noticeFormStatus" role="status"></p>
 </form>
 </section>
-</main><nav class="edu-nav" aria-label="주 메뉴"><a href="#home">홈</a><a href="#admissions">입시정보</a><a href="#scores">성적관리</a><a href="#my-page">마이페이지</a></nav><link rel="stylesheet" href="icheong-one-id.css?v=2"><script src="icheong-one-id.js?v=2"></script><script src="icheong-sso.js?v=1"></script><script defer src="draft-guard.js?v=release1"></script><script defer src="navigation.js?v=nav2"></script><script defer src="release-shell.js?v=brief17"></script><script defer src="release-runtime.js?v=release1"></script><script type="module" src="app.js?v=brief17"></script></body></html>
+</main><nav class="edu-nav" aria-label="주 메뉴"><a href="#home">홈</a><a href="#admissions">입시정보</a><a href="#scores">성적관리</a><a href="#my-page">마이페이지</a></nav><link rel="stylesheet" href="icheong-one-id.css?v=2"><script src="icheong-one-id.js?v=2"></script><script src="icheong-sso.js?v=1"></script><script defer src="draft-guard.js?v=release1"></script><script defer src="navigation.js?v=nav2"></script><script defer src="release-shell.js?v=notice18"></script><script defer src="release-runtime.js?v=release1"></script><script type="module" src="app.js?v=notice18"></script></body></html>

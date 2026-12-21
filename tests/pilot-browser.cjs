@@ -473,6 +473,27 @@ const sdk = require('./fixture-sdk.cjs');
     await noticeRow.getByRole('button',{name:'초안으로 복원',exact:true}).click();
     await page.getByText('초안으로 복원했습니다. 아직 공개되지 않았습니다.',{exact:true}).waitFor();
     assert.doesNotMatch(await page.locator('#noticeList').innerText(),/개강 안내 가상 원고/);
+    // 휴지통: 영구 삭제(두 번 확인), 휴지통 비우기, 저장하고 바로 게시
+    page.once('dialog',d=>d.accept());
+    await noticeRow.getByRole('button',{name:'공지 휴지통으로 이동',exact:true}).click();
+    await page.getByText('공지 휴지통으로 이동했습니다.',{exact:true}).waitFor();
+    await page.getByLabel('공지 상태',{exact:true}).selectOption('trashed');
+    assert.equal(await page.locator('#noticeEmptyTrash').isVisible(),true);
+    page.once('dialog',d=>d.dismiss());
+    await noticeRow.getByRole('button',{name:'영구 삭제',exact:true}).click();
+    assert.equal(await noticeRow.count(),1);
+    let dialogs=0;const acceptAll=d=>{dialogs++;d.accept();};page.on('dialog',acceptAll);
+    await noticeRow.getByRole('button',{name:'영구 삭제',exact:true}).click();
+    await page.getByText('공지를 영구 삭제했습니다.',{exact:true}).waitFor();
+    assert.equal(dialogs,2);assert.equal(await noticeRow.count(),0);
+    await page.locator('#noticeEmptyTrash').click().catch(()=>{});
+    await page.getByRole('button',{name:'새 공지',exact:true}).click();
+    await page.getByLabel('공지 제목',{exact:true}).fill('바로 게시 가상 공지');
+    await page.getByLabel('공지 본문',{exact:true}).fill('바로 게시 본문');
+    await page.getByRole('button',{name:'저장하고 게시',exact:true}).click();
+    await page.getByText('공지를 저장하고 게시했습니다.',{exact:true}).waitFor();
+    await page.locator('#noticeList').getByText('바로 게시 가상 공지').waitFor();
+    page.off('dialog',acceptAll);
     for(const width of [320,390,768]){
       await page.setViewportSize({width,height:844});
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

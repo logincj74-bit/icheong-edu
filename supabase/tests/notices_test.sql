@@ -194,4 +194,40 @@ do $$ begin
   assert (select state from public.edu_notices n join ids using (id) where k = 'n1') = 'draft'
      and (select version from public.edu_notices n join ids using (id) where k = 'n1') = 10, '실패 시 그대로';
 end $$;
+-- 6. 휴지통 영구 삭제·비우기 (휴지통에 있는 공지만) -------------------------------------
+set role authenticated;
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+do $$
+declare r jsonb; a uuid; b uuid; c uuid; va bigint;
+begin
+  a := (public.edu_admin_save_notice(null, '지울 공지1', '본문', false, null)->'record'->>'id')::uuid;
+  b := (public.edu_admin_save_notice(null, '지울 공지2', '본문', false, null)->'record'->>'id')::uuid;
+  c := (public.edu_admin_save_notice(null, '남길 초안', '본문', false, null)->'record'->>'id')::uuid;
+  insert into ids values ('pa', a), ('pc', c);
+  -- 초안은 바로 못 지움
+  begin perform public.edu_admin_delete_notice(c, 1); raise exception 'FAIL: 초안 삭제';
+  exception when invalid_parameter_value then null; end;
+  va := (public.edu_admin_notice_action(a, 'trash', 1)->'record'->>'version')::bigint;
+  perform public.edu_admin_notice_action(b, 'trash', 1);
+  begin perform public.edu_admin_delete_notice(a, va - 1); raise exception 'FAIL: 버전 충돌';
+  exception when serialization_failure then null; end;
+  r := public.edu_admin_delete_notice(a, va);
+  assert r->>'status' = 'ok' and (r->>'deleted')::int = 1, '영구 삭제';
+  r := public.edu_admin_empty_notice_trash();
+  assert r->>'status' = 'ok' and (r->>'deleted')::int >= 1, '휴지통 비우기';
+end $$;
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.edu_notices where state = 'trashed'), '휴지통 비움';
+  assert not exists (select 1 from public.edu_notices n join ids using (id) where k = 'pa'), '영구 삭제됨';
+  assert exists (select 1 from public.edu_notices n join ids using (id) where k = 'pc'), '초안은 남음';
+  assert not has_function_privilege('anon', 'public.edu_admin_empty_notice_trash()', 'execute'), 'anon 차단';
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin
+  begin perform public.edu_admin_empty_notice_trash(); raise exception 'FAIL: 회원 비우기';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
 select 'notices test: PASS';

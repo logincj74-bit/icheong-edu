@@ -80,6 +80,8 @@ export function createClient(url,key,options){
     noticeCalls.push({rpc:name,...args});
     if(window.noticeTrashed)return {error:{code:'22023',message:'notice_trashed'}};
     if(window.noticeConflict)return {error:{code:'40001'}};
+    if(name==='edu_admin_empty_notice_trash'){const keep=rows.filter(r=>r.state!=='trashed');localStorage.setItem(noticeKey,JSON.stringify(keep));return {data:{status:'ok',deleted:rows.length-keep.length}};}
+    if(name==='edu_admin_delete_notice'){const r=rows.find(x=>x.id===args.p_id);if(!r)return {error:{code:'P0002'}};if(r.version!==args.p_expected_version)return {error:{code:'40001'}};if(r.state!=='trashed')return {error:{code:'22023'}};localStorage.setItem(noticeKey,JSON.stringify(rows.filter(x=>x!==r)));return {data:{status:'ok',deleted:1}};}
     let row=rows.find(row=>row.id===args.p_id);
     if(args.p_id&&!row)return {error:{code:'P0002'}};
     if(row&&row.version!==args.p_expected_version)return {error:{code:'40001'}};
@@ -97,7 +99,7 @@ export function createClient(url,key,options){
   return {
 
     async rpc(name, args = {}) {
-      if(['edu_public_list_notices','edu_admin_list_notices','edu_admin_save_notice','edu_admin_notice_action'].includes(name))return noticeRpc(name,args);
+      if(['edu_public_list_notices','edu_admin_list_notices','edu_admin_save_notice','edu_admin_notice_action','edu_admin_delete_notice','edu_admin_empty_notice_trash'].includes(name))return noticeRpc(name,args);
       const mode = new URLSearchParams(location.search).get('admin') || (noticeMode==='owner'?'owner':null);
       if (name === 'edu_admin_context') {
         if (mode === 'missing') return {error:{code:'PGRST202'}};

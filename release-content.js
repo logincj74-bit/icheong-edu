@@ -1,9 +1,9 @@
-import {setupMaterials} from './release-materials.js?v=brief17';
-import {setupCalendar} from './release-calendar.js?v=brief17';
-import {setupHome} from './release-home.js?v=brief17';
-import {$,node,field,resultBox,empty,setupAdmissions,setupCoaching} from './release-data.js?v=brief17';
-import {setupBriefings} from './release-briefings.js?v=brief17';
-export {safeSource} from './release-data.js?v=brief17';
+import {setupMaterials} from './release-materials.js?v=notice18';
+import {setupCalendar} from './release-calendar.js?v=notice18';
+import {setupHome} from './release-home.js?v=notice18';
+import {$,node,field,resultBox,empty,setupAdmissions,setupCoaching} from './release-data.js?v=notice18';
+import {setupBriefings} from './release-briefings.js?v=notice18';
+export {safeSource} from './release-data.js?v=notice18';
 export function setupReleaseContent(db){
   document.querySelectorAll('.initial-content-state').forEach(e=>e.remove());
   let user=null,epoch=0;const loaded=new Set();
@@ -27,10 +27,10 @@ const scoreLink=node('a','현재 성적과 과목별 목표 비교 →');scoreLi
   document.addEventListener('edu:screen',e=>{if(loaded.has(e.detail))return;loaded.add(e.detail);if(e.detail==='admissions')search();if(e.detail==='universities')loadFavorites();if(e.detail==='coaching')coaching.load();if(e.detail==='briefings')loadBriefings();});
   function setUser(next){if(next?.id===user?.id)return;user=next;homeToday.setUser(next);loadBriefings.setUser?.(next);++epoch;++favoriteToken;favoriteStatus.textContent='';favForm.reset();window.EduDrafts?.saved(favForm);loadFavorites();coaching.clear();loaded.delete('coaching');if(location.hash==='#coaching')coaching.load();}
   let authSequence=0;document.addEventListener('edu:auth',e=>{++authSequence;setUser(e.detail);});const initialAuth=authSequence;
-  import('./release-management.js?v=brief17').then(({setupManagement})=>setupManagement(db,$('adminPanel'))).catch(()=>{});
-  import('./release-admin.js?v=brief17').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
-  import('./release-univ-admin.js?v=brief17').then(({setupUniversityChangesAdmin})=>setupUniversityChangesAdmin(db,$('adminPanel'))).catch(()=>{});
-  import('./release-plans.js?v=brief17').then(({setupPlans})=>setupPlans(db,goals)).catch(()=>{});
+  import('./release-management.js?v=notice18').then(({setupManagement})=>setupManagement(db,$('adminPanel'))).catch(()=>{});
+  import('./release-admin.js?v=notice18').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
+  import('./release-univ-admin.js?v=notice18').then(({setupUniversityChangesAdmin})=>setupUniversityChangesAdmin(db,$('adminPanel'))).catch(()=>{});
+  import('./release-plans.js?v=notice18').then(({setupPlans})=>setupPlans(db,goals)).catch(()=>{});
   db.auth.getUser().then(r=>{if(initialAuth===authSequence)setUser(r.data?.user||null);}).catch(()=>{});
   loadFavorites();window.EduShell.refresh();
 }
