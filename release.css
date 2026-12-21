@@ -399,3 +399,16 @@ body:not([data-route="home"]) header#home{display:none}
 .goal-ref p,.goal-ref ul{margin:0}
 .goal-ref ul{padding-left:1.1em}
 .goal-ref small{color:var(--muted)}
+.access-box{display:grid;gap:6px}
+.access-state{margin:0;padding:10px 12px;border-radius:10px;background:#eef6f1;color:#1f4d36;font-weight:600}
+.access-form{display:grid;gap:8px;max-width:520px}
+.access-form input{min-height:44px}
+.access-form button{min-height:44px}
+.access-admin{margin-top:24px}
+.access-window{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+.access-window input{min-height:44px}
+.access-window button{min-height:44px}
+.access-list{list-style:none;padding:0}
+.access-member{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid #dbe6df;overflow-wrap:anywhere}
+.access-member button{justify-self:start;min-height:44px;margin-right:6px}
+.access-requested strong{color:#9a5b00}

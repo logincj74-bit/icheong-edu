@@ -240,15 +240,15 @@ export function setupAdmissions(db,savers){
   }catch{if(current===detToken)empty(box,'자료를 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');}
  }
 
- // 과거 입시결과: 원장 전용 함수(edu_admin_list_results)만 읽는다. 권한이 없으면 상담 안내만 보인다.
+ // 과거 입시결과: 원장, 또는 유료 상담 승인 회원(상담 기간 안)만 서버 함수로 읽는다. 그 밖에는 신청 안내만 보인다.
  // 값은 공식 발표값 그대로이며 빈칸은 비공개·미발표(추정·계산 금지).
  const resultRound={susi:'수시',jeongsi:'정시'},resultGroup={ga:'가군',na:'나군',da:'다군'};
- async function resultsBlock(sec,uname,tok){let rows=null;
-  try{const r=await db.rpc('edu_admin_list_results',{p_university:uname,p_year:null});if(!r.error&&Array.isArray(r.data))rows=r.data;}catch{}
+ async function resultsBlock(sec,uname,tok){let rows=null,admin=false,acc=null;
+  try{acc=await import('./release-access.js?v=acc29');const r=await acc.loadResults(db,uname);rows=r.rows;admin=r.admin;}catch{}
   if(tok!==detToken)return;
-  if(!rows){sec.append(node('p','경쟁률·합격선·충원·수시이월 자료는 상담에서 확인할 수 있어요.','source-note'));return;}
+  if(!rows){const box=node('div',undefined,'access-box');sec.append(box);if(acc)acc.accessNotice(db,box);else box.append(node('p','경쟁률·합격선·충원·수시이월 자료는 상담에서 확인할 수 있어요.','source-note'));return;}
   if(!rows.length){sec.append(node('p','등록된 입시결과가 없습니다.','empty-state'));return;}
-  sec.append(node('p','원장 전용 · 학생에게 공개되지 않은 자료입니다. 빈칸은 대학이 공개하지 않은 값이에요. 표는 옆으로 밀어서 볼 수 있어요.','source-note'));
+  sec.append(node('p',(admin?'원장 화면 · 유료 상담 승인 회원에게만 상담 기간에 공개돼요.':'유료 상담 회원 공개 자료 (상담 기간 한정) · 대학 발표값 그대로예요.')+' 빈칸은 대학이 공개하지 않은 값이에요. 표는 옆으로 밀어서 볼 수 있어요.','source-note'));
   const years=[...new Set(rows.map(x=>x.result_year))].sort((a,b)=>b-a);
   const bar=node('div',undefined,'result-filters');const ysel=node('select');ysel.setAttribute('aria-label','결과 학년도');for(const y of years)ysel.append(new Option(y+'학년도',y));
   const rsel=node('select');rsel.setAttribute('aria-label','수시·정시');for(const [v,t] of [['','수시·정시'],['susi','수시'],['jeongsi','정시']])rsel.append(new Option(t,v));

@@ -1,6 +1,6 @@
 // 내 목표: 한 줄로 추가하고, 1·2·3을 눌러 순위를 정하고, ✕로 지운다.
 // 기존 표 두 개(edu_target_universities, edu_favorites)를 그대로 쓰며 DB 구조는 바꾸지 않는다.
-import {node} from './release-data.js?v=ref28';
+import {node} from './release-data.js?v=acc29';
 const YEAR=2028;
 // 받침에 맞춰 '을/를'
 const eul=w=>{const c=String(w).trim().slice(-1).charCodeAt(0);return w+(c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28?'을':'를');};
@@ -67,7 +67,7 @@ export function setupGoals(db,parent){
     const cache=new Map();
     for(const it of items){if(t!==token)return;const ref=it.ref;if(!ref)continue;ref.replaceChildren();
       const dep=it.kind==='target'?it.row.department:it.row.unit;
-      let rows=cache.get(it.university);if(rows===undefined){const r=await safe(()=>db.rpc('edu_admin_list_results',{p_university:it.university,p_year:null}));rows=!r.error&&Array.isArray(r.data)?r.data:null;cache.set(it.university,rows);}
+      let rows=cache.get(it.university);if(rows===undefined){const acc=await import('./release-access.js?v=acc29').catch(()=>null);const r=acc?await acc.loadResults(db,it.university).catch(()=>({rows:null})):{rows:null};rows=r.rows;cache.set(it.university,rows);}
       if(t!==token)return;
       const lines=[];
       if(rows&&dep){const key=String(dep).replace(/\s/g,'');const hit=rows.filter(r=>String(r.unit||'').replace(/\s/g,'').includes(key));
@@ -77,7 +77,7 @@ export function setupGoals(db,parent){
       if(!mine&&!lines.length&&rows)continue;
       ref.append(node('strong','참고: 내 성적과 작년 입결'));
       ref.append(node('p',mine||'모의고사 성적을 입력하면 여기에 함께 보여요.'));
-      if(rows===null)ref.append(node('p','작년 입결(합격선·충원·수시이월)은 상담에서 확인할 수 있어요.'));
+      if(rows===null)ref.append(node('p','작년 입결(합격선·충원·수시이월)은 유료 상담 회원에게 상담 기간에만 보여요.'));
       else if(!dep)ref.append(node('p','학과를 정하면 그 학과의 작년 입결이 보여요.'));
       else if(!lines.length)ref.append(node('p','아직 이 학과의 입결 자료가 없어요.'));
       else{const ul=node('ul');for(const l of lines.slice(0,4))ul.append(node('li',l));ref.append(ul);ref.append(node('small','대학마다 점수 기준이 달라 직접 비교·판정하지 않아요. 합격 가능성은 상담에서 함께 봐요.'));}
