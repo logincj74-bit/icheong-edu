@@ -129,6 +129,7 @@ export function setupAdmissions(db,savers){
      const actions=node('div',undefined,'favorite-actions'),note=node('p',undefined,'favorite-note');note.setAttribute('aria-live','polite');
      const add=(label,run)=>{const b=node('button',label,'alt');b.type='button';b.onclick=async()=>{note.replaceChildren();const result=await run(b);if(result==='saved'||result==='exists'){const a=node('a','목표 대학에서 보기 →');a.href='#universities';note.append(node('span',(result==='exists'?'이미 저장되어 있습니다. ':'저장했습니다. ')),a);}else if(result==='failed')note.textContent='저장하지 못했습니다. 다시 시도해 주세요.';};actions.append(b);};
      const base={university:row.university,admission_year:row.admission_year};
+     {const unit0=String(row.unit||'').trim(),dep=unit0&&!unit0.startsWith('전체 모집단위')&&[...unit0].length<=80?unit0:null;const g=node('button',dep?'☆ 이 학과 내 목표에 추가':'☆ 이 대학 내 목표에 추가','goal-add');g.type='button';const gn=node('p',undefined,'favorite-note');gn.setAttribute('aria-live','polite');g.onclick=async()=>{gn.replaceChildren();const r=await savers.goal({...base,university_id:row.university_id||null,department:dep},g);if(r==='saved'||r==='exists'){const a=node('a','내 목표 보기 →');a.href='#universities';gn.append(node('span',r==='exists'?'이미 내 목표에 있어요. ':'내 목표에 추가했어요. '),a);}else if(r==='failed')gn.textContent='저장하지 못했어요. 다시 시도해 주세요.';};article.append(g,gn);}
      add('대학 저장',b=>savers.favorite(base,b));
      if(!legacy){
       add('전형 저장',b=>savers.favorite({...base,program_id:row.id,unit:row.unit,round:row.round,program_name:row.program_name},b));
@@ -198,9 +199,17 @@ export function setupAdmissions(db,savers){
  const det=node('div',undefined,'admission-detail');det.id='admissionDetail';det.hidden=true;cmp.after(det);
  let uniCache=null,detToken=0,backTo=null;
  async function uniInfo(id){if(!uniCache){uniCache=new Map();try{for(let off=0;off<500;off+=100){const r=await db.rpc('edu_public_list_universities',{p_query:'',p_limit:100,p_offset:off});if(r.error)break;for(const u of r.data?.records||[])uniCache.set(u.id,u);if(!r.data?.has_more)break;}}catch{}}return uniCache.get(id)||null;}
+ // 다른 화면(홈·내 목표)에서 대학 이름으로 상세를 연다. 이름이 줄임말이어도 찾는다.
+ async function resolveUniversity(q){q=String(q||'').trim();if(!q)return null;await uniInfo('');const all=[...uniCache.values()];const n=x=>x.replace(/\s/g,'');const k=n(q);return all.find(u=>n(u.name)===k)||all.find(u=>n(u.name)===k+'학교'||n(u.name)===k+'교')||all.find(u=>n(u.name).startsWith(k))||null;}
+ window.EduResolveUniversity=resolveUniversity;
+ window.EduOpenUniversity=async(name,jumpTo)=>{const u=await resolveUniversity(name);window.EduShell?.go('admissions');if(u){await openDetail(u.id,u.name,{jump:jumpTo});return true;}const aq=document.getElementById('admissionQuery');if(aq)aq.value=name;else query.value=name;form.requestSubmit();return false;};
  function closeDetail(){parent.classList.remove('mode-detail');det.hidden=true;detToken++;const el=backTo;backTo=null;if(el?.isConnected)el.scrollIntoView({block:'center'});}
- async function openDetail(id,name){const current=++detToken;backTo=document.activeElement;parent.classList.add('mode-detail');det.hidden=false;det.replaceChildren();
+ async function openDetail(id,name,opts={}){const current=++detToken;backTo=document.activeElement;parent.classList.add('mode-detail');det.hidden=false;det.replaceChildren();
   const back=node('button','← 목록으로','alt detail-back');back.type='button';back.onclick=closeDetail;det.append(back,node('h3',name||'대학 상세'));
+  const jumps=node('div',undefined,'detail-jumps');const goalBtn=node('button','☆ 내 목표에 추가','detail-goal');goalBtn.type='button';const goalNote=node('p',undefined,'favorite-note');goalNote.setAttribute('aria-live','polite');
+  goalBtn.onclick=async()=>{goalNote.replaceChildren();const r=await savers.goal({university:name,university_id:id,department:null,admission_year:Number(year.value)||2028},goalBtn);if(r==='saved'||r==='exists'){const a=node('a','내 목표 보기 →');a.href='#universities';goalNote.append(node('span',r==='exists'?'이미 내 목표에 있어요. ':'내 목표에 추가했어요. '),a);}else if(r==='failed')goalNote.textContent='저장하지 못했어요. 다시 시도해 주세요.';};
+  const jump=(label,cls)=>{const b=node('button',label,'alt detail-jump');b.type='button';b.onclick=()=>det.querySelector('.'+cls)?.scrollIntoView({block:'start',behavior:'smooth'});jumps.append(b);};
+  jumps.append(goalBtn);jump('입결 보기','sec-results');jump('전형 정보','sec-programs');jump('변경사항','sec-changes');det.append(jumps,goalNote);
   const box=node('div');det.append(box);empty(box,'공식 자료를 불러오고 있습니다.');det.scrollIntoView({block:'start'});
   try{const [u,rows]=await Promise.all([uniInfo(id),fetchAll({admission_year:Number(year.value)||2028,university_id:id})]);if(current!==detToken)return;box.replaceChildren();
    const info=node('section',undefined,'detail-block');info.append(node('h4','대학 기본정보'));info.append(node('p',`${u?.region?u.region+' · ':''}${Number(year.value)||2028}학년도 공개 전형 ${rows.length}건`,'source-note'));
@@ -216,17 +225,18 @@ export function setupAdmissions(db,savers){
     d.append(node('strong',kind+(ver?' · '+ver:'')));const meta=[s.announced_on?'발표 '+s.announced_on:'',s.corrected_on?'정정 '+s.corrected_on:'',sourceRelationLabels[s.supersede_relation]||''].filter(Boolean).join(' · ');if(meta)d.append(node('p',meta,'source-note'));source(d,s.source_url,'원문 PDF 열기');dsec.append(d);}
    box.append(dsec);
    // 전형: 수시·정시
-   const psec=node('section',undefined,'detail-block');psec.append(node('h4','전형 정보'));
+   const psec=node('section',undefined,'detail-block sec-programs');psec.append(node('h4','전형 정보'));
    if(!rows.length)psec.append(node('p','공개된 전형 자료가 없습니다.','empty-state'));
    for(const round of ['susi','jeongsi']){const list=rows.filter(x=>x.round===round);if(!list.length)continue;psec.append(node('h5',`${roundLabel[round]} · ${list.length}건`));for(const x of list)psec.append(itemFor(x));}
    for(const x of rows.filter(x=>!roundLabel[x.round]))psec.append(itemFor(x));
    box.append(psec);
    // 변경사항
-   const csec=node('section',undefined,'detail-block');csec.append(node('h4','대학별 변경사항'));let nc=0;
+   const csec=node('section',undefined,'detail-block sec-changes');csec.append(node('h4','대학별 변경사항'));let nc=0;
    for(const x of rows)for(const c of x.changes||[]){nc++;const d=node('div',undefined,'detail-change');d.append(node('strong',`${blank(x.program_name)} · ${c.field}`),node('p','변경 전: '+(c.before_value??'미확인')),node('p','변경 후: '+(c.after_value??'미확인')));if(c.announced_on)d.append(node('p','발표일: '+c.announced_on,'source-note'));source(d,c.source?.source_url,'변경 공식 출처');csec.append(d);}
    try{for(const c of await fetchUnivChanges(id)){nc++;csec.append(univChangeCard(c,false));}}catch{}
    if(!nc)csec.append(node('p','등록된 변경사항이 없습니다.','empty-state'));box.append(csec);
-   const rsec=node('section',undefined,'detail-block');rsec.append(node('h4','과거 입시결과'));box.append(rsec);await resultsBlock(rsec,u?.name||name,current);
+   const rsec=node('section',undefined,'detail-block sec-results');rsec.append(node('h4','과거 입시결과 (입결)'));box.append(rsec);await resultsBlock(rsec,u?.name||name,current);
+   if(opts.jump==='results'&&current===detToken)rsec.scrollIntoView({block:'start'});
   }catch{if(current===detToken)empty(box,'자료를 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');}
  }
 
@@ -238,7 +248,7 @@ export function setupAdmissions(db,savers){
   if(tok!==detToken)return;
   if(!rows){sec.append(node('p','경쟁률·합격선·충원·수시이월 자료는 상담에서 확인할 수 있어요.','source-note'));return;}
   if(!rows.length){sec.append(node('p','등록된 입시결과가 없습니다.','empty-state'));return;}
-  sec.append(node('p','원장 전용 · 학생에게 공개되지 않은 자료입니다. 빈칸은 대학이 공개하지 않은 값이에요.','source-note'));
+  sec.append(node('p','원장 전용 · 학생에게 공개되지 않은 자료입니다. 빈칸은 대학이 공개하지 않은 값이에요. 표는 옆으로 밀어서 볼 수 있어요.','source-note'));
   const years=[...new Set(rows.map(x=>x.result_year))].sort((a,b)=>b-a);
   const bar=node('div',undefined,'result-filters');const ysel=node('select');ysel.setAttribute('aria-label','결과 학년도');for(const y of years)ysel.append(new Option(y+'학년도',y));
   const rsel=node('select');rsel.setAttribute('aria-label','수시·정시');for(const [v,t] of [['','수시·정시'],['susi','수시'],['jeongsi','정시']])rsel.append(new Option(t,v));

@@ -1,6 +1,6 @@
 // 홈: 오늘 볼 것만 — 내 목표(최대 3), 이번 주 브리핑 1편, 수능 D-day.
 // 읽기 전용이다. 합격 가능성이나 환산점수는 계산하지 않는다.
-import {node} from './release-data.js?v=res24';
+import {node} from './release-data.js?v=goal25';
 const CSAT={date:'2027-11-18',label:'2028 수능'};
 const fmt=d=>{const t=new Date(d);return isNaN(t)?'':t.toLocaleDateString('ko-KR',{month:'long',day:'numeric'});};
 function dday(iso){const t=new Date(iso+'T00:00:00+09:00'),now=new Date(Date.now()+9*3600e3);const today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())-9*3600e3;const n=Math.round((t-today)/864e5);return n>0?'D-'+n:n===0?'D-day':'';}
@@ -14,26 +14,29 @@ export function setupHome(db){
   wrap.append(mine,news,csat);
   let tries=0;(function place(){const home=document.getElementById('dashboard'),after=home?.querySelector('.welcome');if(after){after.after(wrap);return;}if(++tries<50)setTimeout(place,100);})();
   const link=(href,text,cls='today-link')=>{const a=node('a',text,cls);a.href=href;return a;};
-  const goal=(rank,title,sub,query)=>{const a=node('a',undefined,'goal-card');a.href='#admissions';
+  const goal=(rank,title,sub,query,uni,del)=>{const w=node('div',undefined,'goal-row');const a=node('a',undefined,'goal-card');a.href='#admissions';
     a.append(node('span',rank?String(rank):'☆','goal-rank'+(rank===1?' first':'')));const t=node('span',undefined,'goal-text');t.append(node('strong',title),node('small',sub||' '));a.append(t);
-    a.onclick=e=>{e.preventDefault();const f=document.querySelector('.home-search'),i=document.getElementById('homeSearch');if(f&&i){i.value=query;f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true}));}};return a;};
+    a.onclick=e=>{e.preventDefault();if(window.EduOpenUniversity){window.EduOpenUniversity(uni,'results');return;}const f=document.querySelector('.home-search'),i=document.getElementById('homeSearch');if(f&&i){i.value=query;f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true}));}};
+    const x=node('button','✕','goal-del');x.type='button';x.setAttribute('aria-label',title+' 목표에서 빼기');x.onclick=async()=>{if(!confirm(`'${title}' 목표를 지울까요?`))return;x.disabled=true;try{const r=await del();if(r?.error)throw r.error;document.dispatchEvent(new CustomEvent('edu:plans-changed'));document.dispatchEvent(new CustomEvent('edu:favorites-changed'));loadMine(current);}catch{x.disabled=false;alert('지우지 못했어요. 다시 시도해 주세요.');}};
+    w.append(a,x);return w;};
+  let current=null;
   let token=0;
   async function loadMine(user){
-    const t=++token;mineBody.replaceChildren();
+    const t=++token;current=user;mineBody.replaceChildren();
     if(!user?.id){mineBody.append(node('p','로그인하면 내 목표 대학이 여기에 보여요.','today-empty'),link('#my-page','로그인하기 →'));return;}
     mineBody.append(node('p','불러오는 중…','today-empty'));
     const safe=async f=>{try{return await f();}catch{return {error:true};}};
     const [plan,fav]=await Promise.all([
-      safe(()=>db.from('edu_target_universities').select('university,department,priority').eq('user_id',user.id).order('priority',{ascending:true,nullsFirst:false})),
-      safe(()=>db.from('edu_favorites').select('university,unit,program_name').eq('user_id',user.id).order('admission_year',{ascending:false}))
+      safe(()=>db.from('edu_target_universities').select('id,university,department,priority').eq('user_id',user.id).order('priority',{ascending:true,nullsFirst:false})),
+      safe(()=>db.from('edu_favorites').select('id,university,unit,program_name').eq('user_id',user.id).order('admission_year',{ascending:false}))
     ]);
     if(t!==token)return;mineBody.replaceChildren();
     if(plan.error&&fav.error){mineBody.append(node('p','지금은 내 목표를 불러오지 못했어요.','today-empty'));return;}
     const seen=new Set(),rows=[];
-    for(const r of plan.data||[]){const k=r.university+'|'+(r.department||'');if(seen.has(k))continue;seen.add(k);rows.push({rank:r.priority||null,title:[r.university,r.department].filter(Boolean).join(' '),sub:r.priority?r.priority+'순위':'관심 학과',q:r.department||r.university});}
-    for(const r of fav.data||[]){const k=r.university+'|'+(r.unit||'');if(seen.has(k))continue;seen.add(k);rows.push({rank:null,title:[r.university,r.unit].filter(Boolean).join(' '),sub:r.program_name||'관심 대학',q:r.unit||r.university});}
+    for(const r of plan.data||[]){const k=r.university+'|'+(r.department||'');if(seen.has(k))continue;seen.add(k);rows.push({rank:r.priority||null,title:[r.university,r.department].filter(Boolean).join(' '),sub:r.priority?r.priority+'순위':'관심',q:r.department||r.university,uni:r.university,del:()=>db.from('edu_target_universities').delete().eq('id',r.id).eq('user_id',user.id)});}
+    for(const r of fav.data||[]){const k=r.university+'|'+(r.unit||'');if(seen.has(k))continue;seen.add(k);rows.push({rank:null,title:[r.university,r.unit].filter(Boolean).join(' '),sub:r.program_name||'관심',q:r.unit||r.university,uni:r.university,del:()=>db.from('edu_favorites').delete().eq('id',r.id).eq('user_id',user.id)});}
     if(!rows.length){mineBody.append(node('p','입시정보에서 ☆를 누르면 여기에 모여요.','today-empty'),link('#admissions','대학·학과 찾기 →'));return;}
-    for(const r of rows.slice(0,3))mineBody.append(goal(r.rank,r.title,r.sub,r.q));
+    rows.sort((a,b)=>(a.rank||9)-(b.rank||9));for(const r of rows.slice(0,3))mineBody.append(goal(r.rank,r.title,r.sub,r.q,r.uni,r.del));
     if(rows.length>3)mineBody.append(node('p',`외 ${rows.length-3}곳`,'today-empty'));
   }
   async function loadNews(){
@@ -46,5 +49,6 @@ export function setupHome(db){
   }
   const d=dday(CSAT.date);csat.replaceChildren(node('span',`${CSAT.label} (11.18)`),node('strong',d||'종료'));
   loadNews();loadMine(null);
+  document.addEventListener('edu:plans-changed',()=>{if(current)loadMine(current);});
   return {setUser:loadMine};
 }
