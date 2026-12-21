@@ -1,14 +1,14 @@
-import {setupMaterials} from './release-materials.js?v=res24';
-import {setupCalendar} from './release-calendar.js?v=res24';
-import {setupHome} from './release-home.js?v=res24';
-import {$,node,field,resultBox,empty,setupAdmissions,setupCoaching} from './release-data.js?v=res24';
-import {setupBriefings} from './release-briefings.js?v=res24';
-export {safeSource} from './release-data.js?v=res24';
+import {setupMaterials} from './release-materials.js?v=goal25';
+import {setupCalendar} from './release-calendar.js?v=goal25';
+import {setupHome} from './release-home.js?v=goal25';
+import {$,node,field,resultBox,empty,setupAdmissions,setupCoaching} from './release-data.js?v=goal25';
+import {setupBriefings} from './release-briefings.js?v=goal25';
+export {safeSource} from './release-data.js?v=goal25';
 export function setupReleaseContent(db){
   document.querySelectorAll('.initial-content-state').forEach(e=>e.remove());
   let user=null,epoch=0;const loaded=new Set();
   const homeToday=setupHome(db);
-  const {query,year,search}=setupAdmissions(db,{favorite:saveFavorite,department:saveDepartment});
+  const {query,year,search}=setupAdmissions(db,{favorite:saveFavorite,department:saveDepartment,goal:(...a)=>saveGoal(...a)});
   const goals=$('universities');goals.append(node('p','관심 대학과 학과·희망 전형·지원 계획을 계정에 저장할 수 있습니다. 입시정보 검색 결과에서 \'대학 저장\'·\'전형 저장\'·\'학과 저장\'을 누르면 여기에 모입니다. 합격 확률은 제공하지 않습니다.'));
   const favForm=node('form');favForm.id='favoriteForm';const uni=field(favForm,'favoriteUniversity','관심 대학명');uni.required=true;uni.maxLength=100;
   const favYear=field(favForm,'favoriteYear','지원 학년도','number');favYear.min=2027;favYear.max=2100;favYear.defaultValue='2028';favYear.required=true;
@@ -20,6 +20,13 @@ const scoreLink=node('a','현재 성적과 과목별 목표 비교 →');scoreLi
   async function saveFavorite(entry,button){const owner=user?.id,version=epoch;if(!owner){favoriteStatus.textContent='로그인한 뒤 관심 대학을 저장하세요.';window.EduShell.go('my-page');return;}button.disabled=true;const program=entry.program_id?{program_id:entry.program_id,program_key:entry.program_id,unit:entry.unit||null,round:['susi','jeongsi'].includes(entry.round)?entry.round:null,program_name:entry.program_name||null}:{program_key:''};try{const r=await db.from('edu_favorites').upsert({user_id:owner,university:String(entry.university).trim(),admission_year:Number(entry.admission_year),...program},{onConflict:'user_id,university,admission_year,program_key'});if(version!==epoch)return;const label=entry.program_id?'관심 전형':'관심 대학';favoriteStatus.textContent=r.error?label+'을 저장하지 못했습니다.':label+'을 저장했습니다.';if(!r.error){window.EduDrafts?.saved(favForm);loadFavorites();}return r.error?'failed':'saved';}catch{if(version===epoch)favoriteStatus.textContent='저장하지 못했습니다. 입력은 유지됩니다. 연결을 확인해 주세요.';return 'failed';}finally{button.disabled=false;}}
   // 관심 학과: stored in the 목표 학과·지원 계획 table without a priority, so it can later be ranked there.
   async function saveDepartment(entry,button){const owner=user?.id,version=epoch;if(!owner){favoriteStatus.textContent='로그인한 뒤 관심 학과를 저장하세요.';window.EduShell.go('my-page');return;}button.disabled=true;try{const r=await db.from('edu_target_universities').insert({university:String(entry.university).trim(),university_id:entry.university_id,department:entry.department,admission_year:Number(entry.admission_year),priority:null,program_type:null}).select('id').maybeSingle();if(version!==epoch)return;if(r.error)return r.error.code==='23505'?'exists':'failed';document.dispatchEvent(new CustomEvent('edu:plans-changed'));return 'saved';}catch{return 'failed';}finally{button.disabled=false;}}
+  // 내 목표 한 곳에 저장: 대학만 또는 대학+학과. 이미 있으면 'exists'.
+  async function saveGoal(entry,button){const owner=user?.id,version=epoch;if(!owner){window.EduShell.go('my-page');return;}if(button)button.disabled=true;
+    try{const uni=String(entry.university).trim(),dep=entry.department?String(entry.department).trim():null,yr=Number(entry.admission_year)||2028;
+      let q=db.from('edu_target_universities').select('id').eq('user_id',owner).eq('university',uni).eq('admission_year',yr);q=dep?q.eq('department',dep):q.is('department',null);
+      const ex=await q.limit(1);if(version!==epoch)return;if(!ex.error&&ex.data?.length)return 'exists';
+      const r=await db.from('edu_target_universities').insert({university:uni,university_id:entry.university_id||null,department:dep,admission_year:yr,priority:null,program_type:null}).select('id').maybeSingle();if(version!==epoch)return;
+      if(r.error)return r.error.code==='23505'?'exists':'failed';document.dispatchEvent(new CustomEvent('edu:plans-changed'));return 'saved';}catch{return 'failed';}finally{if(button)button.disabled=false;}}
   favForm.onsubmit=e=>{e.preventDefault();if(favForm.reportValidity())saveFavorite({university:uni.value,admission_year:favYear.value},favForm.querySelector('button'));};
   setupCalendar(db);
   const loadBriefings=setupBriefings(db),coaching=setupCoaching(db);
@@ -27,10 +34,11 @@ const scoreLink=node('a','현재 성적과 과목별 목표 비교 →');scoreLi
   document.addEventListener('edu:screen',e=>{if(loaded.has(e.detail))return;loaded.add(e.detail);if(e.detail==='admissions')search();if(e.detail==='universities')loadFavorites();if(e.detail==='coaching')coaching.load();if(e.detail==='briefings')loadBriefings();});
   function setUser(next){if(next?.id===user?.id)return;user=next;homeToday.setUser(next);loadBriefings.setUser?.(next);++epoch;++favoriteToken;favoriteStatus.textContent='';favForm.reset();window.EduDrafts?.saved(favForm);loadFavorites();coaching.clear();loaded.delete('coaching');if(location.hash==='#coaching')coaching.load();}
   let authSequence=0;document.addEventListener('edu:auth',e=>{++authSequence;setUser(e.detail);});const initialAuth=authSequence;
-  import('./release-management.js?v=res24').then(({setupManagement})=>setupManagement(db,$('adminPanel'))).catch(()=>{});
-  import('./release-admin.js?v=res24').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
-  import('./release-univ-admin.js?v=res24').then(({setupUniversityChangesAdmin})=>setupUniversityChangesAdmin(db,$('adminPanel'))).catch(()=>{});
-  import('./release-plans.js?v=res24').then(({setupPlans})=>setupPlans(db,goals)).catch(()=>{});
+  import('./release-management.js?v=goal25').then(({setupManagement})=>setupManagement(db,$('adminPanel'))).catch(()=>{});
+  import('./release-admin.js?v=goal25').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
+  import('./release-univ-admin.js?v=goal25').then(({setupUniversityChangesAdmin})=>setupUniversityChangesAdmin(db,$('adminPanel'))).catch(()=>{});
+  import('./release-plans.js?v=goal25').then(({setupPlans})=>{setupPlans(db,goals);return import('./release-goals.js?v=goal25');}).then(({setupGoals})=>setupGoals(db,goals)).catch(()=>{});
+  document.addEventListener('edu:favorites-changed',()=>loadFavorites());
   db.auth.getUser().then(r=>{if(initialAuth===authSequence)setUser(r.data?.user||null);}).catch(()=>{});
   loadFavorites();window.EduShell.refresh();
 }

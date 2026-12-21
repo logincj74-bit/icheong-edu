@@ -229,8 +229,8 @@ header { padding-block: 16px; }
 .today-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
 .today-card h3{margin:0 0 10px;font-size:1.05rem;color:var(--ink)}
 .today-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.goal-card{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #eef3f1;color:var(--ink);text-decoration:none;min-height:44px}
-.goal-card:first-of-type{border-top:0}
+.goal-card{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 0;color:var(--ink);text-decoration:none;min-height:44px}
+.goal-row{display:flex;align-items:center;gap:8px;border-top:1px solid #eef3f1}.goal-row:first-of-type{border-top:0}
 .goal-rank{flex:none;width:32px;height:32px;border-radius:50%;background:#e3eeea;color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:center}
 .goal-rank.first{background:var(--accent);color:#fff}
 .goal-text{display:flex;flex-direction:column;min-width:0}.goal-text strong{font-size:1rem;word-break:keep-all;overflow-wrap:anywhere}.goal-text small{color:var(--muted);font-size:.85rem}
@@ -341,3 +341,29 @@ header { padding-block: 16px; }
 #admissionDetail,#admissionDetail>div,#admissionDetail .detail-block{min-width:0;max-width:100%}
 #admissionDetail .data-table-wrap{max-width:100%}
 .result-filters select,.result-filters input{min-width:0;width:100%}
+/* 내 목표 쉽게 */
+.goal-del{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--muted);font-size:1rem;padding:0;min-height:44px}
+.goal-del:hover{color:#b42318;border-color:#f0c2bd}
+.goals-easy{display:grid;gap:10px;margin:0 0 16px}
+.goals-hint{margin:0;color:var(--muted);font-size:.95rem}
+.goals-add{display:grid;grid-template-columns:1fr auto;gap:8px}
+.goals-add input{min-width:0;font-size:1.05rem}
+.goals-add button{min-width:76px}
+.goals-status{margin:0;min-height:1.2em;color:var(--accent);font-weight:600}
+.goals-list{display:grid;gap:10px}
+.goal-item{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff;display:grid;gap:10px}
+.goal-item.first{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.goal-item-head{display:flex;align-items:center;gap:10px}
+.goal-item-text{flex:1;min-width:0;display:grid;gap:2px}
+.goal-item-text strong{font-size:1.05rem;word-break:keep-all;overflow-wrap:anywhere}
+.goal-item-text small{color:var(--muted)}
+.goal-ranks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.goal-rank-btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#f6faf8;color:var(--ink);font-weight:700;padding:0}
+.goal-rank-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.goal-open{min-height:44px;width:100%}
+.goals-advanced{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.goals-advanced>summary{cursor:pointer;color:var(--muted);font-weight:600;min-height:44px;display:flex;align-items:center}
+.detail-jumps{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.detail-jumps button{min-height:44px}
+.detail-goal{font-weight:700}
+.goal-add{margin-top:8px;min-height:44px;font-weight:700}
