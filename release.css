@@ -213,11 +213,11 @@ header { padding-block: 16px; }
 .home-chips button{min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--accent);font-weight:700}
 .menu-groups{display:grid;gap:14px}
 .menu-group h3{margin:0 0 6px;font-size:.9rem;color:var(--muted);letter-spacing:.02em}
-.menu-group .menu-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.menu-group .menu-grid,.more-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 @media (min-width:760px){.menu-groups{grid-template-columns:1fr 1fr}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .menu-group{background:none;border:0;box-shadow:none;padding:0;margin:0}
-.menu-group .menu-grid{grid-template-columns:1fr;gap:6px}
+.menu-group .menu-grid,.more-grid{grid-template-columns:1fr;gap:6px}
 .menu-group .menu-card,.menu-group .menu-toggle{display:grid;grid-template-columns:28px 1fr;column-gap:12px;align-items:center;min-height:0;padding:10px 14px}
 .menu-group .menu-card svg,.menu-group .menu-toggle svg{grid-row:span 2;width:24px;height:24px;margin:0}
 .menu-group .menu-card strong,.menu-group .menu-toggle strong{margin:0;font-size:.98rem}
@@ -328,3 +328,6 @@ header { padding-block: 16px; }
 @media print{.brief-topic-admin,.brief-unis h4{display:none!important}.brief-uni{border:0;background:none;padding:0 6px 0 0;min-height:0}}
 #noticeEmptyTrash{background:#b3261e;color:#fff;border-color:#b3261e;min-height:44px}
 #releaseEmptyTrash{background:#b3261e;color:#fff;border-color:#b3261e;min-height:44px}
+.more-note{margin:0 0 12px;color:var(--muted)}
+.more-grid .menu-card,.more-grid .menu-toggle{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:12px;row-gap:0;align-items:center;padding:12px 16px;min-height:56px;text-align:left}.more-grid .menu-card svg,.more-grid .menu-toggle svg{grid-row:span 2;width:24px;height:24px}
+.more-grid .menu-card.menu-expand{display:block;padding:0;min-height:0}.more-grid .menu-expand .menu-toggle{width:100%;border:0;background:none;font:inherit;color:inherit}.more-grid .menu-sublist{margin:0 16px 12px 56px}
