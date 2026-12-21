@@ -99,6 +99,7 @@ const sdk = require('./fixture-sdk.cjs');
       await page.getByLabel('등급',{exact:true}).fill('2');
       await page.getByRole('button',{name:'성적 저장',exact:true}).click();
       await page.locator('#scoreStatus').getByText('과목 성적을 저장했습니다.').waitFor();
+      assert.match(await page.locator('#scoreNext').innerText(),/다음 과목 입력/);
       await page.locator('#trendMetric').selectOption('grade');
       assert.equal(await page.locator('#trendRows strong').last().textContent(),'2등급');
       await page.getByLabel('등급',{exact:true}).fill('3');

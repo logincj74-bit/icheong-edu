@@ -367,3 +367,10 @@ header { padding-block: 16px; }
 .detail-jumps button{min-height:44px}
 .detail-goal{font-weight:700}
 .goal-add{margin-top:8px;min-height:44px;font-weight:700}
+/* 홈이 아닌 화면에서는 큰 로고 머리를 숨겨 바로 내용이 보이게 */
+body:not([data-route="home"]) header#home{display:none}
+.exam-new-title{margin:18px 0 6px;font-size:1rem;color:var(--muted)}
+#examList{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+#examList li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+#examList li button{min-height:44px;margin:6px 6px 0 0}
+.score-next{margin:6px 0 0;min-height:44px;font-weight:700}

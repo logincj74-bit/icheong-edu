@@ -1,6 +1,6 @@
 // 내 목표: 한 줄로 추가하고, 1·2·3을 눌러 순위를 정하고, ✕로 지운다.
 // 기존 표 두 개(edu_target_universities, edu_favorites)를 그대로 쓰며 DB 구조는 바꾸지 않는다.
-import {node} from './release-data.js?v=goal25';
+import {node} from './release-data.js?v=easy26';
 const YEAR=2028;
 // 받침에 맞춰 '을/를'
 const eul=w=>{const c=String(w).trim().slice(-1).charCodeAt(0);return w+(c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28?'을':'를');};
