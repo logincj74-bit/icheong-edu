@@ -726,3 +726,9 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
 - release-briefings.js: 펼친 브리핑·전체 화면 아래 '이 브리핑의 대학' 버튼(브리핑 universities + 본문에 나온 공개 대학명, 최대 20) → #admissions로 이동해 대학명 검색 실행
 - 관리자(edu_admin_context.is_admin)에게만 '주제 지정 (관리자)' 체크박스 12개 → edu_admin_set_briefing_topics 저장, 즉시 필터 반영. 비우면 본문 키워드 자동 분류
 - 공개 브리핑만 화면에 나오므로 주제는 공개 후 지정. 리소스 brief17, 캐시 shell-29
+
+## 2026-12-21 · 원장 공지 관리: 공지 화면으로 이동·영구 삭제·휴지통 비우기·저장하고 게시 (원장 요청)
+- DB: `20261225090000_edu_notice_purge.sql` 운영 적용 — `edu_admin_delete_notice(id, version)`(휴지통 공지만), `edu_admin_empty_notice_trash()`. 관리자 전용(edu_admin_require), anon 실행 불가. 되돌리기는 함수 drop(지운 공지는 복구 불가)
+- 화면: 원장 공지 관리 패널을 마이페이지 → **공지 화면**으로 옮김. 휴지통 목록에 '영구 삭제'(확인 2회), '휴지통 비우기'(확인 2회), 작성 화면에 '저장하고 게시'
+- 관심 브리핑 보관함 상자가 공지 화면에 잘못 보이던 문제 수정(마이페이지 메뉴 아래, data-screen=my-page)
+- 리소스 notice18, notices.js notices2, 캐시 shell-30

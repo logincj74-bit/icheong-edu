@@ -1,5 +1,5 @@
-import {node,field,resultBox,empty,programTypes,safeSource,unavailable,admissionReviewLabels,sourceRelationLabels} from './release-data.js?v=brief17';
-import {convert as convertCsv,PROGRAM_COLUMNS} from './admissions-csv.js?v=brief17';
+import {node,field,resultBox,empty,programTypes,safeSource,unavailable,admissionReviewLabels,sourceRelationLabels} from './release-data.js?v=notice18';
+import {convert as convertCsv,PROGRAM_COLUMNS} from './admissions-csv.js?v=notice18';
 const E=(name,label,type='text',required=false,choices)=>({name,label,type,required,choices});
 const choices=values=>values.map(v=>Array.isArray(v)?v:[v,v]);
 const schema={

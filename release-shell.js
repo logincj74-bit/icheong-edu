@@ -86,7 +86,7 @@
     <a href="support.html">${icon('news')}고객지원</a>
   </nav>`;
   document.getElementById('auth').before(accountMenu);
-  for(const id of ['auth','account','recovery','deletionComplete','privacy-notice','adminPanel','noticeAdmin'])assign(id,'my-page');
+  for(const id of ['auth','account','recovery','deletionComplete','privacy-notice','adminPanel'])assign(id,'my-page');assign('noticeAdmin','notices');
   assign('exams','scores');assign('scorePanel','scores');
   const steps=document.createElement('section');steps.className='score-overview';steps.dataset.screen='scores';
   steps.innerHTML='<h2>모의고사 기록</h2><ol class="score-steps"><li>시험 선택</li><li>성적 입력</li><li>저장</li></ol>';
@@ -97,7 +97,7 @@
   const status=document.getElementById('status').parentElement; status.classList.add('connection-status');
   const nav=document.querySelector('.edu-nav');nav.innerHTML=[['home','홈','school'],['admissions','입시정보','university'],['scores','성적관리','chart'],['coaching','학습코칭','compass'],['my-page','마이페이지','user']].map(([id,label,symbol])=>`<a href="#${id}">${icon(symbol)}<span>${label}</span></a>`).join('');
   const subnav=document.createElement('nav');subnav.className='screen-links';subnav.setAttribute('aria-label','관련 메뉴');main.insertBefore(subnav,home.nextSibling);
-  const aliases={'compare-universities':'admissions','account-settings':'my-page',trendHeading:'analysis',scoreHeading:'scores',privacy:'my-page','privacy-notice':'my-page','privacy-requests':'my-page',adminPanel:'my-page',noticeAdmin:'my-page',accountDeletion:'my-page'};
+  const aliases={'compare-universities':'admissions','account-settings':'my-page',trendHeading:'analysis',scoreHeading:'scores',privacy:'my-page','privacy-notice':'my-page','privacy-requests':'my-page',adminPanel:'my-page',noticeAdmin:'notices',accountDeletion:'my-page'};
   const routes=new Set(['home',...menus.map(m=>m[0])]);let route='home';
   function render(){
     const previousRoute=route;

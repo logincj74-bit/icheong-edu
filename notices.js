@@ -83,7 +83,7 @@ export function setupNotices(db, el) {
   async function loadAdmin() {
     const current = ++request, account = owner, selected = state.value;
     list.replaceChildren();
-    el('noticePrevious').hidden = el('noticeNext').hidden = true;
+    el('noticePrevious').hidden = el('noticeNext').hidden = el('noticeEmptyTrash').hidden = true;
     status.textContent = '관리 공지를 불러오는 중입니다.';
     try {
       const result = await db.rpc('edu_admin_list_notices', {p_state:selected, p_limit:20, p_offset:offset});
@@ -95,7 +95,7 @@ export function setupNotices(db, el) {
         const info = document.createElement('p');
         info.textContent = labels[record.state] + ' · 수정 ' + dateText(record.updated_at);
         item.append(heading, info);
-        const actions = record.state === 'trashed' ? [['restore','초안으로 복원']] : [
+        const actions = record.state === 'trashed' ? [['restore','초안으로 복원'], ['delete','영구 삭제']] : [
           ['edit','공지 수정'], [record.state === 'published' ? 'unpublish' : 'publish', record.state === 'published' ? '게시 취소' : '게시'], ['trash','공지 휴지통으로 이동']
         ];
         for (const [action, text] of actions) {
@@ -104,6 +104,11 @@ export function setupNotices(db, el) {
           button.onclick = () => {
             if (operation || current !== request) return;
             if (action === 'edit') return openEditor(record);
+            if (action === 'delete') {
+              if (confirm('이 공지를 영구 삭제할까요? 삭제하면 되살릴 수 없습니다.') && confirm('정말 영구 삭제합니다. 계속할까요?'))
+                return perform('edu_admin_delete_notice', {p_id:record.id, p_expected_version:record.version}, 'delete');
+              return;
+            }
             const prompts = {
               publish:'이 공지를 게시할까요? 로그인하지 않은 방문자도 제목과 본문을 볼 수 있습니다. 학생 개인정보가 없는지 확인해 주세요.',
               unpublish:'게시를 취소하고 초안으로 보관할까요?',
@@ -118,6 +123,7 @@ export function setupNotices(db, el) {
         }
         list.append(item);
       }
+      el('noticeEmptyTrash').hidden = !(selected === 'trashed' && list.children.length);
       el('noticePrevious').hidden = offset === 0;
       el('noticeNext').hidden = !result.data?.has_more;
       status.textContent = list.children.length ? '' : '이 상태의 공지가 없습니다.';
@@ -144,12 +150,20 @@ export function setupNotices(db, el) {
       closeEditor();
       if (action === 'save' || action === 'unpublish' || action === 'restore') state.value = 'draft';
       if (action === 'publish') state.value = 'published';
+      if (action === 'savePublish') {
+        const rec = result.data.record;
+        const pub = await db.rpc('edu_admin_notice_action', {p_id:rec.id, p_action:'publish', p_expected_version:rec.version});
+        if (current !== epoch || account !== owner || operation !== token) return;
+        if (pub.error) {state.value = 'draft'; throw pub.error;}
+        state.value = 'published';
+      }
       offset = 0;
       const loaded = await loadAdmin();
       if (current !== epoch || account !== owner || operation !== token) return;
       if (loaded) status.textContent = {
         save:'초안을 저장했습니다. 아직 공개되지 않았습니다.', publish:'공지를 게시했습니다.',
-        unpublish:'게시를 취소했습니다.', trash:'공지 휴지통으로 이동했습니다.', restore:'초안으로 복원했습니다. 아직 공개되지 않았습니다.'
+        unpublish:'게시를 취소했습니다.', trash:'공지 휴지통으로 이동했습니다.', restore:'초안으로 복원했습니다. 아직 공개되지 않았습니다.',
+        delete:'공지를 영구 삭제했습니다.', empty:'휴지통을 비웠습니다.', savePublish:'공지를 저장하고 게시했습니다.'
       }[action];
       await loadPublic(true);
     } catch (error) {
@@ -166,6 +180,8 @@ export function setupNotices(db, el) {
   title.oninput = body.oninput = preview;
   form.onsubmit = event => {
     event.preventDefault();
+    const publishNow = event.submitter?.id === 'noticeSavePublish';
+    if (publishNow && !confirm('저장하고 바로 게시할까요? 로그인하지 않은 방문자도 볼 수 있습니다. 학생 개인정보가 없는지 확인해 주세요.')) return;
     if (!form.reportValidity() || operation) return;
     if (!title.value.trim() || !body.value.trim()) {
       el('noticeFormStatus').textContent = '제목과 본문을 입력하세요.'; return;
@@ -173,11 +189,16 @@ export function setupNotices(db, el) {
     return perform('edu_admin_save_notice', {
       p_id:edit?.id ?? null, p_title:title.value.trim(), p_body:body.value.trim(),
       p_is_pinned:pinned.checked, p_expected_version:edit?.version ?? null
-    }, 'save');
+    }, publishNow ? 'savePublish' : 'save');
   };
   more.onclick = () => loadPublic();
   el('noticePublicReload').onclick = () => loadPublic(true);
   el('noticeNew').onclick = () => openEditor();
+  el('noticeEmptyTrash').onclick = () => {
+    if (operation) return;
+    if (confirm('휴지통의 공지를 모두 영구 삭제할까요? 삭제하면 되살릴 수 없습니다.') && confirm('정말 휴지통을 비웁니다. 계속할까요?'))
+      return perform('edu_admin_empty_notice_trash', {}, 'empty');
+  };
   el('noticeCancel').onclick = () => {if (!operation) closeEditor();};
   state.onchange = () => {if (!operation) {offset = 0; return loadAdmin();}};
   el('noticeAdminReload').onclick = () => {if (!operation) {offset = 0; return loadAdmin();}};
