@@ -796,3 +796,8 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
 - 과목 성적 저장 뒤 '다음 과목 입력 → ○○' 버튼(#scoreNext)으로 한 시험을 이어서 입력
 - 소식: 알림이 아직 켜지지 않았으면 '준비 중' 상자를 숨김(관리자에게는 '알림 서버 켜기' 그대로)
 - 리소스 easy26, scores.js?v=easy26, 캐시 shell-38
+
+## 2026-12-21 프로필 카드 (이청Trip과 같은 모양)
+- DB(원장 요청): migration 20261228090000_edu_profile_avatar.sql 운영 적용 — edu_profiles.avatar_data(text, 200,000자 이하 image data URL). 기존 own_rows RLS 그대로(본인만). 버킷·공개 URL 없음. 롤백: drop column avatar_data
+- release-profile.js: 마이페이지 맨 위(#profileTop, data-screen=my-page)와 더보기 맨 위(작게)에 사진·이름·'목표 N곳 · 모의고사 N회'·프로필 편집. 📷로 사진 고르면 기기에서 256px JPEG로 줄여 저장
+- 이름이 있으면 기존 이름 양식은 접고 '프로필 편집'을 누르면 펼쳐 이동. 리소스 prof27, 캐시 shell-39
