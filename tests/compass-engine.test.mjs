@@ -111,30 +111,41 @@ const stdBase = {
   ],
 };
 
-test('조선대 인문계 배점 계산과 한국사 가산 미반영 부분 표시', () => {
-  // 국240*.8=192, 수200*.75=150, 영4등급185, 탐160*.8=128 → 655
+test('조선대 인문계 배점 계산과 한국사 가산점 (원문 20쪽 1~3등급 10점)', () => {
+  // 국240*.8=192, 수200*.75=150, 영4등급185, 탐160*.8=128 → 655 + 한국사 1등급 10 = 665
   const r = calculateCompass(stdBase, rule('chosun-2028-humanities'));
   assert.equal(r.status, 'ok');
-  assert.equal(r.total, 655);
-  assert.equal(r.partial, true);
-  assert.ok(r.bonuses.some((b) => b.note?.includes('한국사 가산점')));
+  assert.equal(r.total, 665);
+  assert.equal(r.partial, false);
+  assert.equal(r.bonuses.find((b) => b.label.includes('한국사')).points, 10);
+});
+
+test('한국사 가산/감점 등급 구간 경계 (조선 20쪽·전남 24쪽·충남 33쪽)', () => {
+  const at = (id, grade) => calculateCompass({ ...stdBase, history: { grade } }, rule(id))
+    .bonuses.find((b) => b.label.includes('한국사'))?.points;
+  // 조선: 1~3등급 10, 4~6등급 9, 7~9등급 8
+  assert.deepEqual([3, 4, 6, 7, 9].map((g) => at('chosun-2028-humanities', g)), [10, 9, 9, 8, 8]);
+  // 전남: 1~5등급 10, 6등급 9, 7등급 8, 8등급 7, 9등급 0 (총점 보류 중에도 가산점 표시)
+  assert.deepEqual([5, 6, 7, 8, 9].map((g) => at('chonnam-2028-humanities', g)), [10, 9, 8, 7, 0]);
+  // 충남: 1~3등급 0, 4~6등급 -1, 7~9등급 -2
+  assert.deepEqual([3, 4, 6, 7, 9].map((g) => at('chungnam-2028-humanities', g)), [0, -1, -1, -2, -2]);
 });
 
 test('조선대 의예·치의예·약학은 통합과학만 반영한다', () => {
   const r = calculateCompass(stdBase, rule('chosun-2028-medical'));
   assert.equal(r.status, 'ok');
-  // 국200*.8=160, 수280*.75=210, 영185, 탐120*.75(통합과학)=90 → 645
-  assert.equal(r.total, 645);
+  // 국200*.8=160, 수280*.75=210, 영185, 탐120*.75(통합과학)=90 → 645 + 한국사 10 = 655
+  assert.equal(r.total, 655);
   const socialOnly = { ...stdBase, inquiry: [stdBase.inquiry[0]] };
   assert.equal(calculateCompass(socialOnly, rule('chosun-2028-medical')).status, 'hold');
 });
 
-test('전남대·충남대는 표준점수 세부 산출식 미확인이라 총점을 보류한다', () => {
+test('전남대·충남대는 표준점수 세부 산출식이 원문에 없음 확정이라 총점을 보류한다', () => {
   for (const id of ['chonnam-2028-humanities', 'chonnam-2028-medical', 'chungnam-2028-natural', 'chungnam-2028-arts']) {
     const r = calculateCompass(stdBase, rule(id));
     assert.equal(r.status, 'hold', id);
     assert.equal(r.total, null, id);
-    assert.ok(r.reasons.some((x) => x.includes('미확인')), id);
+    assert.ok(r.reasons.some((x) => x.includes('원문에 없음')), id);
     assert.ok(r.components.length > 0, id);
   }
   // 전남대 영어 등급점수는 확인된 값으로 표시된다
@@ -179,7 +190,7 @@ test('4개교 규칙·모집단위 무결성 (배점 합, 출처)', () => {
   assert.equal(COMPASS_UNITS['충남대학교'].length, 78);
   assert.equal(COMPASS_UNITS['충북대학교'].length, 83);
   // 미확인 요소가 있는 규칙은 부분 계산으로 표시된다
-  for (const id of ['chosun-2028-natural', 'chungbuk-2028-arts']) {
+  for (const id of ['chosun-2028-arts', 'chungbuk-2028-arts']) {
     assert.ok(rule(id).excludedNotes.length > 0, id);
   }
 });
