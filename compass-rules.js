@@ -1,4 +1,4 @@
-// 합격나침반 구조화 환산 규칙 (국립군산대·전주대 + 조선대·전남대·충남대·충북대, 2028학년도 시행계획)
+// 합격나침반 구조화 환산 규칙 (군산대·전주대·전북대·원광대·우석대 + 조선대·전남대·충남대·충북대, 2028학년도 시행계획)
 // 모든 수치는 공식 입학처 원문에서 확인한 것만 넣었다. 확인 안 된 값은 notes에 미확인으로 남긴다.
 // 모집단위 목록·군·인원은 저장소 pending CSV(2028 시행계획 수집본, review_status=미확인)에서 가져왔다.
 
@@ -246,6 +246,74 @@ COMPASS_RULES.push(
       inqRatio('inquirySocial', 100, 60, 40, 'social'), inqRatio('inquiryScience', 100, 60, 40, 'science')],
     excludedNotes: ['실기 500점은 입력이 없어 반영하지 않았습니다. 수능 부분만이며 전형총점이 아닙니다.'],
     notes: ['기본점수 300 + 실질반영 200. 체육교육과(수능 650+실기 350)는 영역 비율 세부 미확인이라 규칙을 만들지 않았습니다.'] },
+);
+
+// ---- 전북대·원광대·우석대 (2028 시행계획, 메모 PR #183의 핵심 표를 공식본에서 대조) ----
+const JBNU_SOURCE = { title: '2028학년도 전북대학교 대학입학전형 시행계획 (26년 8월 1차 수정)', url: 'https://enter.jbnu.ac.kr/detail.do?menuurl=69HsiUDd88Yz%2F6q8AbV4%2BA%3D%3D&board_seq=43577&categoryid=22', pages: '인쇄 54~55쪽(산출식·영어 환산·반영비율·한국사 감점)', announcedOn: '2026-08-04', checkedOn: '2026-12-22' };
+const WKU_SOURCE = { title: '2028학년도 원광대학교 입학전형 시행계획(안) V2.1', url: 'https://ipsi.wku.ac.kr/file/download.do?sfn=20260910032421442_2028%ed%95%99%eb%85%84%eb%8f%84+%ec%9b%90%ea%b4%91%eb%8c%80%ed%95%99%ea%b5%90+%ec%9e%85%ed%95%99%ec%a0%84%ed%98%95+%ec%8b%9c%ed%96%89%ea%b3%84%ed%9a%8d(%ec%95%88)_%ea%b2%8c%ec%8b%9c%ec%9a%a9_V2.1.pdf&ofn=2028%ed%95%99%eb%85%84%eb%8f%84+%ec%9b%90%ea%b4%91%eb%8c%80%ed%95%99%ea%b5%90+%ec%9e%85%ed%95%99%ec%a0%84%ed%98%95+%ec%8b%9c%ed%96%89%ea%b3%84%ed%9a%8d(%ec%95%88)_%ea%b2%8c%ec%8b%9c%ec%9a%a9_V2.1.pdf', pages: '인쇄 19·25쪽(반영비율·영어/한국사 환산)', announcedOn: '2026-03', checkedOn: '2026-12-22' };
+const WSU_SOURCE = { title: '2028학년도 우석대학교 대학입학전형 시행계획', url: 'https://enter.woosuk.ac.kr/main/filedown.php?menu=42&no=2578', pages: '인쇄 9쪽(반영비율·영어 환산·한국사 가산)', announcedOn: '2026-04-29', checkedOn: '2026-12-22' };
+
+// 전북대: 변환점수(백분위×5)×반영비율. 탐구는 사회·과학을 따로 반영, 직업탐구 미반영.
+const JBNU_HISTORY = { 1: 0, 2: 0, 3: 0, 4: 0, 5: -5, 6: -6, 7: -7, 8: -8, 9: -10 };
+const jbnuRule = (track, trackLabel, [k, m, e, so, sc], full = 500, extra = {}) => {
+  const english = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.2, 0];
+  const points = (ratio) => (full * ratio) / 100;
+  const inq = (area, ratio, type) => ({ area, maxPoints: points(ratio), metric: 'percentile', inquiry: { mode: 'top', topCount: 1, requiredCount: 1, allowedTypes: [type] } });
+  return {
+    university: '전북대학교', admissionYear: 2028, docStage: '시행계획', status: 'confirmed', kind: 'points',
+    id: `jbnu-2028-${track}`, track, trackLabel, program: `정시 수능 · ${trackLabel}`,
+    englishGradeTable: Object.fromEntries(english.map((v, i) => [i + 1, (points(e) * v * 10) / 10])),
+    pointAreas: [pct('korean', points(k)), ...(m ? [pct('math', points(m))] : []), engPts(points(e)), inq('inquirySocial', so, 'social'), inq('inquiryScience', sc, 'science')],
+    historyBonusTable: JBNU_HISTORY,
+    scale: { base: 500, multiplier: 1, label: '전형총점 1,000점 기준 (기본점수 500 + 수능 500, 한국사 감점)' },
+    roundingDecimals: null, source: JBNU_SOURCE,
+    notes: ['사회·과학 탐구를 각각 반영하고 직업탐구는 반영하지 않아요. 반영 영역을 모두 응시해야 지원할 수 있어요.', '반올림 규칙과 한국사 감점을 빼는 위치는 원문에 없어요.'],
+    ...extra,
+  };
+};
+const jbnuSports = { historyBonusTable: undefined, scale: { base: 500, multiplier: 1, label: '기본점수 500 + 수능 반영점수 (실기 미반영)' } };
+
+const WKU_ENGLISH = [100, 97, 93, 88, 83, 78, 73, 68, 63];
+const wkuRule = (track, trackLabel, factor, excluded, withHistory, label) => ({
+  university: '원광대학교', admissionYear: 2028, docStage: '시행계획', status: 'confirmed', kind: 'points',
+  id: `wku-2028-${track}`, track, trackLabel, program: `정시 · ${trackLabel}`,
+  englishGradeTable: Object.fromEntries(WKU_ENGLISH.map((v, i) => [i + 1, v * factor])),
+  pointAreas: [pct('korean', 100 * factor), pct('math', 100 * factor), engPts(100 * factor),
+    { area: 'inquiry', maxPoints: 100 * factor, metric: 'percentile', inquiry: { mode: 'average', requiredCount: 2, allowedTypes: ['social', 'science'] } }],
+  ...(withHistory ? { historyBonusTable: { 1: 5, 2: 5, 3: 5, 4: 5, 5: 5, 6: 4, 7: 3, 8: 2, 9: 1 } } : {}),
+  scale: { base: 0, multiplier: 1, label }, roundingDecimals: null, source: WKU_SOURCE,
+  excludedNotes: excluded,
+  notes: ['탐구는 통합사회·통합과학 2과목 백분위 평균이에요. 지정 영역 미응시는 0점, 의·치·한·약은 불합격이에요.', '반올림 규칙은 원문에 없어요.'],
+});
+
+const WSU_COMMON = {
+  university: '우석대학교', admissionYear: 2028, docStage: '시행계획', status: 'confirmed',
+  englishGradeTable: { 1: 100, 2: 95, 3: 90, 4: 85, 5: 80, 6: 75, 7: 70, 8: 65, 9: 60 },
+  scale: { base: 0, multiplier: 1, label: '가중 백분위 (400점 환산식과 한국사 합산 방식은 원문에 없음)' },
+  roundingDecimals: null, source: WSU_SOURCE,
+  excludedNotes: ['한국사 가산점(1~5등급 5점, 6등급 4점, 7등급 3점, 8등급 2점, 9등급 1점)은 합산 방식이 원문에 없어 더하지 않았어요.'],
+};
+
+COMPASS_RULES.push(
+  jbnuRule('a', '경상·교육학·사회과교육·어문·사회과학·인문계열', [30, 20, 20, 20, 10]),
+  jbnuRule('b', '수학과학교육계열', [15, 30, 20, 5, 30]),
+  jbnuRule('c', '생활과학계열', [25, 25, 20, 15, 15]),
+  jbnuRule('d', '공학·농생명·약학·의예·치의예 등', [20, 30, 20, 5, 25]),
+  jbnuRule('e', '간호·수의예·자연과학1·환경생명자원', [20, 30, 20, 10, 20]),
+  jbnuRule('f', '융합자율전공학부', [30, 20, 20, 15, 15]),
+  jbnuRule('pe', '체육교육과 (1단계 수능 400)', [30, 20, 20, 15, 15], 400, { ...jbnuSports, excludedNotes: ['2단계 실기 100점은 반영하지 않았어요.', '한국사 감점의 1단계 적용 여부는 원문에 없어 빼지 않았어요.'] }),
+  jbnuRule('sports', '스포츠과학과 (수능 350, 수학 미반영)', [60, 0, 20, 10, 10], 350, { ...jbnuSports, excludedNotes: ['실기 150점은 반영하지 않았어요.', '한국사 감점 적용 여부는 원문에 없어 빼지 않았어요.'] }),
+  wkuRule('general', '일반전형', 1, ['학생부 100점(교과 90·출결 10)은 반영하지 않았어요. 수능 부분만이며 전형총점이 아니에요.'], true, '수능 반영 400점 + 한국사 가산점 (학생부 100점 미반영)'),
+  wkuRule('pe', '체육교육과', 0.625, ['학생부 100점과 실기 150점은 반영하지 않았어요.', '한국사 가산점에 비율을 곱하는지 원문에 없어 더하지 않았어요.'], false, '수능 반영 250점 (학생부·실기·한국사 미반영)'),
+  wkuRule('practical', '실기전형', 0.375, ['학생부 100점과 실기 250점은 반영하지 않았어요.', '한국사 가산점에 비율을 곱하는지 원문에 없어 더하지 않았어요.'], false, '수능 반영 150점 (학생부·실기·한국사 미반영)'),
+  { ...WSU_COMMON, id: 'wsu-2028-medical', track: 'medical', trackLabel: '약학·한약학·한의예과', program: '정시 가군 수능위주 · 약학·한약학·한의예과', kind: 'weighted',
+    weights: { korean: 0.20, math: 0.30, english: 0.20, inquiry: 0.30 },
+    inquiry: { mode: 'average', requiredCount: 2, allowedTypes: ['social', 'science'] },
+    notes: ['탐구는 사회·과학 2과목 평균이에요. 직업탐구 응시자는 지원할 수 없어요.'] },
+  { ...WSU_COMMON, id: 'wsu-2028-nursing', track: 'nursing', trackLabel: '간호학과', program: '정시 가군 수능위주 · 간호학과', kind: 'topN',
+    coreAreas: ['korean', 'math', 'english'], topCount: 2, coreWeight: 0.35, inquiryWeight: 0.30,
+    inquiry: { mode: 'top', requiredCount: 1, topCount: 1, allowedTypes: ['social', 'science'] },
+    notes: ['국·수·영 중 상위 2개 영역 각 35% + 탐구 1과목 30%예요.', '탐구는 높은 과목을 쓰고 영어는 환산점수로 비교한다고 가정했어요(원문에 기준 문구 없음). 직업탐구 반영 여부도 원문에 없어요.'] },
 );
 for (const r of COMPASS_RULES) {
   if (!r.notes.some((n) => n.includes('학교폭력'))) r.notes.push('학교폭력 조치사항 감점은 반영하지 않은 값이에요.');
@@ -881,3 +949,295 @@ export const COMPASS_UNITS = {
     {"unit": "환경생명화학과", "group": "나", "quota": 5},
   ],
 };
+
+// 게시한 2028 시행계획 전형 자료의 정시 모집단위. track은 화면에서 계열을 자동으로 고르는 데 쓴다.
+Object.assign(COMPASS_UNITS, {
+  "전북대학교": [
+    {
+      "unit": "경상계열",
+      "group": "가",
+      "quota": 64,
+      "track": "a"
+    },
+    {
+      "unit": "교육학과",
+      "group": "가",
+      "quota": 3,
+      "track": "a"
+    },
+    {
+      "unit": "사회과교육학부",
+      "group": "가",
+      "quota": 9,
+      "track": "a"
+    },
+    {
+      "unit": "어문교육계열",
+      "group": "가",
+      "quota": 11,
+      "track": "a"
+    },
+    {
+      "unit": "인문계열",
+      "group": "가",
+      "quota": 76,
+      "track": "a"
+    },
+    {
+      "unit": "수학과학교육계열",
+      "group": "가",
+      "quota": 17,
+      "track": "b"
+    },
+    {
+      "unit": "생활과학계열",
+      "group": "가",
+      "quota": 22,
+      "track": "c"
+    },
+    {
+      "unit": "농업생명과학계열",
+      "group": "가",
+      "quota": 81,
+      "track": "d"
+    },
+    {
+      "unit": "스마트팜학과",
+      "group": "가",
+      "quota": 7,
+      "track": "d"
+    },
+    {
+      "unit": "자연과학계열2",
+      "group": "가",
+      "quota": 32,
+      "track": "d"
+    },
+    {
+      "unit": "치의예과",
+      "group": "가",
+      "quota": 3,
+      "track": "d"
+    },
+    {
+      "unit": "사회과학계열",
+      "group": "나",
+      "quota": 47,
+      "track": "a"
+    },
+    {
+      "unit": "공학계열1",
+      "group": "나",
+      "quota": 173,
+      "track": "d"
+    },
+    {
+      "unit": "공학계열2",
+      "group": "나",
+      "quota": 100,
+      "track": "d"
+    },
+    {
+      "unit": "약학과",
+      "group": "나",
+      "quota": 6,
+      "track": "d"
+    },
+    {
+      "unit": "의예과",
+      "group": "나",
+      "quota": 26,
+      "track": "d"
+    },
+    {
+      "unit": "이차전지공학과",
+      "group": "나",
+      "quota": 6,
+      "track": "d"
+    },
+    {
+      "unit": "첨단방위산업학과",
+      "group": "나",
+      "quota": 4,
+      "track": "d"
+    },
+    {
+      "unit": "간호학과",
+      "group": "나",
+      "quota": 24,
+      "track": "e"
+    },
+    {
+      "unit": "자연과학계열1",
+      "group": "나",
+      "quota": 37,
+      "track": "e"
+    },
+    {
+      "unit": "수의예과",
+      "group": "나",
+      "quota": 10,
+      "track": "e"
+    },
+    {
+      "unit": "환경생명자원계열",
+      "group": "나",
+      "quota": 19,
+      "track": "e"
+    },
+    {
+      "unit": "융합자율전공학부1",
+      "group": "나",
+      "quota": 26,
+      "track": "f"
+    },
+    {
+      "unit": "융합자율전공학부2",
+      "group": "나",
+      "quota": 5,
+      "track": "f"
+    },
+    {
+      "unit": "체육교육과",
+      "group": "나",
+      "quota": 20,
+      "track": "pe"
+    },
+    {
+      "unit": "자연과학계열1(스포츠과학과)",
+      "group": "나",
+      "quota": 13,
+      "track": "sports"
+    }
+  ],
+  "원광대학교": [
+    {
+      "unit": "간호학과",
+      "group": "가",
+      "quota": 30,
+      "track": "general"
+    },
+    {
+      "unit": "디자인융합계열",
+      "group": "가",
+      "quota": 7,
+      "track": "general"
+    },
+    {
+      "unit": "체육교육과",
+      "group": "가",
+      "quota": 9,
+      "track": "pe"
+    },
+    {
+      "unit": "경찰·공공행정계열",
+      "group": "나",
+      "quota": 8,
+      "track": "general"
+    },
+    {
+      "unit": "물리치료학과",
+      "group": "나",
+      "quota": 13,
+      "track": "general"
+    },
+    {
+      "unit": "방사선학과",
+      "group": "나",
+      "quota": 8,
+      "track": "general"
+    },
+    {
+      "unit": "소방행정·방재계열",
+      "group": "나",
+      "quota": 5,
+      "track": "general"
+    },
+    {
+      "unit": "약학과",
+      "group": "나",
+      "quota": 3,
+      "track": "general"
+    },
+    {
+      "unit": "응급구조학과",
+      "group": "나",
+      "quota": 3,
+      "track": "general"
+    },
+    {
+      "unit": "의예과",
+      "group": "나",
+      "quota": 8,
+      "track": "general"
+    },
+    {
+      "unit": "작업치료학과",
+      "group": "나",
+      "quota": 3,
+      "track": "general"
+    },
+    {
+      "unit": "치의예과",
+      "group": "나",
+      "quota": 10,
+      "track": "general"
+    },
+    {
+      "unit": "한약학과",
+      "group": "나",
+      "quota": 4,
+      "track": "general"
+    },
+    {
+      "unit": "한의예과",
+      "group": "나",
+      "quota": 6,
+      "track": "general"
+    },
+    {
+      "unit": "건축학과(5년제)",
+      "group": "다",
+      "quota": 2,
+      "track": "general"
+    },
+    {
+      "unit": "디자인융합계열 (실기전형)",
+      "group": "가",
+      "quota": 5,
+      "track": "practical"
+    },
+    {
+      "unit": "스포츠과학부 (실기전형)",
+      "group": "가",
+      "quota": 8,
+      "track": "practical"
+    }
+  ],
+  "우석대학교": [
+    {
+      "unit": "간호학과",
+      "group": "가",
+      "quota": 15,
+      "track": "nursing"
+    },
+    {
+      "unit": "약학과",
+      "group": "가",
+      "quota": 18,
+      "track": "medical"
+    },
+    {
+      "unit": "한약학과",
+      "group": "가",
+      "quota": 4,
+      "track": "medical"
+    },
+    {
+      "unit": "한의예과",
+      "group": "가",
+      "quota": 4,
+      "track": "medical"
+    }
+  ]
+});

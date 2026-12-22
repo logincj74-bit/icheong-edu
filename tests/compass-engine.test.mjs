@@ -221,3 +221,44 @@ test('참고 위치: 초안·다른 기준·다른 대학·계산 보류는 비�
   assert.equal(none([past({ university: '전북대학교' })], '전북대학교'), 'none');
   assert.equal(none([past({})], '전주대학교', { status: 'hold' }), 'none');
 });
+
+test('전북대: 변환점수×반영비율, 탐구 분리, 한국사 감점', () => {
+  const scores = { korean: { percentile: 92 }, math: { percentile: 96 }, english: { grade: 2 }, history: { grade: 3 },
+    inquiry: [{ type: 'social', percentile: 88 }, { type: 'science', percentile: 94 }] };
+  assert.equal(calculateCompass(scores, rule('jbnu-2028-d')).total, 965.5);
+  const humanities = { korean: { percentile: 88 }, math: { percentile: 76 }, english: { grade: 3 }, history: { grade: 6 },
+    inquiry: [{ type: 'social', percentile: 90 }, { type: 'science', percentile: 70 }] };
+  assert.equal(calculateCompass(humanities, rule('jbnu-2028-a')).total, 907);
+  assert.equal(calculateCompass({ ...humanities, inquiry: [humanities.inquiry[0]] }, rule('jbnu-2028-a')).status, 'hold');
+});
+
+test('원광대: 수능 부분만 계산하고 학생부 미반영을 밝힌다', () => {
+  const scores = { korean: { percentile: 92 }, math: { percentile: 96 }, english: { grade: 2 }, history: { grade: 3 },
+    inquiry: [{ type: 'social', percentile: 88 }, { type: 'science', percentile: 94 }] };
+  const r = calculateCompass(scores, rule('wku-2028-general'));
+  assert.equal(r.total, 381);
+  assert.equal(r.partial, true);
+  assert.equal(calculateCompass(scores, rule('wku-2028-pe')).total, 235);
+});
+
+test('우석대: 약학 가중 백분위와 간호 상위 2개 영역', () => {
+  const scores = { korean: { percentile: 80 }, math: { percentile: 75 }, english: { grade: 4 }, history: { grade: 1 },
+    inquiry: [{ type: 'social', percentile: 80 }, { type: 'science', percentile: 75 }] };
+  assert.equal(calculateCompass(scores, rule('wsu-2028-medical')).total, 78.75);
+  assert.equal(calculateCompass(scores, rule('wsu-2028-nursing')).total, 81.75);
+});
+
+test('전북 3개교: 모든 모집단위에 계열 규칙이 있고 반영비율 합이 맞다', () => {
+  for (const name of ['전북대학교', '원광대학교', '우석대학교']) {
+    for (const unit of COMPASS_UNITS[name]) {
+      const found = COMPASS_RULES.filter((r) => r.university === name && r.track === unit.track);
+      assert.equal(found.length, 1, `${name} ${unit.unit}`);
+    }
+    const units = COMPASS_UNITS[name].map((u) => u.unit);
+    assert.equal(new Set(units).size, units.length);
+  }
+  for (const r of COMPASS_RULES.filter((x) => x.university === '전북대학교')) {
+    const full = r.track === 'pe' ? 400 : r.track === 'sports' ? 350 : 500;
+    assert.equal(r.pointAreas.reduce((sum, a) => sum + a.maxPoints, 0), full, r.id);
+  }
+});
