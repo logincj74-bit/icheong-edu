@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateCompass, roundHalfUp } from '../compass-engine.js';
 import { COMPASS_RULES, COMPASS_UNITS } from '../compass-rules.js';
+import { referencePosition, normalizeUnit } from '../compass-reference.js';
 
 const rule = (id) => COMPASS_RULES.find((r) => r.id === id);
 const base = {
@@ -193,4 +194,30 @@ test('4개교 규칙·모집단위 무결성 (배점 합, 출처)', () => {
   for (const id of ['chosun-2028-arts', 'chungbuk-2028-arts']) {
     assert.ok(rule(id).excludedNotes.length > 0, id);
   }
+});
+
+// 아래 입결 수치는 모두 가상 값이다.
+const past = (over) => ({
+  state: 'published', round: 'jeongsi', university: '전주대학교', unit: '의과학대학', result_year: 2026,
+  program_name: '수능(일반학생전형)', score_basis: '최종등록자 수능 백분위(본교 산출식)', final_cut_70: 60, ...over,
+});
+const calc = { status: 'ok', weightedPercentile: 62 };
+const unit = '의과학대학 통합선발(식품영양학과·재활학과·운동처방학과)';
+
+test('참고 위치: 통합선발 이름을 맞추고 최신 게시 컷과 비교한다', () => {
+  assert.equal(normalizeUnit(unit), '의과학대학');
+  const r = referencePosition([past({ result_year: 2025, final_cut_70: 90 }), past({})], '전주대학교', unit, calc);
+  assert.deepEqual([r.status, r.label, r.diff, r.years], ['ok', '적정', 2, 2]);
+  const bands = [[58, '안정'], [61, '적정'], [62, '소신'], [64, '소신'], [64.01, '상향']]
+    .map(([cut]) => referencePosition([past({ final_cut_70: cut })], '전주대학교', unit, calc).label);
+  assert.deepEqual(bands, ['안정', '적정', '소신', '소신', '상향']);
+});
+
+test('참고 위치: 초안·다른 기준·다른 대학·계산 보류는 비교 불가', () => {
+  const none = (rows, university = '전주대학교', c = calc) => referencePosition(rows, university, unit, c).status;
+  assert.equal(none([past({ state: 'draft' })]), 'none');
+  assert.equal(none([past({ score_basis: '최종등록자 수능 환산점수' })]), 'none');
+  assert.equal(none([past({ final_cut_70: null })]), 'none');
+  assert.equal(none([past({ university: '전북대학교' })], '전북대학교'), 'none');
+  assert.equal(none([past({})], '전주대학교', { status: 'hold' }), 'none');
 });

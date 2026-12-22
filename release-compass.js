@@ -1,9 +1,10 @@
 // 합격나침반 (군산대·전주대·조선대·전남대·충남대·충북대, 2028 시행계획 기준 환산점수 계산)
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
-// 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당하며,
-// 이 화면은 운영 DB를 읽거나 쓰지 않고 수동 입력(가상 기본값)만 계산한다.
-import { calculateCompass } from './compass-engine.js?v=compass5';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass5';
+// 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
+// 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
+import { calculateCompass } from './compass-engine.js?v=compass6';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass6';
+import { referencePosition } from './compass-reference.js?v=compass6';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -12,6 +13,21 @@ const el = (tag, text, cls) => {
   return n;
 };
 const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString('ko-KR');
+
+// 장식용 나침반 그림 (고정 문자열, 입력값 없음)
+const EMBLEM = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.5"/><circle cx="60" cy="60" r="43" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="1.5 7"/><path d="M60 17 69 60H51Z" fill="#8fe3c5"/><path d="M60 103 51 60H69Z" fill="#fff" fill-opacity=".55"/><path d="M17 60 60 54v12ZM103 60 60 66V54Z" fill="#fff" fill-opacity=".3"/><circle cx="60" cy="60" r="5" fill="#fff"/></svg>';
+function emblem() {
+  const box = el('span', null, 'compass-emblem');
+  box.innerHTML = EMBLEM;
+  return box;
+}
+function banner(tag, cls) {
+  const card = el(tag, null, cls);
+  const words = el('span', null, 'compass-words');
+  words.append(el('small', 'ICHEONG ADMISSION COMPASS'), el('strong', '합격나침반'), el('span', '성적을 넘어 가능성을 발견하다'));
+  card.append(words, emblem());
+  return card;
+}
 
 export function setupCompass(db, parent, adminPanel) {
   if (!parent || parent.dataset.compassReady) return;
@@ -36,6 +52,7 @@ export function setupCompass(db, parent, adminPanel) {
     parent.querySelector('.compass-body')?.remove();
     adminPanel?.querySelector('.compass-entry')?.remove();
     document.querySelector('.home-compass')?.remove();
+    document.querySelector('.edu-nav .compass-tab')?.remove();
     if (!allowed) {
       const box = el('div', null, 'compass-body empty-state');
       box.append(el('p', '합격나침반은 검증 중인 기능이라 원장 계정에서만 열립니다.'));
@@ -45,11 +62,12 @@ export function setupCompass(db, parent, adminPanel) {
     // 원장에게는 홈 맨 위에 합격나침반을 보여 준다. 시험 중이라 학생 화면에는 올리지 않는다.
     const welcome = document.querySelector('#dashboard .welcome');
     if (welcome) {
-      const card = el('a', null, 'home-compass');
+      const card = banner('a', 'home-compass');
       card.href = '#compass';
-      card.append(el('strong', '합격나침반'), el('span', '수능 점수를 넣고 대학별 환산점수 계산하기 →'), el('small', '원장 시험 중 · 6개 대학 (전남대·충남대는 계산 보류)'));
+      card.querySelector('.compass-words').append(el('b', '내 점수로 확인하기 →'), el('em', '원장 시험 중 · 6개 대학 (전남대·충남대는 계산 보류)'));
       welcome.before(card);
     }
+    addCompassTab();
     if (adminPanel) {
       const entry = el('p', null, 'compass-entry');
       const link = el('a', '합격나침반 (검토 중 · 원장 전용) →');
@@ -57,8 +75,27 @@ export function setupCompass(db, parent, adminPanel) {
       entry.append(link);
       adminPanel.append(entry);
     }
-    parent.append(buildCompassView());
+    parent.append(buildCompassView(db));
   }
+
+  // 원장 전용 아래 메뉴. 화면 틀은 나침반을 '더보기'로 표시하므로 여기서 바로잡는다.
+  function markTab(route) {
+    const tab = document.querySelector('.edu-nav .compass-tab');
+    if (!tab || route !== 'compass') return;
+    for (const a of tab.parentElement.querySelectorAll('a')) a.removeAttribute('aria-current');
+    tab.setAttribute('aria-current', 'page');
+  }
+  function addCompassTab() {
+    const nav = document.querySelector('.edu-nav');
+    if (!nav) return;
+    const tab = el('a', null, 'compass-tab');
+    tab.href = '#compass';
+    tab.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 8-3 5-5 3 3-5zM21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>';
+    tab.append(el('span', '나침반'));
+    nav.insertBefore(tab, nav.querySelector('a[href="#more"]'));
+    markTab(document.body.dataset.route);
+  }
+  document.addEventListener('edu:screen', (e) => markTab(e.detail));
 
   document.addEventListener('edu:auth', (e) => { authSeen = true; checkGate(e.detail?.id || null); });
   // 로그인 이벤트가 이 모듈보다 먼저 지나갈 수 있어, 현재 세션을 직접 확인한다.
@@ -67,8 +104,60 @@ export function setupCompass(db, parent, adminPanel) {
     .catch(() => { if (!authSeen) checkGate(null); });
 }
 
-export function buildCompassView() {
+// 작년 정시 결과 표와 참고 위치
+function showReference(box, university, unit, found) {
+  box.replaceChildren(el('h4', '참고 위치 (원장 시험 중)'));
+  if (found.status === 'ok') {
+    const verdict = el('p', null, 'compass-verdict');
+    const tone = { 안정: 'safe', 적정: 'fit', 소신: 'reach', 상향: 'high' }[found.label];
+    verdict.append(el('strong', found.label, `compass-badge ${tone}`), el('span', `${unit} (참고)`));
+    box.append(verdict);
+    box.append(el('p', `내 백분위 ${fmt(found.mine)} / ${found.latest.result_year}학년도 70% 컷 ${fmt(found.cut)} / 차이 ${found.diff > 0 ? '+' : ''}${fmt(found.diff)}`));
+    box.append(el('p', `비교에 쓴 자료 ${found.years}개년. 구간은 임시 기준(안정 +4 이상, 적정 +1 이상, 소신 −2 이상, 상향 −2 미만)이며 합격 확률이 아니에요. 2028학년도는 수능 체제가 바뀌어 작년과 다를 수 있어요.`, 'source-note'));
+  } else {
+    box.append(el('p', `비교 불가: ${found.reason}`, 'empty-state'));
+  }
+  if (!found.rows.length) return;
+  box.append(el('p', `${university} ${unit}의 지난 정시 결과`, 'source-note'));
+  const table = el('table', null, 'data-table');
+  const head = el('tr');
+  for (const t of ['학년도', '전형', '모집', '경쟁률', '50% 컷', '70% 컷', '충원', '점수 기준']) head.append(el('th', t));
+  table.append(head);
+  const show = (v) => (v == null || v === '' ? '-' : String(v));
+  for (const r of found.rows) {
+    const tr = el('tr');
+    const program = [r.program_name, r.csat_group && { ga: '가', na: '나', da: '다' }[r.csat_group] + '군', r.campus].filter(Boolean).join(' · ');
+    for (const t of [r.result_year, program, show(r.quota), show(r.competition_rate), show(r.final_cut_50), show(r.final_cut_70), show(r.extra_admits), show(r.score_basis)]) tr.append(el('td', String(t)));
+    table.append(tr);
+  }
+  const wrap = el('div', null, 'data-table-wrap');
+  wrap.append(table);
+  box.append(wrap);
+}
+
+// 상담 결과 출력. 학생 이름은 앱에 입력·저장하지 않고 인쇄물에 손으로 적는다.
+function printResult(result) {
+  document.getElementById('compassPrint')?.remove();
+  const box = el('div');
+  box.id = 'compassPrint';
+  box.append(el('h2', '이청 Edu 합격나침반 상담 결과'));
+  box.append(el('p', `상담일 ${new Date().toLocaleDateString('ko-KR')}    학생 이름: ________________`));
+  const copy = result.cloneNode(true);
+  copy.querySelectorAll('button').forEach((b) => b.remove());
+  const heading = copy.querySelector('.compass-reference h4');
+  if (heading) heading.textContent = '참고 위치';
+  box.append(...copy.childNodes);
+  box.append(el('h4', '상담 의견'), el('div', null, 'compass-memo'));
+  box.append(el('p', '이 자료는 상담용 참고 자료이며 합격을 보장하지 않습니다. 최종 지원은 대학 모집요강을 확인한 뒤 결정하세요.'));
+  document.body.append(box);
+  document.body.classList.add('compass-printing');
+  addEventListener('afterprint', () => { document.body.classList.remove('compass-printing'); box.remove(); }, { once: true });
+  window.print();
+}
+
+export function buildCompassView(db) {
   const body = el('div', null, 'compass-body');
+  body.append(banner('div', 'compass-hero'));
   body.append(el('p', '2028학년도 시행계획의 공식 환산 규칙으로 계산합니다. 모집요강에서 바뀔 수 있으며, 합격 확률은 제공하지 않습니다.', 'pilot-note'));
 
   const form = el('form', null, 'filters');
@@ -136,6 +225,17 @@ export function buildCompassView() {
   const result = el('div', null, 'compass-result');
   result.setAttribute('role', 'status');
   body.append(result);
+
+  // 대학별 입결은 한 번만 읽는다. 실패하면 다음 계산 때 다시 읽는다.
+  const resultCache = new Map();
+  function loadResults(university) {
+    if (!resultCache.has(university)) {
+      resultCache.set(university, Promise.resolve(db.rpc('edu_member_list_results', { p_university: university, p_year: null }))
+        .then((res) => { if (res.error) throw res.error; return res.data || []; })
+        .catch((error) => { resultCache.delete(university); throw error; }));
+    }
+    return resultCache.get(university);
+  }
 
   function fillUnits() {
     const q = unitSearch.value.trim();
@@ -209,14 +309,26 @@ export function buildCompassView() {
       wrap.append(table);
       result.append(wrap);
     }
-    result.append(el('p', '과거 입결 비교: 비교 불가 — 검증 완료된 동일 척도 입결 자료가 아직 없습니다. (자료 검증 중)', 'empty-state'));
-    for (const note of rule.notes || []) result.append(el('p', '· ' + note, 'source-note'));
+    const reference = el('div', null, 'compass-reference');
+    reference.append(el('p', '지난 입결을 불러오는 중…', 'source-note'));
+    result.append(reference);
+    const university = rule.university;
+    const unit = unitSelect.value;
+    const print = el('button', '상담 결과 출력');
+    print.type = 'button';
+    print.disabled = true;
+    print.addEventListener('click', () => printResult(result));
+    loadResults(university)
+      .then((rows) => showReference(reference, university, unit, referencePosition(rows, university, unit, r)))
+      .catch(() => reference.replaceChildren(el('p', '지난 입결을 불러오지 못했어요. 다시 계산해 주세요.', 'empty-state')))
+      .finally(() => { print.disabled = false; });
+    for (const note of new Set(rule.notes || [])) result.append(el('p', '· ' + note, 'source-note'));
     const src = el('p', null, 'source-note');
     src.append(document.createTextNode(`근거: ${rule.source.title} ${rule.source.pages} (확인일 ${rule.source.checkedOn}) `));
     const a = el('a', '공식 원문 보기');
     a.href = rule.source.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
     src.append(a);
-    result.append(src);
+    result.append(src, print);
   });
 
   univSelect.addEventListener('change', fillUnits);
