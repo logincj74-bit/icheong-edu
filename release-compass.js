@@ -14,6 +14,21 @@ const el = (tag, text, cls) => {
 };
 const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString('ko-KR');
 
+// 장식용 나침반 그림 (고정 문자열, 입력값 없음)
+const EMBLEM = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.5"/><circle cx="60" cy="60" r="43" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="1.5 7"/><path d="M60 17 69 60H51Z" fill="#8fe3c5"/><path d="M60 103 51 60H69Z" fill="#fff" fill-opacity=".55"/><path d="M17 60 60 54v12ZM103 60 60 66V54Z" fill="#fff" fill-opacity=".3"/><circle cx="60" cy="60" r="5" fill="#fff"/></svg>';
+function emblem() {
+  const box = el('span', null, 'compass-emblem');
+  box.innerHTML = EMBLEM;
+  return box;
+}
+function banner(tag, cls) {
+  const card = el(tag, null, cls);
+  const words = el('span', null, 'compass-words');
+  words.append(el('small', 'ICHEONG ADMISSION COMPASS'), el('strong', '합격나침반'), el('span', '성적을 넘어 가능성을 발견하다'));
+  card.append(words, emblem());
+  return card;
+}
+
 export function setupCompass(db, parent, adminPanel) {
   if (!parent || parent.dataset.compassReady) return;
   parent.dataset.compassReady = '1';
@@ -47,9 +62,9 @@ export function setupCompass(db, parent, adminPanel) {
     // 원장에게는 홈 맨 위에 합격나침반을 보여 준다. 시험 중이라 학생 화면에는 올리지 않는다.
     const welcome = document.querySelector('#dashboard .welcome');
     if (welcome) {
-      const card = el('a', null, 'home-compass');
+      const card = banner('a', 'home-compass');
       card.href = '#compass';
-      card.append(el('strong', '합격나침반'), el('span', '수능 점수를 넣고 대학별 환산점수 계산하기 →'), el('small', '원장 시험 중 · 6개 대학 (전남대·충남대는 계산 보류)'));
+      card.querySelector('.compass-words').append(el('b', '내 점수로 확인하기 →'), el('em', '원장 시험 중 · 6개 대학 (전남대·충남대는 계산 보류)'));
       welcome.before(card);
     }
     addCompassTab();
@@ -93,7 +108,10 @@ export function setupCompass(db, parent, adminPanel) {
 function showReference(box, university, unit, found) {
   box.replaceChildren(el('h4', '참고 위치 (원장 시험 중)'));
   if (found.status === 'ok') {
-    box.append(el('p', `${unit} · ${found.label} (참고)`));
+    const verdict = el('p', null, 'compass-verdict');
+    const tone = { 안정: 'safe', 적정: 'fit', 소신: 'reach', 상향: 'high' }[found.label];
+    verdict.append(el('strong', found.label, `compass-badge ${tone}`), el('span', `${unit} (참고)`));
+    box.append(verdict);
     box.append(el('p', `내 백분위 ${fmt(found.mine)} / ${found.latest.result_year}학년도 70% 컷 ${fmt(found.cut)} / 차이 ${found.diff > 0 ? '+' : ''}${fmt(found.diff)}`));
     box.append(el('p', `비교에 쓴 자료 ${found.years}개년. 구간은 임시 기준(안정 +4 이상, 적정 +1 이상, 소신 −2 이상, 상향 −2 미만)이며 합격 확률이 아니에요. 2028학년도는 수능 체제가 바뀌어 작년과 다를 수 있어요.`, 'source-note'));
   } else {
@@ -139,6 +157,7 @@ function printResult(result) {
 
 export function buildCompassView(db) {
   const body = el('div', null, 'compass-body');
+  body.append(banner('div', 'compass-hero'));
   body.append(el('p', '2028학년도 시행계획의 공식 환산 규칙으로 계산합니다. 모집요강에서 바뀔 수 있으며, 합격 확률은 제공하지 않습니다.', 'pilot-note'));
 
   const form = el('form', null, 'filters');
