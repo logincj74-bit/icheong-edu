@@ -199,7 +199,7 @@ test('4개교 규칙·모집단위 무결성 (배점 합, 출처)', () => {
 // 아래 입결 수치는 모두 가상 값이다.
 const past = (over) => ({
   state: 'published', round: 'jeongsi', university: '전주대학교', unit: '의과학대학', result_year: 2026,
-  program_name: '수능(일반학생전형)', score_basis: '최종등록자 수능 백분위(본교 산출식)', final_cut_70: 60, ...over,
+  program_name: '수능(일반학생전형)', score_basis: '최종등록자 수능 백분위', final_cut_70: 60, ...over,
 });
 const calc = { status: 'ok', weightedPercentile: 62 };
 const unit = '의과학대학 통합선발(식품영양학과·재활학과·운동처방학과)';
