@@ -2,8 +2,8 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당하며,
 // 이 화면은 운영 DB를 읽거나 쓰지 않고 수동 입력(가상 기본값)만 계산한다.
-import { calculateCompass } from './compass-engine.js?v=compass3';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass3';
+import { calculateCompass } from './compass-engine.js?v=compass5';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass5';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);

@@ -123,7 +123,7 @@ export function calculateCompass(scores, rule) {
           if (spec.metric === 'percentile') points = (converted / 100) * spec.maxPoints;
           else if (spec.metric === 'standardRatio') {
             const maxStd = used[0].maxStandard;
-            if (!isStandard(maxStd) || maxStd <= 0) reasons.push(`${label} 최고 표준점수 입력이 필요합니다. (산출식 분모, 정의는 원문 미확인)`);
+            if (!isStandard(maxStd) || maxStd <= 0) reasons.push(`${label} 최고 표준점수 입력이 필요합니다. (산출식 분모, 정의는 원문에 없음 확정)`);
             else points = spec.base + (converted / maxStd) * spec.real;
           }
         }
@@ -137,13 +137,13 @@ export function calculateCompass(scores, rule) {
           if (spec.metric === 'percentile') points = (v / 100) * spec.maxPoints;
           else if (spec.metric === 'standardRatio') {
             const maxStd = s[spec.area]?.maxStandard;
-            if (!isStandard(maxStd) || maxStd <= 0) reasons.push(`${label} 최고 표준점수 입력이 필요합니다. (산출식 분모, 정의는 원문 미확인)`);
+            if (!isStandard(maxStd) || maxStd <= 0) reasons.push(`${label} 최고 표준점수 입력이 필요합니다. (산출식 분모, 정의는 원문에 없음 확정)`);
             else points = spec.base + (v / maxStd) * spec.real;
           }
         }
       }
       if (spec.formulaMissing) {
-        reasons.push(`${label} 표준점수→반영점수 세부 산출식이 시행계획에 없어 총점을 계산할 수 없습니다. (미확인)`);
+        reasons.push(`${label} 표준점수→반영점수 세부 산출식이 시행계획 원문에 없음이 확정돼 총점을 계산할 수 없습니다. (모집요강 확인 전 보류)`);
         points = null;
       }
       components.push({ area: spec.area, label, input: input || '입력 없음', converted, weight: totalMax ? spec.maxPoints / totalMax : 0, maxPoints: spec.maxPoints, points });
@@ -155,12 +155,12 @@ export function calculateCompass(scores, rule) {
   // 원문 미확인으로 반영하지 못하는 요소는 부분 계산으로 명시한다(총점인 것처럼 표시 금지).
   for (const note of rule.excludedNotes || []) bonuses.push({ label: '미반영 요소', points: 0, note });
 
-  // 한국사 가산점 (규칙에 표가 있을 때만)
+  // 한국사 가산/감점 (규칙에 표가 있을 때만, 감점은 음수)
   if (rule.historyBonusTable) {
     const g = s.history?.grade;
-    if (!isGrade(g)) reasons.push('한국사 등급(1~9)이 필요합니다. (필수 응시·가산점)');
-    else if (rule.historyBonusTable[g] == null) reasons.push('한국사 가산점 표에 해당 등급이 없습니다.');
-    else bonuses.push({ label: `한국사 ${g}등급 가산점`, points: rule.historyBonusTable[g] });
+    if (!isGrade(g)) reasons.push('한국사 등급(1~9)이 필요합니다. (필수 응시·가산/감점)');
+    else if (rule.historyBonusTable[g] == null) reasons.push('한국사 가산/감점 표에 해당 등급이 없습니다.');
+    else bonuses.push({ label: `한국사 ${g}등급 ${rule.historyBonusTable[g] < 0 ? '감점' : '가산점'}`, points: rule.historyBonusTable[g] });
   }
 
   if (reasons.length) return { status: 'hold', reasons, components, bonuses, total: null };
