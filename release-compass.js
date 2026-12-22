@@ -2,9 +2,9 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass6';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass6';
-import { referencePosition } from './compass-reference.js?v=compass6';
+import { calculateCompass } from './compass-engine.js?v=compass7';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass7';
+import { referencePosition } from './compass-reference.js?v=compass7';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -112,6 +112,7 @@ function showReference(box, university, unit, found) {
     const tone = { 안정: 'safe', 적정: 'fit', 소신: 'reach', 상향: 'high' }[found.label];
     verdict.append(el('strong', found.label, `compass-badge ${tone}`), el('span', `${unit} (참고)`));
     box.append(verdict);
+    if (found.warning) box.append(el('p', `⚠ ${found.warning}`, 'compass-warn'));
     box.append(el('p', `내 백분위 ${fmt(found.mine)} / ${found.latest.result_year}학년도 70% 컷 ${fmt(found.cut)} / 차이 ${found.diff > 0 ? '+' : ''}${fmt(found.diff)}`));
     box.append(el('p', `비교에 쓴 자료 ${found.years}개년. 구간은 임시 기준(안정 +4 이상, 적정 +1 이상, 소신 −2 이상, 상향 −2 미만)이며 합격 확률이 아니에요. 2028학년도는 수능 체제가 바뀌어 작년과 다를 수 있어요.`, 'source-note'));
   } else {

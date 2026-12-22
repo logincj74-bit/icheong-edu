@@ -12,7 +12,10 @@ export const REFERENCE_BANDS = [
 
 // 내 점수와 같은 척도라고 확인한 (대학, 입결 기준, 전형)만 여기에 둔다.
 const COMPARABLE = {
-  전주대학교: { basis: '최종등록자 수능 백분위(본교 산출식)', program: '수능(일반학생전형)' },
+  전주대학교: {
+    basis: '최종등록자 수능 백분위', program: '수능(일반학생전형)',
+    warning: '계산 정의 미확인: 전주대 입결 원문에는 백분위의 반영 영역·탐구 과목 수·영어 포함 여부가 없어요. 같은 방식이라고 가정한 값이니 판정을 그대로 믿지 마세요.',
+  },
 };
 
 export const normalizeUnit = (name) => String(name || '')
@@ -42,6 +45,7 @@ export function referencePosition(rows, university, unit, calculation) {
   return {
     status: 'ok', rows: matched, mine, diff, latest,
     cut: Number(latest.final_cut_70),
+    warning: rule.warning,
     years: new Set(usable.map((r) => r.result_year)).size,
     label: REFERENCE_BANDS.find((b) => diff >= b.min).label,
   };
