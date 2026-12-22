@@ -1,4 +1,4 @@
-// 홈: 오늘 볼 것만 — 내 목표(최대 3), 이번 주 브리핑 1편, 수능 D-day.
+// 홈: 오늘 볼 것만 — 수능 D-day, 내 목표(최대 3), 최근 성적, 이번 주 브리핑 1편.
 // 읽기 전용이다. 합격 가능성이나 환산점수는 계산하지 않는다.
 import {node} from './release-data.js?v=cmp36';
 const CSAT={date:'2027-11-18',label:'2028 수능'};
@@ -11,8 +11,11 @@ export function setupHome(db){
   const mineBody=node('div',undefined,'today-body'),newsBody=node('div',undefined,'today-body');
   const newsHead=node('div',undefined,'today-head'),acts=node('div',undefined,'today-actions');const older=node('a','지난 브리핑','today-link');older.href='#briefings';acts.append(older);newsHead.append(node('h3','이번 주 입시 브리핑'),acts);
   mine.append(mineHead,mineBody);news.append(newsHead,newsBody);
+  const scores=node('article',undefined,'today-card today-scores'),scoreHead=node('div',undefined,'today-head'),scoreBody=node('div',undefined,'today-body');
+  const scoreLink=node('a','성적 입력','today-link');scoreLink.href='#scores';scoreHead.append(node('h3','최근 성적'),scoreLink);scores.append(scoreHead,scoreBody);
   const csat=node('a',undefined,'today-dday');csat.href='#calendar';
-  wrap.append(mine,news);
+  wrap.append(mine,scores,news);
+  let viewer=null,shown='home';
   let tries=0;(function place(){const home=document.getElementById('dashboard'),after=home?.querySelector('.welcome');if(after){after.after(wrap);after.querySelector('.welcome-head')?.append(csat);return;}if(++tries<50)setTimeout(place,100);})();
   const link=(href,text,cls='today-link')=>{const a=node('a',text,cls);a.href=href;return a;};
   const goal=(rank,title,sub,query,uni,del)=>{const w=node('div',undefined,'goal-row');const a=node('a',undefined,'goal-card');a.href='#admissions';
@@ -40,6 +43,29 @@ export function setupHome(db){
     rows.sort((a,b)=>(a.rank||9)-(b.rank||9));for(const r of rows.slice(0,3))mineBody.append(goal(r.rank,r.title,r.sub,r.q,r.uni,r.del));
     if(rows.length>3)mineBody.append(node('p',`외 ${rows.length-3}곳`,'today-empty'));
   }
+  const SUBJECTS=['국어','수학','영어','탐구 1','탐구 2'];
+  let scoreToken=0;
+  async function loadScores(user){
+    const t=++scoreToken;scoreBody.replaceChildren();
+    if(!user?.id){scoreBody.append(node('p','로그인하면 최근 모의고사 점수가 여기에 보여요.','today-empty'),link('#my-page','로그인하기 →'));return;}
+    scoreBody.append(node('p','불러오는 중…','today-empty'));
+    let exam=null,rows=[],failed=false;
+    try{
+      const ex=await db.from('edu_exams').select('id,exam_date,title').eq('user_id',user.id).order('exam_date',{ascending:false}).limit(1);
+      if(ex.error)throw ex.error;exam=ex.data?.[0]||null;
+      if(exam){const sc=await db.from('edu_scores').select('subject,percentile,grade').eq('exam_id',exam.id).eq('user_id',user.id);if(sc.error)throw sc.error;rows=sc.data||[];}
+    }catch{failed=true;}
+    if(t!==scoreToken)return;scoreBody.replaceChildren();
+    if(failed){scoreBody.append(node('p','지금은 성적을 불러오지 못했어요.','today-empty'));return;}
+    if(!exam){scoreBody.append(node('p','아직 기록한 모의고사가 없어요.','today-empty'),link('#scores','첫 성적 입력하기 →'));return;}
+    scoreBody.append(node('p',[exam.title,exam.exam_date&&fmt(exam.exam_date)].filter(Boolean).join(' · '),'today-empty'));
+    const list=node('ul',undefined,'today-score-list');
+    for(const r of rows.filter(r=>SUBJECTS.includes(r.subject)).sort((a,b)=>SUBJECTS.indexOf(a.subject)-SUBJECTS.indexOf(b.subject))){
+      const value=r.percentile!=null?'백분위 '+Number(r.percentile):r.grade!=null?Number(r.grade)+'등급':'-';
+      const li=node('li');li.append(node('span',r.subject),node('strong',value));list.append(li);
+    }
+    scoreBody.append(list.children.length?list:node('p','이 시험에 입력한 점수가 없어요.','today-empty'),link('#analysis','성적 변화 보기 →'));
+  }
   async function loadNews(){
     newsBody.replaceChildren(node('p','불러오는 중…','today-empty'));
     let b=null;try{const r=await db.rpc('edu_public_search_briefings',{p_query:'',p_admission_year:null,p_university:'',p_limit:1,p_offset:0});b=r.data?.records?.[0]||null;}catch{}
@@ -48,7 +74,9 @@ export function setupHome(db){
     else newsBody.append(node('p','이번 주 브리핑을 준비하고 있어요.','today-empty'));
   }
   const d=dday(CSAT.date);csat.replaceChildren(node('span','수능'),node('strong',d||'종료'));csat.setAttribute('aria-label',`${CSAT.label} 11월 18일 ${d||'종료'}`);
-  loadNews();loadMine(null);
+  loadNews();loadMine(null);loadScores(null);
   document.addEventListener('edu:plans-changed',()=>{if(current)loadMine(current);});
-  return {setUser:loadMine};
+  // 성적을 저장하고 홈으로 돌아오면 새 점수가 보이게 다시 읽는다.
+  document.addEventListener('edu:screen',e=>{if(e.detail==='home'&&viewer?.id&&shown!=='home')loadScores(viewer);shown=e.detail;});
+  return {setUser(user){viewer=user;loadMine(user);loadScores(user);}};
 }

@@ -15,7 +15,9 @@
     ['notices','공지사항','bell','이청 Edu의 새로운 안내'],
     ['my-page','마이페이지','user','계정과 개인정보 관리']
   ];
+  // 하단 메뉴: 홈 · 내 성적 · 내 목표 · 더보기 (원장에게는 release-compass.js가 나침반을 더한다)
   const paths = {
+    home:'M3 11 12 3l9 8M5 10v11h14V10',
     university:'M3 9 12 3l9 6M4 10h16M6 10v9m6-9v9m6-9v9M3 21h18',
     news:'M4 4h16v16H4zM7 8h10M7 12h10M7 16h6',calendar:'M4 6h16v15H4zM7 3v6m10-6v6M4 11h16',
     edit:'m4 16 11-11 4 4L8 20H4zM13 7l4 4',chart:'M3 3v18h18M6 16l5-6 4 3 5-8',
@@ -34,8 +36,8 @@
     <div class="home-region"><strong>전북 대학 바로 보기</strong><div class="home-chips">${univs.map(([s,n])=>`<button type="button" data-home-univ="${n}">${s}</button>`).join('')}</div></div>
     <div class="home-region"><strong>학과로 찾기</strong><div class="home-chips">${depts.map(([s,q])=>`<button type="button" data-home-dept="${q}">${s}</button>`).join('')}</div></div>
   </section>`;
-  const more=document.createElement('section');more.id='more';more.dataset.screen='more';more.innerHTML='<h2>더보기</h2><p class="more-note">입시와 따로 운영하는 메뉴예요.</p><div class="menu-grid more-grid"></div>';
-  const moreIds=['coaching','materials','notices','educationInstitutions','my-page'];const gridFor=()=>more.querySelector('.menu-grid');
+  const more=document.createElement('section');more.id='more';more.dataset.screen='more';more.innerHTML='<h2>더보기</h2><p class="more-note">소식, 학습 메뉴와 계정이 여기 있어요.</p><div class="menu-grid more-grid"></div>';
+  const moreIds=['briefings','calendar','notices','coaching','materials','educationInstitutions','my-page'];const gridFor=()=>more.querySelector('.menu-grid');
   // 홈 검색은 입시정보의 통합 검색창에 그대로 넣는다. "전북대 간호"처럼 대학과 학과를 같이 쳐도 나뉘어 검색된다.
   function homeSearch(text){
     const t=String(text||'').trim();if(!t)return;
@@ -95,11 +97,11 @@
   loginHint.innerHTML='<h2>나의 모의고사</h2><p>로그인하면 시험을 등록하고 다른 기기에서도 기록을 확인할 수 있습니다.</p><a href="#my-page">회원가입 · 로그인 →</a>';main.append(loginHint);
   screen('universities','목표 대학');screen('compass','합격나침반');screen('coaching','MBTI 학습코칭');screen('materials','학습자료');
   const status=document.getElementById('status').parentElement; status.classList.add('connection-status');
-  const nav=document.querySelector('.edu-nav');nav.innerHTML=[['home','찾기','university'],['universities','내 목표','flag'],['scores','내 성적','chart'],['briefings','소식','news'],['more','더보기','user']].map(([id,label,symbol])=>`<a href="#${id}">${icon(symbol)}<span>${label}</span></a>`).join('');
+  const nav=document.querySelector('.edu-nav');nav.innerHTML=[['home','홈','home'],['scores','내 성적','chart'],['universities','내 목표','flag'],['more','더보기','user']].map(([id,label,symbol])=>`<a href="#${id}">${icon(symbol)}<span>${label}</span></a>`).join('');
   const subnav=document.createElement('nav');subnav.className='screen-links';subnav.setAttribute('aria-label','관련 메뉴');main.insertBefore(subnav,home.nextSibling);
   const aliases={'compare-universities':'admissions','account-settings':'my-page',trendHeading:'analysis',scoreHeading:'scores',privacy:'my-page','privacy-notice':'my-page','privacy-requests':'my-page',adminPanel:'my-page',noticeAdmin:'notices',accountDeletion:'my-page'};
   const routes=new Set(['home','more',...menus.map(m=>m[0])]);
-  const tabOf=r=>r==='admissions'?'home':['analysis'].includes(r)?'scores':r==='calendar'?'briefings':['compass','coaching','materials','notices','educationInstitutions','my-page'].includes(r)?'more':r;
+  const tabOf=r=>r==='admissions'?'home':['analysis'].includes(r)?'scores':['briefings','calendar','compass','coaching','materials','notices','educationInstitutions','my-page'].includes(r)?'more':r;
   const groups=[['scores','analysis'],['briefings','calendar'],['coaching','materials']],subLabel={scores:'성적 입력',analysis:'성적 분석',briefings:'주간 브리핑',calendar:'입시 일정',coaching:'MBTI 학습코칭',materials:'학습자료'};let route='home';
   function render(){
     const previousRoute=route;
@@ -122,7 +124,7 @@
       });
     }
     document.getElementById('scoreLoginHint').hidden=!document.getElementById('exams').hidden;
-    document.title=(route==='more'?'더보기':menus.find(m=>m[0]===route)?.[1]||'찾기')+' · 이청 Edu';
+    document.title=(route==='more'?'더보기':menus.find(m=>m[0]===route)?.[1]||'홈')+' · 이청 Edu';
     if(previousRoute!==route){
       const panel=Array.from(main.querySelectorAll('[data-screen]')).find(e=>e.dataset.screen===route&&!e.hidden);
       const heading=panel?.querySelector('h2');
