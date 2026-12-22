@@ -25,6 +25,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   // 합격나침반은 원장 전용: 비로그인에게는 안내만 보이고 확인 중에서 멈추지 않는다.
   await page.evaluate(()=>window.EduShell.go('compass'));
   await page.waitForFunction(()=>document.querySelector('#compass').textContent.includes('원장 계정에서만'));
+  assert.equal(await page.locator('.home-compass').count(),0);
   await page.evaluate(()=>window.EduShell.go('home'));
   assert.deepEqual(await page.locator('.edu-nav a span').allTextContents(),['찾기','내 목표','내 성적','소식','더보기']);
   assert.equal(await page.locator('.edu-nav a').count(),5);
