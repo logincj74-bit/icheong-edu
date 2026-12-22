@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-web.mjs",
-    "test": "node --test tests/release-unit.test.mjs tests/admissions-quality.test.mjs tests/admission-results.test.mjs tests/mbti-verify.test.mjs tests/storage-verify.test.mjs tests/domain-compat.test.mjs supabase/functions/icheong-sso/handler.test.mjs supabase/functions/edu-briefing-ingest/handler.test.mjs tests/native-auth-unit.test.mjs",
+    "test": "node --test tests/release-unit.test.mjs tests/admissions-quality.test.mjs tests/admission-results.test.mjs tests/mbti-verify.test.mjs tests/storage-verify.test.mjs tests/domain-compat.test.mjs supabase/functions/icheong-sso/handler.test.mjs supabase/functions/edu-briefing-ingest/handler.test.mjs tests/native-auth-unit.test.mjs tests/compass-engine.test.mjs",
     "test:browser": "node tests/pilot-browser.cjs && node tests/navigation-browser.cjs && node tests/release-browser.cjs && node tests/management-browser.cjs && node tests/univ-admin-browser.cjs && node tests/native-auth-browser.cjs",
     "native:sync": "npm run build && npm run native:assets && cap sync",
     "native:android": "npm run build && npm run native:assets && cap sync android",

@@ -1,0 +1,188 @@
+// 합격나침반 MVP (군산대·전주대, 2028 시행계획 기준 환산점수 계산)
+// 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
+// 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당하며,
+// 이 화면은 운영 DB를 읽거나 쓰지 않고 수동 입력(가상 기본값)만 계산한다.
+import { calculateCompass } from './compass-engine.js?v=compass1';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass1';
+
+const el = (tag, text, cls) => {
+  const n = document.createElement(tag);
+  if (text != null) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+};
+const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString('ko-KR');
+
+export function setupCompass(db, parent) {
+  if (!parent || parent.dataset.compassReady) return;
+  parent.dataset.compassReady = '1';
+  const gate = el('p', '원장 계정 확인 중입니다…', 'source-note');
+  parent.append(gate);
+  let checkedFor = null;
+
+  async function checkGate(userId) {
+    if (checkedFor === userId) return;
+    checkedFor = userId;
+    let allowed = false;
+    if (userId && db) {
+      try {
+        const r = await db.rpc('edu_admin_context');
+        allowed = !r.error && r.data?.is_admin === true;
+      } catch { allowed = false; }
+    }
+    if (checkedFor !== userId) return;
+    gate.remove();
+    parent.querySelector('.compass-body')?.remove();
+    if (!allowed) {
+      const box = el('div', null, 'compass-body empty-state');
+      box.append(el('p', '합격나침반은 검증 중인 기능이라 원장 계정에서만 열립니다.'));
+      parent.append(box);
+      return;
+    }
+    parent.append(buildCompassView());
+  }
+
+  document.addEventListener('edu:auth', (e) => checkGate(e.detail?.id || null));
+  document.addEventListener('edu:screen', (e) => { if (e.detail === 'compass' && checkedFor === null) checkGate(null); });
+}
+
+export function buildCompassView() {
+  const body = el('div', null, 'compass-body');
+  body.append(el('p', '2028학년도 시행계획의 공식 환산 규칙으로 계산합니다. 모집요강에서 바뀔 수 있으며, 합격 확률은 제공하지 않습니다.', 'pilot-note'));
+
+  const form = el('form', null, 'filters');
+  const field = (label, input) => {
+    const wrap = el('label', label);
+    wrap.append(input);
+    form.append(wrap);
+    return input;
+  };
+  const number = (value, min, max, step = 'any') => {
+    const i = el('input'); i.type = 'number'; i.value = value; i.min = min; i.max = max; i.step = step; i.required = true;
+    return i;
+  };
+  const gradeSelect = (value) => {
+    const s = el('select');
+    for (let g = 1; g <= 9; g++) { const o = el('option', `${g}등급`); o.value = g; s.append(o); }
+    s.value = value;
+    return s;
+  };
+
+  const univSelect = el('select');
+  for (const name of Object.keys(COMPASS_UNITS)) { const o = el('option', name); o.value = name; univSelect.append(o); }
+  field('대학', univSelect);
+  const unitSearch = el('input'); unitSearch.type = 'search'; unitSearch.placeholder = '모집단위 검색 (예: 간호)';
+  field('모집단위 검색', unitSearch);
+  const unitSelect = el('select');
+  field('모집단위 (2028 시행계획, 수능위주)', unitSelect);
+  const trackSelect = el('select');
+  for (const [v, t] of [['humanities', '인문·사회계열/해양경찰학부'], ['natural', '자연과학·공학계열'], ['autonomous', '자율전공학부']]) {
+    const o = el('option', t); o.value = v; trackSelect.append(o);
+  }
+  const trackField = field('군산대 계열 (모집단위별 계열표 미확인 — 직접 선택)', trackSelect);
+
+  const korean = field('국어 백분위 (가상 입력)', number(80, 0, 100));
+  const math = field('수학 백분위 (가상 입력)', number(75, 0, 100));
+  const english = field('영어 등급', gradeSelect(4));
+  const history = field('한국사 등급', gradeSelect(1));
+  const inquiryType = (value) => {
+    const s = el('select');
+    for (const [v, t] of [['social', '사회/통합사회'], ['science', '과학/통합과학'], ['vocational', '직업탐구']]) {
+      const o = el('option', t); o.value = v; s.append(o);
+    }
+    s.value = value;
+    return s;
+  };
+  const inq1Type = field('탐구 1 영역', inquiryType('social'));
+  const inq1 = field('탐구 1 백분위', number(80, 0, 100));
+  const inq2Type = field('탐구 2 영역', inquiryType('science'));
+  const inq2 = field('탐구 2 백분위', number(75, 0, 100));
+  const submit = el('button', '환산점수 계산');
+  form.append(submit);
+  body.append(form);
+
+  const result = el('div', null, 'compass-result');
+  result.setAttribute('role', 'status');
+  body.append(result);
+
+  function fillUnits() {
+    const q = unitSearch.value.trim();
+    const units = COMPASS_UNITS[univSelect.value].filter((u) => !q || u.unit.includes(q));
+    unitSelect.replaceChildren(...units.map((u) => {
+      const o = el('option', `${u.unit} (${u.group}군${u.quota ? ` · ${u.quota}명` : ''})`);
+      o.value = u.unit;
+      return o;
+    }));
+    trackField.hidden = univSelect.value !== '국립군산대학교';
+    syncTrack();
+  }
+  function selectedUnit() {
+    return COMPASS_UNITS[univSelect.value].find((u) => u.unit === unitSelect.value);
+  }
+  function syncTrack() {
+    if (unitSelect.value === '자율전공학부') trackSelect.value = 'autonomous';
+    if (unitSelect.value === '해양경찰학부') trackSelect.value = 'humanities';
+  }
+  function currentRule() {
+    const unit = selectedUnit();
+    if (univSelect.value === '전주대학교') {
+      return COMPASS_RULES.find((r) => r.id === (unit?.mathRequired ? 'jeonju-2028-math-required' : 'jeonju-2028-general'));
+    }
+    return COMPASS_RULES.find((r) => r.university === '국립군산대학교' && r.track === trackSelect.value);
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const rule = currentRule();
+    const scores = {
+      korean: { percentile: Number(korean.value) },
+      math: { percentile: Number(math.value) },
+      english: { grade: Number(english.value) },
+      history: { grade: Number(history.value) },
+      inquiry: [
+        { name: inq1Type.selectedOptions[0].textContent, type: inq1Type.value, percentile: Number(inq1.value) },
+        { name: inq2Type.selectedOptions[0].textContent, type: inq2Type.value, percentile: Number(inq2.value) },
+      ],
+    };
+    const r = calculateCompass(scores, rule);
+    result.replaceChildren();
+    result.append(el('h3', `${rule.university} ${unitSelect.value || ''}`));
+    result.append(el('p', rule.program, 'source-note'));
+    if (r.status !== 'ok') {
+      result.append(el('p', '계산 보류: ' + r.reasons.join(' '), 'empty-state'));
+    } else {
+      result.append(el('p', `환산 결과 ${fmt(r.total)}점 — ${r.scaleLabel}`));
+      const table = el('table', null, 'data-table');
+      const head = el('tr');
+      for (const t of ['영역', '입력', '환산값', '반영비율', '반영점수']) head.append(el('th', t));
+      table.append(head);
+      for (const c of r.components) {
+        const tr = el('tr');
+        for (const t of [c.label, c.input, fmt(c.converted), `${Math.round(c.weight * 100)}%`, fmt(c.points)]) tr.append(el('td', t));
+        table.append(tr);
+      }
+      for (const b of r.bonuses) {
+        const tr = el('tr');
+        for (const t of [b.label, b.note || '', '', '', fmt(b.points)]) tr.append(el('td', t));
+        table.append(tr);
+      }
+      const wrap = el('div', null, 'data-table-wrap');
+      wrap.append(table);
+      result.append(wrap);
+    }
+    result.append(el('p', '과거 입결 비교: 비교 불가 — 검증 완료된 동일 척도 입결 자료가 아직 없습니다. (자료 검증 중)', 'empty-state'));
+    for (const note of rule.notes || []) result.append(el('p', '· ' + note, 'source-note'));
+    const src = el('p', null, 'source-note');
+    src.append(document.createTextNode(`근거: ${rule.source.title} ${rule.source.pages} (확인일 ${rule.source.checkedOn}) `));
+    const a = el('a', '공식 원문 보기');
+    a.href = rule.source.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    src.append(a);
+    result.append(src);
+  });
+
+  univSelect.addEventListener('change', fillUnits);
+  unitSearch.addEventListener('input', fillUnits);
+  unitSelect.addEventListener('change', syncTrack);
+  fillUnits();
+  return body;
+}

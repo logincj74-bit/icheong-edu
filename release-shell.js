@@ -8,6 +8,7 @@
     ['scores','모의고사','edit','시험 등록과 과목별 성적 입력'],
     ['analysis','성적 분석','chart','성적 변화와 다음 시험 목표'],
     ['universities','목표 대학','flag','관심 대학에서 지원 계획으로'],
+    ['compass','합격나침반','compass','공식 환산 규칙으로 환산점수 계산 (원장 전용)'],
     ['coaching','MBTI 학습코칭','compass','나에게 맞는 학습 방향 찾기'],
     ['materials','학습자료','book','출처를 확인할 수 있는 학습자료'],
     ['educationInstitutions','교육기관','school','청라 · 청재영어전문학원'],
@@ -31,7 +32,7 @@
     <div class="home-region"><strong>전북 지역 대학</strong><div class="home-chips">${['전북대','원광대','전주대','우석대','군산대','예수대'].map(n=>`<button type="button" data-home-univ="${n}">${n}</button>`).join('')}</div></div>
   </section>`;
   const more=document.createElement('section');more.id='more';more.dataset.screen='more';more.innerHTML='<h2>더보기</h2><p class="more-note">입시와 따로 운영하는 메뉴예요.</p><div class="menu-grid more-grid"></div>';
-  const moreIds=['coaching','materials','notices','educationInstitutions','my-page'];const gridFor=()=>more.querySelector('.menu-grid');
+  const moreIds=['compass','coaching','materials','notices','educationInstitutions','my-page'];const gridFor=()=>more.querySelector('.menu-grid');
   function homeSearch(text){
     const t=String(text||'').trim();if(!t)return;
     window.EduShell.go('admissions');
@@ -86,13 +87,13 @@
   document.getElementById('exams').before(steps);
   const loginHint=document.createElement('section');loginHint.id='scoreLoginHint';loginHint.dataset.screen='scores';
   loginHint.innerHTML='<h2>나의 모의고사</h2><p>로그인하면 시험을 등록하고 다른 기기에서도 기록을 확인할 수 있습니다.</p><a href="#my-page">회원가입 · 로그인 →</a>';main.append(loginHint);
-  screen('universities','목표 대학');screen('coaching','MBTI 학습코칭');screen('materials','학습자료');
+  screen('universities','목표 대학');screen('compass','합격나침반');screen('coaching','MBTI 학습코칭');screen('materials','학습자료');
   const status=document.getElementById('status').parentElement; status.classList.add('connection-status');
   const nav=document.querySelector('.edu-nav');nav.innerHTML=[['home','찾기','university'],['universities','내 목표','flag'],['scores','내 성적','chart'],['briefings','소식','news'],['more','더보기','user']].map(([id,label,symbol])=>`<a href="#${id}">${icon(symbol)}<span>${label}</span></a>`).join('');
   const subnav=document.createElement('nav');subnav.className='screen-links';subnav.setAttribute('aria-label','관련 메뉴');main.insertBefore(subnav,home.nextSibling);
   const aliases={'compare-universities':'admissions','account-settings':'my-page',trendHeading:'analysis',scoreHeading:'scores',privacy:'my-page','privacy-notice':'my-page','privacy-requests':'my-page',adminPanel:'my-page',noticeAdmin:'notices',accountDeletion:'my-page'};
   const routes=new Set(['home','more',...menus.map(m=>m[0])]);
-  const tabOf=r=>r==='admissions'?'home':['analysis'].includes(r)?'scores':r==='calendar'?'briefings':['coaching','materials','notices','educationInstitutions','my-page'].includes(r)?'more':r;
+  const tabOf=r=>r==='admissions'?'home':['analysis'].includes(r)?'scores':r==='calendar'?'briefings':['compass','coaching','materials','notices','educationInstitutions','my-page'].includes(r)?'more':r;
   const groups=[['scores','analysis'],['briefings','calendar'],['coaching','materials']],subLabel={scores:'성적 입력',analysis:'성적 분석',briefings:'주간 브리핑',calendar:'입시 일정',coaching:'MBTI 학습코칭',materials:'학습자료'};let route='home';
   function render(){
     const previousRoute=route;
