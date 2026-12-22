@@ -246,6 +246,12 @@ header { padding-block: 16px; }
 .home-all{margin:8px 0 18px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:0 16px}
 .home-all>summary{min-height:48px;display:flex;align-items:center;font-weight:700;color:var(--accent);cursor:pointer}
 .home-all[open]{padding-bottom:12px}
+#dashboard .home-today .today-news{grid-column:1/-1}
+.today-score-list{list-style:none;margin:8px 0;padding:0}
+.today-score-list li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+/* 위 이동 줄은 남기되 낮게 (설치형 앱에는 브라우저 뒤로 버튼이 없다) */
+.edu-tools{padding-block:2px}
+.edu-tools button,.edu-tools a{min-height:40px;padding-block:4px;font-size:.76rem}
 @media (max-width:640px){#dashboard .home-today{grid-template-columns:minmax(0,1fr)}}
 .change-univ{margin:.8rem 0 0;font-size:1rem;color:var(--green,#14532d)}
 .calendar-timeline-card { margin: .8rem 0; }

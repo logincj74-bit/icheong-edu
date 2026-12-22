@@ -44,7 +44,7 @@ const sdk = require('./fixture-sdk.cjs');
     await page.getByText(/위 주소를 길게 눌러 복사/).waitFor();
     for (const width of [320,390,768]) {
       await page.setViewportSize({width,height:844});
-      assert.equal(await page.getByRole('navigation',{name:'주 메뉴'}).getByRole('link').count(),5);
+      assert.equal(await page.getByRole('navigation',{name:'주 메뉴'}).getByRole('link').count(),4);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
       const retention = page.locator('#privacy-retention');
       await retention.waitFor();
