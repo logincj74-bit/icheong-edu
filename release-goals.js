@@ -1,6 +1,6 @@
 // 내 목표: 한 줄로 추가하고, 1·2·3을 눌러 순위를 정하고, ✕로 지운다.
 // 기존 표 두 개(edu_target_universities, edu_favorites)를 그대로 쓰며 DB 구조는 바꾸지 않는다.
-import {node} from './release-data.js?v=prt32';
+import {node} from './release-data.js?v=cut33';
 const YEAR=2028;
 // 받침에 맞춰 '을/를'
 const eul=w=>{const c=String(w).trim().slice(-1).charCodeAt(0);return w+(c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28?'을':'를');};
@@ -67,13 +67,13 @@ export function setupGoals(db,parent){
     const cache=new Map();
     for(const it of items){if(t!==token)return;const ref=it.ref;if(!ref)continue;ref.replaceChildren();
       const dep=it.kind==='target'?it.row.department:it.row.unit;
-      let rows=cache.get(it.university);if(rows===undefined){const acc=await import('./release-access.js?v=prt32').catch(()=>null);const r=acc?await acc.loadResults(db,it.university).catch(()=>({rows:null})):{rows:null};rows=r.rows;cache.set(it.university,rows);}
+      let rows=cache.get(it.university);if(rows===undefined){const acc=await import('./release-access.js?v=cut33').catch(()=>null);const r=acc?await acc.loadResults(db,it.university).catch(()=>({rows:null})):{rows:null};rows=r.rows;cache.set(it.university,rows);}
       if(t!==token)return;
       const lines=[];
       if(rows&&dep){const key=String(dep).replace(/\s/g,'');const hit=rows.filter(r=>String(r.unit||'').replace(/\s/g,'').includes(key));
         const latest=Math.max(0,...hit.map(r=>r.result_year||0));
         for(const r of hit.filter(r=>r.result_year===latest)){const cut=r.final_cut_70??r.final_cut_50;if(cut==null)continue;
-          lines.push(`${latest} ${r.round==='jeongsi'?'정시':'수시'} ${r.program_name||''}: 70% 컷 ${fmtN(cut)}${r.round==='jeongsi'?'(환산점수)':'등급'}${r.competition_rate!=null?' · 경쟁률 '+fmtN(r.competition_rate):''}`);}}
+          lines.push(`${latest} ${r.round==='jeongsi'?'정시':'수시'} ${r.program_name||''}: ${r.final_cut_70!=null?'70% 컷':'50% 컷'} ${fmtN(cut)}${r.round==='jeongsi'?'(환산점수)':'등급'}${r.competition_rate!=null?' · 경쟁률 '+fmtN(r.competition_rate):''}`);}}
       if(!mine&&!lines.length&&rows)continue;
       ref.append(node('strong','참고: 내 성적과 작년 입결'));
       ref.append(node('p',mine||'모의고사 성적을 입력하면 여기에 함께 보여요.'));
