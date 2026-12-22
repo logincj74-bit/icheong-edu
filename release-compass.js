@@ -35,11 +35,20 @@ export function setupCompass(db, parent, adminPanel) {
     gate.remove();
     parent.querySelector('.compass-body')?.remove();
     adminPanel?.querySelector('.compass-entry')?.remove();
+    document.querySelector('.home-compass')?.remove();
     if (!allowed) {
       const box = el('div', null, 'compass-body empty-state');
       box.append(el('p', '합격나침반은 검증 중인 기능이라 원장 계정에서만 열립니다.'));
       parent.append(box);
       return;
+    }
+    // 원장에게는 홈 맨 위에 합격나침반을 보여 준다. 시험 중이라 학생 화면에는 올리지 않는다.
+    const welcome = document.querySelector('#dashboard .welcome');
+    if (welcome) {
+      const card = el('a', null, 'home-compass');
+      card.href = '#compass';
+      card.append(el('strong', '합격나침반'), el('span', '수능 점수를 넣고 대학별 환산점수 계산하기 →'), el('small', '원장 시험 중 · 6개 대학 (전남대·충남대는 계산 보류)'));
+      welcome.before(card);
     }
     if (adminPanel) {
       const entry = el('p', null, 'compass-entry');

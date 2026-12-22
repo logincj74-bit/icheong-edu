@@ -9,10 +9,11 @@ export function setupHome(db){
   const mine=node('article',undefined,'today-card today-mine'),news=node('article',undefined,'today-card today-news');
   const mineHead=node('div',undefined,'today-head');mineHead.append(node('h3','내 목표'));const all=node('a','전체 보기','today-link');all.href='#universities';mineHead.append(all);
   const mineBody=node('div',undefined,'today-body'),newsBody=node('div',undefined,'today-body');
-  mine.append(mineHead,mineBody);news.append(node('h3','이번 주 입시 브리핑'),newsBody);
+  const newsHead=node('div',undefined,'today-head'),acts=node('div',undefined,'today-actions');const older=node('a','지난 브리핑','today-link');older.href='#briefings';acts.append(older);newsHead.append(node('h3','이번 주 입시 브리핑'),acts);
+  mine.append(mineHead,mineBody);news.append(newsHead,newsBody);
   const csat=node('a',undefined,'today-dday');csat.href='#calendar';
-  wrap.append(mine,news,csat);
-  let tries=0;(function place(){const home=document.getElementById('dashboard'),after=home?.querySelector('.welcome');if(after){after.after(wrap);return;}if(++tries<50)setTimeout(place,100);})();
+  wrap.append(mine,news);
+  let tries=0;(function place(){const home=document.getElementById('dashboard'),after=home?.querySelector('.welcome');if(after){after.after(wrap);after.querySelector('.welcome-head')?.append(csat);return;}if(++tries<50)setTimeout(place,100);})();
   const link=(href,text,cls='today-link')=>{const a=node('a',text,cls);a.href=href;return a;};
   const goal=(rank,title,sub,query,uni,del)=>{const w=node('div',undefined,'goal-row');const a=node('a',undefined,'goal-card');a.href='#admissions';
     a.append(node('span',rank?String(rank):'☆','goal-rank'+(rank===1?' first':'')));const t=node('span',undefined,'goal-text');t.append(node('strong',title),node('small',sub||' '));a.append(t);
@@ -43,11 +44,10 @@ export function setupHome(db){
     newsBody.replaceChildren(node('p','불러오는 중…','today-empty'));
     let b=null;try{const r=await db.rpc('edu_public_search_briefings',{p_query:'',p_admission_year:null,p_university:'',p_limit:1,p_offset:0});b=r.data?.records?.[0]||null;}catch{}
     newsBody.replaceChildren();
-    if(b){const a=link('#briefings',undefined,'home-brief');a.append(node('small',b.week_start?fmt(b.week_start)+' 주':'최신호'),node('strong',b.title),node('span','읽기 →'));newsBody.append(a);}
+    if(b){const a=link('#briefings',undefined,'home-brief');a.append(node('small',b.week_start?fmt(b.week_start)+' 주':'최신호'),node('strong',b.title));newsBody.append(a);}
     else newsBody.append(node('p','이번 주 브리핑을 준비하고 있어요.','today-empty'));
-    const acts=node('div',undefined,'today-actions');acts.append(link('#briefings','지난 브리핑 →'));newsBody.append(acts);
   }
-  const d=dday(CSAT.date);csat.replaceChildren(node('span',`${CSAT.label} (11.18)`),node('strong',d||'종료'));
+  const d=dday(CSAT.date);csat.replaceChildren(node('span','수능'),node('strong',d||'종료'));csat.setAttribute('aria-label',`${CSAT.label} 11월 18일 ${d||'종료'}`);
   loadNews();loadMine(null);
   document.addEventListener('edu:plans-changed',()=>{if(current)loadMine(current);});
   return {setUser:loadMine};
