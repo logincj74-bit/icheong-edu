@@ -1,10 +1,10 @@
-// 합격나침반 (군산대·전주대·조선대·전남대·충남대·충북대, 2028 시행계획 기준 환산점수 계산)
+// 합격나침반 (군산대·전주대·전북대·원광대·우석대·조선대·전남대·충남대·충북대, 2028 시행계획 기준 환산점수 계산)
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass7';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass7';
-import { referencePosition } from './compass-reference.js?v=compass7';
+import { calculateCompass } from './compass-engine.js?v=compass8';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass8';
+import { referencePosition } from './compass-reference.js?v=compass8';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -64,7 +64,7 @@ export function setupCompass(db, parent, adminPanel) {
     if (welcome) {
       const card = banner('a', 'home-compass');
       card.href = '#compass';
-      card.querySelector('.compass-words').append(el('b', '내 점수로 확인하기 →'), el('em', '원장 시험 중 · 6개 대학 (전남대·충남대는 계산 보류)'));
+      card.querySelector('.compass-words').append(el('b', '내 점수로 확인하기 →'), el('em', '원장 시험 중 · 9개 대학 (전남대·충남대는 계산 보류)'));
       welcome.before(card);
     }
     addCompassTab();
@@ -253,7 +253,7 @@ export function buildCompassView(db) {
     return COMPASS_UNITS[univSelect.value].find((u) => u.unit === unitSelect.value);
   }
   function syncTrack() {
-    trackSelect.value = '';
+    trackSelect.value = selectedUnit()?.track || '';
     if (univSelect.value === '국립군산대학교' && unitSelect.value === '자율전공학부') trackSelect.value = 'autonomous';
     if (univSelect.value === '국립군산대학교' && unitSelect.value === '해양경찰학부') trackSelect.value = 'humanities';
     if (univSelect.value === '조선대학교' && unitSelect.value === '의예과') trackSelect.value = 'medical';
