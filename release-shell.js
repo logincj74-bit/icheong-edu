@@ -26,23 +26,29 @@
   };
   const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
   const home = document.createElement('div'); home.id='dashboard'; home.dataset.screen='home';
+  const univs=[['전북대','전북대학교'],['원광대','원광대학교'],['전주대','전주대학교'],['우석대','우석대학교'],['군산대','국립군산대학교'],['예수대','예수대학교']];
+  const depts=[['의예','의예과'],['약학','약학'],['간호','간호'],['교육','교육'],['컴퓨터','컴퓨터'],['행정','행정']];
   home.innerHTML=`<section class="welcome">
-    <h2>오늘 볼 것만 모았어요</h2>
-    <form class="home-search" role="search"><label class="sr-only" for="homeSearch">대학·학과 검색</label><input id="homeSearch" type="search" maxlength="100" placeholder="대학·학과 검색" autocomplete="off"><button type="submit">${icon('university')}검색</button></form>
-    <div class="home-region"><strong>전북 지역 대학</strong><div class="home-chips">${['전북대','원광대','전주대','우석대','군산대','예수대'].map(n=>`<button type="button" data-home-univ="${n}">${n}</button>`).join('')}</div></div>
+    <div class="welcome-head"><h2>대학·학과 찾기</h2></div>
+    <form class="home-search" role="search"><label class="sr-only" for="homeSearch">대학·학과 검색</label><input id="homeSearch" type="search" maxlength="100" placeholder="예: 전북대 간호" autocomplete="off"><button type="submit">${icon('university')}검색</button></form>
+    <div class="home-region"><strong>전북 대학 바로 보기</strong><div class="home-chips">${univs.map(([s,n])=>`<button type="button" data-home-univ="${n}">${s}</button>`).join('')}</div></div>
+    <div class="home-region"><strong>학과로 찾기</strong><div class="home-chips">${depts.map(([s,q])=>`<button type="button" data-home-dept="${q}">${s}</button>`).join('')}</div></div>
   </section>`;
   const more=document.createElement('section');more.id='more';more.dataset.screen='more';more.innerHTML='<h2>더보기</h2><p class="more-note">입시와 따로 운영하는 메뉴예요.</p><div class="menu-grid more-grid"></div>';
   const moreIds=['coaching','materials','notices','educationInstitutions','my-page'];const gridFor=()=>more.querySelector('.menu-grid');
+  // 홈 검색은 입시정보의 통합 검색창에 그대로 넣는다. "전북대 간호"처럼 대학과 학과를 같이 쳐도 나뉘어 검색된다.
   function homeSearch(text){
     const t=String(text||'').trim();if(!t)return;
     window.EduShell.go('admissions');
-    let n=0;const fill=()=>{const f=document.getElementById('admissionFilters'),u=document.getElementById('universitySearch'),d=document.getElementById('admissionDepartment');
-      if(!f||!u||!d){if(++n<40)setTimeout(fill,100);return;}
-      const isUniv=/대(학교)?$|대학|교대$/.test(t);u.value=isUniv?t:'';d.value=isUniv?'':t;f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true}));};
+    let n=0;const fill=()=>{const f=document.getElementById('admissionFilters'),q=document.getElementById('admissionQuery');
+      if(!f||!q){if(++n<40)setTimeout(fill,100);return;}
+      for(const id of ['admissionTrack','region','admissionUniversity','admissionPeriod','admissionType']){const e=f.querySelector('#'+id);if(e)e.value='';}
+      q.value=t;q.dispatchEvent(new Event('input'));f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true}));};
     fill();
   }
   home.querySelector('.home-search').addEventListener('submit',e=>{e.preventDefault();homeSearch(home.querySelector('#homeSearch').value);});
-  home.querySelectorAll('[data-home-univ]').forEach(b=>b.addEventListener('click',()=>homeSearch(b.dataset.homeUniv)));
+  home.querySelectorAll('[data-home-univ]').forEach(b=>b.addEventListener('click',()=>window.EduOpenUniversity?window.EduOpenUniversity(b.dataset.homeUniv):homeSearch(b.dataset.homeUniv)));
+  home.querySelectorAll('[data-home-dept]').forEach(b=>b.addEventListener('click',()=>homeSearch(b.dataset.homeDept)));
   const coachingTopics=[['introduction','MBTI 학습법 소개'],['group','MBTI 기질별 학습성향'],['parent','학부모 MBTI 학습지도 안내'],['type','기질·유형별 MBTI 학습법']];
   function openCoaching(topic){window.EduShell.go('coaching');const select=document.getElementById('coachingCategory');if(select&&select.value!==topic){select.value=topic;select.dispatchEvent(new Event('change'));}}
   for(const [id,label,symbol,description] of menus.filter(m=>moreIds.includes(m[0])).sort((x,y)=>moreIds.indexOf(x[0])-moreIds.indexOf(y[0]))){
