@@ -52,6 +52,12 @@ set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session
 do $$ declare r jsonb; s jsonb; begin
   s := public.edu_result_access_state();
   assert (s->>'open')::boolean, '기간 안 열림';
+  assert jsonb_array_length(public.edu_member_list_results(null, null)) = 0, '회원에게 초안 비공개';
+end $$;
+reset role;
+update public.edu_admission_results set state = 'published', review_status = 'verified', published_at = now();
+set role authenticated;
+do $$ declare r jsonb; s jsonb; begin
   r := public.edu_member_list_results(null, null);
   assert jsonb_array_length(r) = 1 and not (r->0 ? 'review_note') and r->0->>'university' = '합성대학교', '기간 안 전체 대학 열람, 내부 메모 제외';
   s := public.edu_request_result_access('학생A', null);
