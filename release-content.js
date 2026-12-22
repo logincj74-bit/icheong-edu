@@ -1,6 +1,6 @@
 import {setupMaterials} from './release-materials.js?v=cmp35';
 import {setupCalendar} from './release-calendar.js?v=cmp35';
-import {setupHome} from './release-home.js?v=cmp35';
+import {setupHome} from './release-home.js?v=home36';
 import {$,node,field,resultBox,empty,setupAdmissions,setupCoaching} from './release-data.js?v=cmp35';
 import {setupBriefings} from './release-briefings.js?v=cmp35';
 export {safeSource} from './release-data.js?v=cmp35';
