@@ -1,9 +1,9 @@
-// 합격나침반 MVP (군산대·전주대, 2028 시행계획 기준 환산점수 계산)
+// 합격나침반 (군산대·전주대·조선대·전남대·충남대·충북대, 2028 시행계획 기준 환산점수 계산)
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당하며,
 // 이 화면은 운영 DB를 읽거나 쓰지 않고 수동 입력(가상 기본값)만 계산한다.
-import { calculateCompass } from './compass-engine.js?v=compass2';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass2';
+import { calculateCompass } from './compass-engine.js?v=compass3';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass3';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -88,10 +88,14 @@ export function buildCompassView() {
   const unitSelect = el('select');
   field('모집단위 (2028 시행계획, 수능위주)', unitSelect);
   const trackSelect = el('select');
-  for (const [v, t] of [['', '계열을 선택하세요'], ['humanities', '인문·사회계열/해양경찰학부'], ['natural', '자연과학·공학계열'], ['autonomous', '자율전공학부']]) {
-    const o = el('option', t); o.value = v; trackSelect.append(o);
+  const trackField = field('계열 (모집단위별 계열표 미확인 대학은 직접 선택)', trackSelect);
+  function fillTracks() {
+    const rules = COMPASS_RULES.filter((r) => r.university === univSelect.value && r.trackLabel);
+    trackSelect.replaceChildren(...[['', '계열을 선택하세요'], ...rules.map((r) => [r.track, r.trackLabel])].map(([v, t]) => {
+      const o = el('option', t); o.value = v; return o;
+    }));
+    trackField.parentElement.hidden = rules.length === 0;
   }
-  const trackField = field('군산대 계열 (모집단위별 계열표 미확인 — 직접 선택)', trackSelect);
 
   const korean = field('국어 백분위 (가상 입력)', number(80, 0, 100));
   const math = field('수학 백분위 (가상 입력)', number(75, 0, 100));
@@ -109,6 +113,13 @@ export function buildCompassView() {
   const inq1 = field('탐구 1 백분위', number(80, 0, 100));
   const inq2Type = field('탐구 2 영역', inquiryType('science'));
   const inq2 = field('탐구 2 백분위', number(75, 0, 100));
+  const koreanStd = field('국어 표준점수 (전남·충남·충북용 가상 입력)', number(120, 0, 300));
+  const mathStd = field('수학 표준점수 (전남·충남·충북용 가상 입력)', number(115, 0, 300));
+  const inq1Std = field('탐구 1 표준점수', number(65, 0, 300));
+  const inq2Std = field('탐구 2 표준점수', number(60, 0, 300));
+  const koreanMax = field('국어 최고 표준점수 (충북대 산출식 분모)', number(150, 1, 300));
+  const mathMax = field('수학 최고 표준점수 (충북대 산출식 분모)', number(150, 1, 300));
+  const inqMax = field('탐구 최고 표준점수 (충북대 산출식 분모)', number(75, 1, 300));
   const submit = el('button', '환산점수 계산');
   form.append(submit);
   body.append(form);
@@ -125,7 +136,7 @@ export function buildCompassView() {
       o.value = u.unit;
       return o;
     }));
-    trackField.parentElement.hidden = univSelect.value !== '국립군산대학교';
+    fillTracks();
     syncTrack();
   }
   function selectedUnit() {
@@ -133,15 +144,16 @@ export function buildCompassView() {
   }
   function syncTrack() {
     trackSelect.value = '';
-    if (unitSelect.value === '자율전공학부') trackSelect.value = 'autonomous';
-    if (unitSelect.value === '해양경찰학부') trackSelect.value = 'humanities';
+    if (univSelect.value === '국립군산대학교' && unitSelect.value === '자율전공학부') trackSelect.value = 'autonomous';
+    if (univSelect.value === '국립군산대학교' && unitSelect.value === '해양경찰학부') trackSelect.value = 'humanities';
+    if (univSelect.value === '조선대학교' && unitSelect.value === '의예과') trackSelect.value = 'medical';
   }
   function currentRule() {
     const unit = selectedUnit();
     if (univSelect.value === '전주대학교') {
       return COMPASS_RULES.find((r) => r.id === (unit?.mathRequired ? 'jeonju-2028-math-required' : 'jeonju-2028-general'));
     }
-    return COMPASS_RULES.find((r) => r.university === '국립군산대학교' && r.track === trackSelect.value);
+    return COMPASS_RULES.find((r) => r.university === univSelect.value && r.track === trackSelect.value);
   }
 
   form.addEventListener('submit', (e) => {
@@ -152,13 +164,13 @@ export function buildCompassView() {
       return;
     }
     const scores = {
-      korean: { percentile: Number(korean.value) },
-      math: { percentile: Number(math.value) },
+      korean: { percentile: Number(korean.value), standard: Number(koreanStd.value), maxStandard: Number(koreanMax.value) },
+      math: { percentile: Number(math.value), standard: Number(mathStd.value), maxStandard: Number(mathMax.value) },
       english: { grade: Number(english.value) },
       history: { grade: Number(history.value) },
       inquiry: [
-        { name: inq1Type.selectedOptions[0].textContent, type: inq1Type.value, percentile: Number(inq1.value) },
-        { name: inq2Type.selectedOptions[0].textContent, type: inq2Type.value, percentile: Number(inq2.value) },
+        { name: inq1Type.selectedOptions[0].textContent, type: inq1Type.value, percentile: Number(inq1.value), standard: Number(inq1Std.value), maxStandard: Number(inqMax.value) },
+        { name: inq2Type.selectedOptions[0].textContent, type: inq2Type.value, percentile: Number(inq2.value), standard: Number(inq2Std.value), maxStandard: Number(inqMax.value) },
       ],
     };
     const r = calculateCompass(scores, rule);
@@ -167,15 +179,16 @@ export function buildCompassView() {
     result.append(el('p', rule.program, 'source-note'));
     if (r.status !== 'ok') {
       result.append(el('p', '계산 보류: ' + r.reasons.join(' '), 'empty-state'));
-    } else {
-      result.append(el('p', `환산 결과 ${fmt(r.total)}점 — ${r.scaleLabel}`));
+    }
+    if (r.status === 'ok' || r.components.length) {
+      if (r.status === 'ok') result.append(el('p', `${r.partial ? '부분 환산 결과' : '환산 결과'} ${fmt(r.total)}점 — ${r.scaleLabel}`));
       const table = el('table', null, 'data-table');
       const head = el('tr');
       for (const t of ['영역', '입력', '환산값', '반영비율', '반영점수']) head.append(el('th', t));
       table.append(head);
       for (const c of r.components) {
         const tr = el('tr');
-        for (const t of [c.label, c.input, fmt(c.converted), `${Math.round(c.weight * 100)}%`, fmt(c.points)]) tr.append(el('td', t));
+        for (const t of [c.label, c.input, c.converted == null ? '미확인' : fmt(c.converted), `${Math.round(c.weight * 1000) / 10}%`, c.points == null ? '미확인' : fmt(c.points)]) tr.append(el('td', t));
         table.append(tr);
       }
       for (const b of r.bonuses) {

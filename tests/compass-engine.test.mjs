@@ -100,3 +100,86 @@ test('규칙·모집단위 데이터 무결성 (출처 URL, 가중치 합)', () 
   assert.equal(COMPASS_UNITS['전주대학교'].length, 30);
   assert.equal(COMPASS_UNITS['전주대학교'].filter((u) => u.mathRequired).length, 2);
 });
+
+const stdBase = {
+  korean: { percentile: 80, standard: 120, maxStandard: 150 },
+  math: { percentile: 75, standard: 115, maxStandard: 150 },
+  english: { grade: 4 }, history: { grade: 1 },
+  inquiry: [
+    { name: '통합사회', type: 'social', percentile: 80, standard: 65, maxStandard: 75 },
+    { name: '통합과학', type: 'science', percentile: 75, standard: 60, maxStandard: 75 },
+  ],
+};
+
+test('조선대 인문계 배점 계산과 한국사 가산 미반영 부분 표시', () => {
+  // 국240*.8=192, 수200*.75=150, 영4등급185, 탐160*.8=128 → 655
+  const r = calculateCompass(stdBase, rule('chosun-2028-humanities'));
+  assert.equal(r.status, 'ok');
+  assert.equal(r.total, 655);
+  assert.equal(r.partial, true);
+  assert.ok(r.bonuses.some((b) => b.note?.includes('한국사 가산점')));
+});
+
+test('조선대 의예·치의예·약학은 통합과학만 반영한다', () => {
+  const r = calculateCompass(stdBase, rule('chosun-2028-medical'));
+  assert.equal(r.status, 'ok');
+  // 국200*.8=160, 수280*.75=210, 영185, 탐120*.75(통합과학)=90 → 645
+  assert.equal(r.total, 645);
+  const socialOnly = { ...stdBase, inquiry: [stdBase.inquiry[0]] };
+  assert.equal(calculateCompass(socialOnly, rule('chosun-2028-medical')).status, 'hold');
+});
+
+test('전남대·충남대는 표준점수 세부 산출식 미확인이라 총점을 보류한다', () => {
+  for (const id of ['chonnam-2028-humanities', 'chonnam-2028-medical', 'chungnam-2028-natural', 'chungnam-2028-arts']) {
+    const r = calculateCompass(stdBase, rule(id));
+    assert.equal(r.status, 'hold', id);
+    assert.equal(r.total, null, id);
+    assert.ok(r.reasons.some((x) => x.includes('미확인')), id);
+    assert.ok(r.components.length > 0, id);
+  }
+  // 전남대 영어 등급점수는 확인된 값으로 표시된다
+  const jnu = calculateCompass(stdBase, rule('chonnam-2028-humanities'));
+  assert.equal(jnu.components.find((c) => c.area === 'english').points, 185);
+  // 충남대 영어 감점
+  const cnu = calculateCompass(stdBase, rule('chungnam-2028-humanities'));
+  assert.equal(cnu.components.find((c) => c.area === 'english').points, -8);
+});
+
+test('충북대 인문계 기본점수+실질반영 산출식과 반올림', () => {
+  const r = calculateCompass(stdBase, rule('chungbuk-2028-humanities'));
+  assert.equal(r.status, 'ok');
+  // 국240+120/150*60=288, 수160+115/150*40=190.666.., 영160+8*40/10=192,
+  // 사탐160+65/75*40=194.666.., 과탐80+60/75*20=96 → 961.333.. → 961.33
+  assert.equal(r.total, 961.33);
+  assert.equal(r.partial, false);
+});
+
+test('충북대는 최고 표준점수가 없으면 보류한다', () => {
+  const noMax = { ...stdBase, korean: { standard: 120 } };
+  const r = calculateCompass(noMax, rule('chungbuk-2028-natural'));
+  assert.equal(r.status, 'hold');
+  assert.ok(r.reasons.some((x) => x.includes('최고 표준점수')));
+});
+
+test('4개교 규칙·모집단위 무결성 (배점 합, 출처)', () => {
+  const expectedMax = {
+    'chosun-2028-humanities': 800, 'chosun-2028-medical': 800,
+    'chonnam-2028-humanities': 1000, 'chonnam-2028-arts-theory': 1000,
+    'chungnam-2028-humanities': 300, 'chungnam-2028-arts': 100,
+    'chungbuk-2028-humanities': 1000, 'chungbuk-2028-natural': 1000, 'chungbuk-2028-arts': 500,
+  };
+  for (const [id, max] of Object.entries(expectedMax)) {
+    const r = rule(id);
+    assert.ok(r, id);
+    assert.equal(r.pointAreas.reduce((s, a) => s + a.maxPoints, 0), max, id);
+    assert.match(r.source.url, /^https:\/\//);
+  }
+  assert.equal(COMPASS_UNITS['조선대학교'].length, 5);
+  assert.equal(COMPASS_UNITS['전남대학교'].length, 84);
+  assert.equal(COMPASS_UNITS['충남대학교'].length, 78);
+  assert.equal(COMPASS_UNITS['충북대학교'].length, 83);
+  // 미확인 요소가 있는 규칙은 부분 계산으로 표시된다
+  for (const id of ['chosun-2028-natural', 'chungbuk-2028-arts']) {
+    assert.ok(rule(id).excludedNotes.length > 0, id);
+  }
+});

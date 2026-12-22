@@ -3,7 +3,7 @@
 // 원문에서 확인되지 않은 값은 규칙에 넣지 않으며, 입력이 부족하면 계산을 보류한다.
 // 합격 확률·지원 구간은 이 엔진이 산출하지 않는다.
 
-const AREA_LABEL = { korean: '국어', math: '수학', english: '영어', inquiry: '탐구' };
+const AREA_LABEL = { korean: '국어', math: '수학', english: '영어', inquiry: '탐구', inquirySocial: '사회탐구', inquiryScience: '과학탐구' };
 
 function isPercentile(v) { return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100; }
 function isGrade(v) { return Number.isInteger(v) && v >= 1 && v <= 9; }
@@ -85,9 +85,75 @@ export function calculateCompass(scores, rule) {
       if (dropped.length) bonuses.push({ label: '반영 제외 영역', points: 0, note: dropped.map((x) => AREA_LABEL[x.area]).join(', ') + ' — 상위 영역 선택 규칙' });
     }
     addComponent('inquiry', rule.inquiryWeight, inquiryValue());
+
+  } else if (rule.kind === 'points') {
+    // 배점 방식: 영역별 만점(maxPoints)과 활용지표(metric)로 반영점수를 구한다.
+    // 표준점수 세부 산출식이 원문에 없는 규칙(formulaMissing)은 총점을 추정하지 않고 보류한다.
+    const totalMax = rule.pointAreas.reduce((sum, a) => sum + a.maxPoints, 0);
+    const isStandard = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 300;
+    for (const spec of rule.pointAreas) {
+      const label = spec.label || AREA_LABEL[spec.area];
+      let input = null; let converted = null; let points = null;
+      if (spec.metric === 'englishPoints' || spec.metric === 'englishDeduction') {
+        const g = s.english?.grade;
+        if (!isGrade(g)) reasons.push('영어 등급(1~9)이 필요합니다.');
+        else if (rule.englishGradeTable?.[g] == null) reasons.push('영어 등급 환산표가 규칙에 없습니다.');
+        else { input = `${g}등급`; converted = rule.englishGradeTable[g]; points = converted; }
+      } else if (spec.metric === 'englishGradeScore') {
+        const g = s.english?.grade;
+        if (!isGrade(g)) reasons.push('영어 등급(1~9)이 필요합니다.');
+        else if (rule.englishGradeTable?.[g] == null) reasons.push('영어 등급점수 표가 규칙에 없습니다.');
+        else { input = `${g}등급 (등급점수 ${rule.englishGradeTable[g]})`; converted = rule.englishGradeTable[g]; points = spec.base + (converted * spec.real) / 10; }
+      } else if (spec.area.startsWith('inquiry')) {
+        const isplit = spec.inquiry || {};
+        const list = Array.isArray(s.inquiry) ? s.inquiry : [];
+        const field = spec.metric === 'percentile' ? 'percentile' : 'standard';
+        const valid = (x) => field === 'percentile' ? isPercentile(x.percentile) : isStandard(x.standard);
+        const allowed = list.filter((x) => x && isplit.allowedTypes?.includes(x.type) && valid(x));
+        const excluded = list.filter((x) => x && !isplit.allowedTypes?.includes(x.type));
+        if (excluded.length && spec.area === 'inquiry') bonuses.push({ label: '반영 제외 탐구', points: 0, note: excluded.map((x) => x.name || x.type).join(', ') + ' — 규칙상 미반영' });
+        const need = isplit.requiredCount ?? 1;
+        if (allowed.length < need) {
+          reasons.push(`${label} 반영 가능한 과목이 ${need}개 필요합니다. (현재 ${allowed.length}개)`);
+        } else {
+          const sorted = [...allowed].sort((a, b) => b[field] - a[field]);
+          const used = isplit.mode === 'top' ? sorted.slice(0, isplit.topCount ?? 1) : sorted.slice(0, need);
+          converted = isplit.mode === 'top' ? used[0][field] : used.reduce((sum, x) => sum + x[field], 0) / used.length;
+          input = used.map((x) => `${x.name || x.type} ${field === 'percentile' ? '백분위' : '표준점수'} ${x[field]}`).join(' · ');
+          if (spec.metric === 'percentile') points = (converted / 100) * spec.maxPoints;
+          else if (spec.metric === 'standardRatio') {
+            const maxStd = used[0].maxStandard;
+            if (!isStandard(maxStd) || maxStd <= 0) reasons.push(`${label} 최고 표준점수 입력이 필요합니다. (산출식 분모, 정의는 원문 미확인)`);
+            else points = spec.base + (converted / maxStd) * spec.real;
+          }
+        }
+      } else {
+        const field = spec.metric === 'percentile' ? 'percentile' : 'standard';
+        const v = s[spec.area]?.[field];
+        const ok = field === 'percentile' ? isPercentile(v) : isStandard(v);
+        if (!ok) reasons.push(`${label} ${field === 'percentile' ? '백분위(0~100)' : '표준점수'}가 필요합니다.`);
+        else {
+          input = `${field === 'percentile' ? '백분위' : '표준점수'} ${v}`; converted = v;
+          if (spec.metric === 'percentile') points = (v / 100) * spec.maxPoints;
+          else if (spec.metric === 'standardRatio') {
+            const maxStd = s[spec.area]?.maxStandard;
+            if (!isStandard(maxStd) || maxStd <= 0) reasons.push(`${label} 최고 표준점수 입력이 필요합니다. (산출식 분모, 정의는 원문 미확인)`);
+            else points = spec.base + (v / maxStd) * spec.real;
+          }
+        }
+      }
+      if (spec.formulaMissing) {
+        reasons.push(`${label} 표준점수→반영점수 세부 산출식이 시행계획에 없어 총점을 계산할 수 없습니다. (미확인)`);
+        points = null;
+      }
+      components.push({ area: spec.area, label, input: input || '입력 없음', converted, weight: totalMax ? spec.maxPoints / totalMax : 0, maxPoints: spec.maxPoints, points });
+    }
   } else {
     reasons.push('지원하지 않는 규칙 형식입니다.');
   }
+
+  // 원문 미확인으로 반영하지 못하는 요소는 부분 계산으로 명시한다(총점인 것처럼 표시 금지).
+  for (const note of rule.excludedNotes || []) bonuses.push({ label: '미반영 요소', points: 0, note });
 
   // 한국사 가산점 (규칙에 표가 있을 때만)
   if (rule.historyBonusTable) {
@@ -99,7 +165,7 @@ export function calculateCompass(scores, rule) {
 
   if (reasons.length) return { status: 'hold', reasons, components, bonuses, total: null };
 
-  const weighted = components.reduce((sum, c) => sum + c.points, 0);
+  const weighted = components.reduce((sum, c) => sum + (c.points || 0), 0);
   const bonusPoints = bonuses.reduce((sum, b) => sum + b.points, 0);
   const scale = rule.scale || { base: 0, multiplier: 1, label: '가중 백분위' };
   const rawTotal = scale.base + weighted * scale.multiplier + bonusPoints;
@@ -113,5 +179,6 @@ export function calculateCompass(scores, rule) {
     rawTotal,
     scaleLabel: scale.label,
     notes: rule.notes || [],
+    partial: (rule.excludedNotes || []).length > 0,
   };
 }
