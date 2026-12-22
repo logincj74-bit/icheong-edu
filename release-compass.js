@@ -117,6 +117,26 @@ function showReference(box, university, unit, found) {
   box.append(wrap);
 }
 
+// 상담 결과 출력. 학생 이름은 앱에 입력·저장하지 않고 인쇄물에 손으로 적는다.
+function printResult(result) {
+  document.getElementById('compassPrint')?.remove();
+  const box = el('div');
+  box.id = 'compassPrint';
+  box.append(el('h2', '이청 Edu 합격나침반 상담 결과'));
+  box.append(el('p', `상담일 ${new Date().toLocaleDateString('ko-KR')}    학생 이름: ________________`));
+  const copy = result.cloneNode(true);
+  copy.querySelectorAll('button').forEach((b) => b.remove());
+  const heading = copy.querySelector('.compass-reference h4');
+  if (heading) heading.textContent = '참고 위치';
+  box.append(...copy.childNodes);
+  box.append(el('h4', '상담 의견'), el('div', null, 'compass-memo'));
+  box.append(el('p', '이 자료는 상담용 참고 자료이며 합격을 보장하지 않습니다. 최종 지원은 대학 모집요강을 확인한 뒤 결정하세요.'));
+  document.body.append(box);
+  document.body.classList.add('compass-printing');
+  addEventListener('afterprint', () => { document.body.classList.remove('compass-printing'); box.remove(); }, { once: true });
+  window.print();
+}
+
 export function buildCompassView(db) {
   const body = el('div', null, 'compass-body');
   body.append(el('p', '2028학년도 시행계획의 공식 환산 규칙으로 계산합니다. 모집요강에서 바뀔 수 있으며, 합격 확률은 제공하지 않습니다.', 'pilot-note'));
@@ -275,16 +295,21 @@ export function buildCompassView(db) {
     result.append(reference);
     const university = rule.university;
     const unit = unitSelect.value;
+    const print = el('button', '상담 결과 출력');
+    print.type = 'button';
+    print.disabled = true;
+    print.addEventListener('click', () => printResult(result));
     loadResults(university)
       .then((rows) => showReference(reference, university, unit, referencePosition(rows, university, unit, r)))
-      .catch(() => reference.replaceChildren(el('p', '지난 입결을 불러오지 못했어요. 다시 계산해 주세요.', 'empty-state')));
-    for (const note of rule.notes || []) result.append(el('p', '· ' + note, 'source-note'));
+      .catch(() => reference.replaceChildren(el('p', '지난 입결을 불러오지 못했어요. 다시 계산해 주세요.', 'empty-state')))
+      .finally(() => { print.disabled = false; });
+    for (const note of new Set(rule.notes || [])) result.append(el('p', '· ' + note, 'source-note'));
     const src = el('p', null, 'source-note');
     src.append(document.createTextNode(`근거: ${rule.source.title} ${rule.source.pages} (확인일 ${rule.source.checkedOn}) `));
     const a = el('a', '공식 원문 보기');
     a.href = rule.source.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
     src.append(a);
-    result.append(src);
+    result.append(src, print);
   });
 
   univSelect.addEventListener('change', fillUnits);
