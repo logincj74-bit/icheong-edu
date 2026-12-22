@@ -5,7 +5,7 @@
 const KUNSAN_SOURCE = {
   title: '2028학년도 국립군산대학교 대학입학전형시행계획',
   url: 'https://www.kunsan.ac.kr/iphak/board/download.kunsan?boardId=BBS_0000041&menuCd=DOM_000001212001000000&paging=ok&startPage=1&dataSid=1378957&command=update&fileSid=181304',
-  pages: '3쪽(변경사항), 11쪽(반영비율·영어 환산·한국사 가산점)',
+  pages: '3쪽(변경사항), 14쪽(반영비율·영어 환산·한국사 가산점)',
   announcedOn: '2026-04-30',
   checkedOn: '2026-12-22',
 };
@@ -72,6 +72,9 @@ export const COMPASS_RULES = [
     program: '정시 수능(일반학생전형) · 수학교육과·과학교육과 (수학 필수)',
     notes: ['수학 영역 1개 필수 + 국어·영어 중 상위 1개 40% + 탐구 상위 1과목 20%.'] },
 ];
+
+// 학교폭력 조치사항 감점은 계산에 넣지 않는다(해당자만 적용).
+for (const r of COMPASS_RULES) r.notes.push('학교폭력 조치사항 감점은 반영하지 않은 값이에요.');
 
 export const COMPASS_UNITS = {
   '국립군산대학교': [

@@ -2,8 +2,8 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당하며,
 // 이 화면은 운영 DB를 읽거나 쓰지 않고 수동 입력(가상 기본값)만 계산한다.
-import { calculateCompass } from './compass-engine.js?v=compass1';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass1';
+import { calculateCompass } from './compass-engine.js?v=compass2';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass2';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -13,12 +13,13 @@ const el = (tag, text, cls) => {
 };
 const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString('ko-KR');
 
-export function setupCompass(db, parent) {
+export function setupCompass(db, parent, adminPanel) {
   if (!parent || parent.dataset.compassReady) return;
   parent.dataset.compassReady = '1';
   const gate = el('p', '원장 계정 확인 중입니다…', 'source-note');
   parent.append(gate);
-  let checkedFor = null;
+  let checkedFor;
+  let authSeen = false;
 
   async function checkGate(userId) {
     if (checkedFor === userId) return;
@@ -33,17 +34,28 @@ export function setupCompass(db, parent) {
     if (checkedFor !== userId) return;
     gate.remove();
     parent.querySelector('.compass-body')?.remove();
+    adminPanel?.querySelector('.compass-entry')?.remove();
     if (!allowed) {
       const box = el('div', null, 'compass-body empty-state');
       box.append(el('p', '합격나침반은 검증 중인 기능이라 원장 계정에서만 열립니다.'));
       parent.append(box);
       return;
     }
+    if (adminPanel) {
+      const entry = el('p', null, 'compass-entry');
+      const link = el('a', '합격나침반 (검토 중 · 원장 전용) →');
+      link.href = '#compass';
+      entry.append(link);
+      adminPanel.append(entry);
+    }
     parent.append(buildCompassView());
   }
 
-  document.addEventListener('edu:auth', (e) => checkGate(e.detail?.id || null));
-  document.addEventListener('edu:screen', (e) => { if (e.detail === 'compass' && checkedFor === null) checkGate(null); });
+  document.addEventListener('edu:auth', (e) => { authSeen = true; checkGate(e.detail?.id || null); });
+  // 로그인 이벤트가 이 모듈보다 먼저 지나갈 수 있어, 현재 세션을 직접 확인한다.
+  Promise.resolve(db?.auth.getSession())
+    .then((r) => { if (!authSeen) checkGate(r?.data?.session?.user?.id || null); })
+    .catch(() => { if (!authSeen) checkGate(null); });
 }
 
 export function buildCompassView() {
@@ -76,7 +88,7 @@ export function buildCompassView() {
   const unitSelect = el('select');
   field('모집단위 (2028 시행계획, 수능위주)', unitSelect);
   const trackSelect = el('select');
-  for (const [v, t] of [['humanities', '인문·사회계열/해양경찰학부'], ['natural', '자연과학·공학계열'], ['autonomous', '자율전공학부']]) {
+  for (const [v, t] of [['', '계열을 선택하세요'], ['humanities', '인문·사회계열/해양경찰학부'], ['natural', '자연과학·공학계열'], ['autonomous', '자율전공학부']]) {
     const o = el('option', t); o.value = v; trackSelect.append(o);
   }
   const trackField = field('군산대 계열 (모집단위별 계열표 미확인 — 직접 선택)', trackSelect);
@@ -113,13 +125,14 @@ export function buildCompassView() {
       o.value = u.unit;
       return o;
     }));
-    trackField.hidden = univSelect.value !== '국립군산대학교';
+    trackField.parentElement.hidden = univSelect.value !== '국립군산대학교';
     syncTrack();
   }
   function selectedUnit() {
     return COMPASS_UNITS[univSelect.value].find((u) => u.unit === unitSelect.value);
   }
   function syncTrack() {
+    trackSelect.value = '';
     if (unitSelect.value === '자율전공학부') trackSelect.value = 'autonomous';
     if (unitSelect.value === '해양경찰학부') trackSelect.value = 'humanities';
   }
@@ -134,6 +147,10 @@ export function buildCompassView() {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const rule = currentRule();
+    if (!selectedUnit() || !rule) {
+      result.replaceChildren(el('p', !selectedUnit() ? '모집단위를 먼저 선택해 주세요.' : '계산 보류: 계열을 선택해 주세요. (시행계획에 모집단위별 계열표가 없어요)', 'empty-state'));
+      return;
+    }
     const scores = {
       korean: { percentile: Number(korean.value) },
       math: { percentile: Number(math.value) },

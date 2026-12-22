@@ -32,7 +32,7 @@
     <div class="home-region"><strong>전북 지역 대학</strong><div class="home-chips">${['전북대','원광대','전주대','우석대','군산대','예수대'].map(n=>`<button type="button" data-home-univ="${n}">${n}</button>`).join('')}</div></div>
   </section>`;
   const more=document.createElement('section');more.id='more';more.dataset.screen='more';more.innerHTML='<h2>더보기</h2><p class="more-note">입시와 따로 운영하는 메뉴예요.</p><div class="menu-grid more-grid"></div>';
-  const moreIds=['compass','coaching','materials','notices','educationInstitutions','my-page'];const gridFor=()=>more.querySelector('.menu-grid');
+  const moreIds=['coaching','materials','notices','educationInstitutions','my-page'];const gridFor=()=>more.querySelector('.menu-grid');
   function homeSearch(text){
     const t=String(text||'').trim();if(!t)return;
     window.EduShell.go('admissions');
