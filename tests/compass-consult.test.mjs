@@ -61,3 +61,10 @@ test('군별로 나누고 특별전형·다른 캠퍼스·미게시 성적은 �
   assert.deepEqual([row.quota, row.regional, row.cut, row.diff], [10, 4, { low: 80.5, high: 82, kind: '70% 컷' }, [1, 2.5]]);
   assert.deepEqual(groups[1].closed.map((r) => r.university), ['나라대학교', '다라대학교']);
 });
+
+test('캠퍼스가 다른 대학의 작년 백분위는 섞지 않고, 특별전형 백분위는 쓰지 않는다', () => {
+  const program = (campus) => ({ university: '가상대학교', campus, unit: '경영학과', round: 'jeongsi', csat_group: 'ga', program_name: '수능(일반전형)', quota: 5 });
+  const result = (campus, name, value) => ({ university: '가상대학교', campus, unit: '경영학과', round: 'jeongsi', state: 'published', program_name: name, note: `백분위 평균 50% ${value + 1} · 70% ${value}` });
+  const [group] = compareDepartments([program('죽전캠퍼스'), program('천안캠퍼스')], [result('죽전캠퍼스', '수능(일반학생)', 80.5), result('천안캠퍼스', '수능(일반학생)', 60.5), result('천안캠퍼스', '수능(특성화고교졸업자)', 40.5)], ['경영'], null);
+  assert.deepEqual(group.open.map((r) => [r.campus, r.cut.low, r.cut.high]), [['', 80.5, 80.5], ['천안', 60.5, 60.5]]);
+});
