@@ -2,10 +2,11 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass12';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass12';
-import { referencePosition } from './compass-reference.js?v=compass12';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, subjectGains } from './compass-consult.js?v=compass12';
+import { calculateCompass } from './compass-engine.js?v=compass13';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass13';
+import { referencePosition } from './compass-reference.js?v=compass13';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, subjectGains } from './compass-consult.js?v=compass13';
+import { buildSusiView } from './release-susi.js?v=compass13';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -205,7 +206,19 @@ function printResult(result) {
 export function buildCompassView(db) {
   const body = el('div', null, 'compass-body');
   body.append(banner('div', 'compass-hero'));
-  body.append(el('p', '2028학년도 시행계획의 공식 환산 규칙으로 계산합니다. 모집요강에서 바뀔 수 있으며, 합격 확률은 제공하지 않습니다.', 'pilot-note'));
+  const tabs = el('div', null, 'compass-tabs');
+  const pane = el('div', null, 'compass-jeongsi');
+  const susi = buildSusiView(db, printResult);
+  const show = (view) => {
+    pane.hidden = view !== pane; susi.hidden = view !== susi;
+    for (const [button, target] of [[toJeongsi, pane], [toSusi, susi]]) button.setAttribute('aria-pressed', String(target === view));
+  };
+  const tabButton = (text, view) => { const b = el('button', text); b.type = 'button'; b.addEventListener('click', () => show(view)); tabs.append(b); return b; };
+  const toJeongsi = tabButton('정시 점수 계산', pane);
+  const toSusi = tabButton('수시 상담', susi);
+  show(pane);
+  body.append(tabs, pane, susi);
+  pane.append(el('p', '2028학년도 시행계획의 공식 환산 규칙으로 계산합니다. 모집요강에서 바뀔 수 있으며, 합격 확률은 제공하지 않습니다.', 'pilot-note'));
 
   const form = el('form', null, 'filters');
   const field = (label, input) => {
@@ -267,11 +280,11 @@ export function buildCompassView(db) {
   const inqMax = field('탐구 최고 표준점수 (전국 최고점)', number(75, 1, 300));
   const submit = el('button', '환산점수 계산');
   form.append(submit);
-  body.append(form);
+  pane.append(form);
 
   const result = el('div', null, 'compass-result');
   result.setAttribute('role', 'status');
-  body.append(result);
+  pane.append(result);
 
   // 대학별 입결은 한 번만 읽는다. 실패하면 다음 계산 때 다시 읽는다.
   const resultCache = new Map();

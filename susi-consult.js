@@ -1,0 +1,271 @@
+// 수시 상담 계산 (순수 함수, DOM 없음). 내신 등급제 환산 범위, 수능최저 판정, 작년 입결 연결.
+// 원칙: 문장을 끝까지 해석한 수능최저만 판정하고, 조금이라도 모르는 말이 남으면 '원문 확인'으로 돌려준다.
+// 합격 확률이나 안정·소신 같은 판정은 만들지 않는다.
+
+const round2 = (v) => Math.round(v * 100) / 100;
+
+/* ---------- 내신: 5등급제 → 9등급제 범위 ---------- */
+// 누적 비율: 5등급제 10·34·66·90·100%, 9등급제 4·11·23·40·60·77·89·96·100%.
+const CUM5 = [10, 34, 66, 90, 100];
+const CUM9 = [4, 11, 23, 40, 60, 77, 89, 96, 100];
+// 5등급제 k등급 한 과목이 9등급제에서 될 수 있는 가장 좋은/나쁜 등급
+const LOW = [1, 2, 4, 6, 8];
+const HIGH = [2, 4, 6, 8, 9];
+const between = (table, g) => {
+  const i = Math.min(Math.floor(g), 4);
+  return table[i - 1] + (table[i] - table[i - 1]) * (g - i);
+};
+// 석차와 수강자 수로 등급을 구한다. 등급별 누적 인원은 수강자 수 × 누적 비율을 반올림한다.
+export function gradeFromRank(rank, total, cumulative) {
+  if (!Number.isInteger(rank) || !Number.isInteger(total) || rank < 1 || total < rank) return null;
+  return cumulative.findIndex((c) => rank <= Math.round((total * c) / 100)) + 1 || cumulative.length;
+}
+// ranked: [{ credit, rank, total }] 석차를 아는 과목. credits: 평균에 들어간 전체 학점.
+export function schoolGrade({ system, average, ranked = [], credits = null }) {
+  const max = system === 5 ? 5 : 9;
+  if (![5, 9].includes(system) || !(average >= 1 && average <= max)) return { error: `내신은 1에서 ${max} 사이로 적어 주세요.` };
+  if (system === 9) return { low: average, high: average, exact: true };
+  const base = { low: round2(between(LOW, average)), high: round2(between(HIGH, average)), exact: false };
+  if (!ranked.length) return base;
+  let known = 0; let sum5 = 0; let sum9 = 0;
+  for (const r of ranked) {
+    const g5 = gradeFromRank(r.rank, r.total, CUM5); const g9 = gradeFromRank(r.rank, r.total, CUM9);
+    if (!g5 || !(r.credit > 0)) return { error: '학점·석차·수강자 수를 다시 확인해 주세요. 석차는 수강자 수보다 클 수 없어요.' };
+    known += r.credit; sum5 += g5 * r.credit; sum9 += g9 * r.credit;
+  }
+  if (!(credits >= known)) return { error: '전체 학점은 석차를 넣은 과목의 학점 합보다 크거나 같아야 해요.' };
+  const rest = credits - known;
+  if (rest < 1e-9) {
+    if (Math.abs(sum5 / known - average) > 0.06) return { error: `석차로 계산한 5등급제 평균은 ${round2(sum5 / known)}이에요. 적은 내신과 달라요.` };
+    return { low: round2(sum9 / known), high: round2(sum9 / known), exact: false, ranked: true };
+  }
+  const restAverage = (average * credits - sum5) / rest;
+  if (restAverage < 0.95 || restAverage > 5.05) return { error: '적은 내신과 석차가 서로 맞지 않아요. 내신·학점·석차를 확인해 주세요.' };
+  const g = Math.min(5, Math.max(1, restAverage));
+  return { low: round2((sum9 + between(LOW, g) * rest) / credits), high: round2((sum9 + between(HIGH, g) * rest) / credits), exact: false, ranked: true };
+}
+
+/* ---------- 수능최저 ---------- */
+// 문장에서 뜻을 아는 부분을 차례로 지우고, 아는 낱말만 남았을 때만 해석했다고 본다.
+export function parseMinimum(source) {
+  const raw = String(source ?? '').trim();
+  if (!raw) return { kind: 'unknown' };
+  if (/^(없음|미적용|해당 없음)$/.test(raw)
+    || /^미적용\((\d+쪽 표기 외 전형|\d+쪽 표|[가-힣]+캠퍼스, \d+쪽)\)$/.test(raw)
+    || /^없음\((야간 모집단위|수능최저학력기준 미적용)\)$/.test(raw)
+    || raw === '응시 제한 없으며, 수능 최저학력기준을 적용하지 않음') return { kind: 'none' };
+  let t = raw.replace(/사\/과탐/g, '사탐/과탐').replace(/[·・]/g, ',').replace(/\s+/g, ' ')
+    .replace(/\(기본 기준 합 \d에서 1등급 하향 적용\)/, ' ');
+  // '과학 필수'는 과학을 꼭 넣으라는 뜻인지 탐구 과목이 과학이라는 뜻인지 문장만으로 알 수 없다
+  if (/과학 필수/.test(t)) return { kind: 'unknown' };
+  const take = (re) => { const m = t.match(re); if (m) t = t.replace(re, ' '); return m; };
+  const out = { kind: 'rule', english: null, history: null, math: false, inquiryRequired: false, korean: false, oneOfKM: false, bothKM: false };
+
+  if (/또는 (자연|인문)|상향|하향|간주|모두 1등급|영어 포함하여|대체 없음|만 적용|이상 응시|각 4등급 이내$/.test(t) && !/3개 영역 이상 각/.test(t)) {
+    if (!take(/,? ?제2외국어\/한문 대체 없음/)) return { kind: 'unknown' };
+  }
+  // 한국사·쪽 번호·응시 의무 안내
+  let m = take(/[,;]? ?(?:및|이고|이내이고,?)? ?\(?한국사 (\d)등급 이내\)?/);
+  if (m) out.history = Number(m[1]);
+  take(/\/ 국어,수학,영어,사회,과학,한국사 필수 응시\(등급 합에서 한국사 제외\)/);
+  take(/; 국어,수학,탐구\(사회,과학\),영어,한국사 모두 응시 필수\(등급 합 계산 시 한국사 미포함\)/);
+  take(/; 한국사는 수능최저학력기준 산정에 미반영\(단, 응시 필수\); 국어, 수학, 영어, 탐구 응시 필수/);
+  take(/; 4개 영역\(국어, 수학, 영어, 탐구\) 응시 필수/);
+  take(/[,;] ?한국사:? ?(?:필수 ?응시|응시 ?필수|응시)(?:\((?:등급 미반영|등급 반영 않음|등급 미적용)\))?/);
+  take(/\(?(?:사범대학, )?\d+쪽\)?/);
+  // 영어 별도 조건
+  m = take(/,? ?(?:및|이고,?|이내이고,?)? ?영어 (\d)등급(?: 이내)?/);
+  if (m) out.english = Number(m[1]);
+
+  // 탐구 반영 방법
+  let inquiry = null;
+  const avg = /탐구[^;]*평균|평균 반영|통합과학\(2과목 평균\)|사탐\/과탐 2개 평균|2개 과목 평균|2과목\)의 평균|과학 평균|사회 평균/.test(t);
+  if (avg) {
+    inquiry = /절사하지 않음/.test(t) ? 'avg' : /절사/.test(t) ? 'avg-floor' : /반올림/.test(t) ? 'avg-round' : /올림/.test(t) ? 'avg-ceil' : 'avg-any';
+  } else if (/과학탐구|통합과학|과탐/.test(t) && !/사회|사탐|직업/.test(t)) inquiry = 'science';
+  else if (/사회탐구, ?과학탐구|사탐, ?과탐|사회, 과학 중|사회,과학 중(?! ?(?:상위 1|우수|1|선택))/.test(t) && !/탐구\(/.test(t)) inquiry = 'split';
+  else if (/탐구:? ?과학 등급 반영|과학탐구만 반영|통합과학만 반영|탐구\((?:통합)?과학\)|탐구\(과학탐구\)|탐구\(과탐\)|탐\(과학\)|과탐\(1\)/.test(t)) inquiry = 'science';
+  else if (/상위 1|최상위 1|1과목|1개 ?과목|1개 영역\)|우수 ?1?과목|우수 과목|중 1개 영역\)|\(1\)|중 선택|사회 또는 과학|\(1개 영역\)|상위 1개|탐구 상위/.test(t)) inquiry = 'best';
+  else if (/(?:통합과학|과학탐구|과탐|, ?과학)(?![가-힣])/.test(t) && !/사회|사탐|탐구\(|, 탐구/.test(t)) inquiry = 'science';
+  else if (/사회탐구/.test(t) && !/과학/.test(t)) inquiry = 'social';
+  else if (/탐구|탐\(/.test(t)) inquiry = 'any';
+  out.inquiry = inquiry;
+
+  // 반드시 넣는 영역
+  if (/국어, 수학 중 1개 과목 포함/.test(t)) out.oneOfKM = true;
+  if (/국어, 수학 모두 포함/.test(t)) out.bothKM = true;
+  if (/국어 포함/.test(t)) out.korean = true;
+  if (/수학 ?(?:을 )?(?:포함|필수|의무|영역 ?포함|영역 반영 필수)|수학\(필수\)|수학을 포함|수학(?:과|, ?)탐구 ?(?:2개 과목[^;]*)?포함|과 ?수학 ?합산|수학과 탐구|수학 필수/.test(t)) out.math = true;
+  if (/탐구\(평균\)를 필수|수학과 탐구|수학, ?탐구 포함/.test(t)) out.inquiryRequired = true;
+  if (/필수 응시, 국어,영어 중|응시 필수, 국어,영어 중/.test(t)) { out.math = true; out.inquiryRequired = true; }
+  if (/탐구 2개 과목만으로 충족 불가/.test(t)) out.inquiryOnce = true;
+  // 뜻은 읽었으므로 괄호 설명과 반영 방법 문장을 지운다
+  t = t.replace(/\(탐구 상위 1개 영역만 포함\)|\(탐구 상위 1과목 반영\)|\(탐구 2개 과목만으로 충족 불가\)|\(국어, 수학 중 1개 과목 포함\)|\(탐구\(사회,과학\) 2개 과목 평균 반영\)/g, ' ')
+    .replace(/\(탐구는[^()]*\)/g, ' ')
+    .replace(/;? ?탐구 ?(?:영역은|는|:|2과목|영역 반영 시|반영 시)[^;]*/g, ' ')
+    .replace(/, ?탐구 2개 ?과목 평균|, ?탐구2과목 평균 절사/g, ' ')
+    .replace(/수학영역 반영 필수/g, ' ').replace(/※ 수학 의무 반영/g, ' ').replace(/, ?수학 의무 반영/g, ' ');
+
+  // 몇 개 영역의 합 / 각 등급 / 1등급 개수
+  const sums = [...t.matchAll(/합(?:산|이|계)? ?(?:이 )?(\d+)/g)];
+  let head = t;
+  if (sums.length === 1) {
+    out.limit = Number(sums[0][1]);
+    head = t.slice(0, sums[0].index);
+    const after = t.slice(sums[0].index + sums[0][0].length).replace(/^ ?등급/, '');
+    if (/\d/.test(after.replace(/\(\d+등급 포함\)/, ''))) return { kind: 'unknown' };
+  } else if (sums.length) return { kind: 'unknown' };
+  const flat = head.replace(/\([^)]*\)/g, ' ').replace(/탐구 2개 과목(?:의)? ?평균/g, '탐구').replace(/탐구 2개 과목/g, '탐구');
+  const counts = [...flat.matchAll(/(\d) ?개 ?(?:영역|과목|등급|합|$)|(\d)과목 선택/g)].map((x) => Number(x[1] || x[2]));
+  if (out.limit != null) {
+    if (/^ ?(\d)합/.test(t) || /중 2$/.test(head.trim())) { out.count = Number((t.match(/(\d)합 \d/) || [])[1]); }
+    else if (counts.length) out.count = counts.at(-1);
+    else if (/상위 2개영역/.test(flat)) out.count = 3;
+    else if (/^수학,과학 2개 $/.test(head)) out.count = 2;
+    else if (/^국어,(?:수학,영어|영어,수학) (?:영역 )?등급 $/.test(head)) out.count = 3;
+    if (/상위 2개 ?영역과 ?수학/.test(flat)) { out.count = 3; out.math = true; }
+  } else if ((m = t.match(/중 (?:상위 )?(\d)개 ?영역(?: 이상)?,? ?각? ?(?:등급 )?(\d)(?:등급)? ?(?:이내)?(?!개)/)) || (m = t.match(/(\d)개 영역\(수학 포함\) 각 (\d)등급/)) || (m = t.match(/(\d)개 영역 각 (\d)등급/))) {
+    out.count = Number(m[1]); out.each = Number(m[2]);
+  } else if ((m = t.match(/1등급 (\d)개/))) { out.count = Number(m[1]); out.each = 1; } else return { kind: 'unknown' };
+  if (!(out.count >= 1 && out.count <= 5)) return { kind: 'unknown' };
+
+  // 어떤 영역에서 고르는지. 적혀 있지 않으면 해석하지 않는다.
+  const pool = head;
+  const has = (re) => re.test(pool);
+  const areas = [];
+  if (has(/국어|^ ?국, ?|, ?국,/)) areas.push('korean');
+  if (has(/수학|, ?수(?:[,(])/)) areas.push('math');
+  if (has(/영어|, ?영,/)) areas.push('english');
+  if (/^한국사, /.test(raw)) areas.push('history');
+  if (inquiry === 'split') areas.push('social', 'science'); else if (inquiry) areas.push('inquiry');
+  if (areas.length < 2 || areas.length < out.count) return { kind: 'unknown' };
+  if (out.limit != null && out.limit < out.count) return { kind: 'unknown' };
+  out.areas = areas;
+  // 아는 낱말을 모두 지웠을 때 다른 말이 남으면 해석하지 않는다
+  const left = t.replace(/제2외국어 및 한문은 탐구영역으로 인정하지 않음|직업탐구|통합사회|통합과학|사회탐구|과학탐구|사탐|과탐|국어|수학|영어|한국사|탐구|사회|과학|직업|영역|과목|등급|상위|최상위|우수|평균|합산|합계|합|이내|이상|필수|반영|포함하여|포함한|포함|선택|혹은|또는|수능|모두|응시|충족|소수점|이하|첫째자리|절사하지 않음|절사|반올림|올림|기준|의무|불가|만으로|경우/g, ' ')
+    .replace(/[국수영탐]|\d+|개|중|각|의|이|을|를|과|와|은|는|인|단|및|시|1과목|[()[\],;:/.※*~\s]/g, '');
+  if (left) return { kind: 'unknown', left };
+  return out;
+}
+
+const INQUIRY = {
+  best: (s, c) => [Math.min(s, c)], science: (s, c) => [c], social: (s) => [s],
+  avg: (s, c) => [(s + c) / 2], 'avg-floor': (s, c) => [Math.floor((s + c) / 2)],
+  'avg-round': (s, c) => [Math.round((s + c) / 2)], 'avg-ceil': (s, c) => [Math.ceil((s + c) / 2)],
+  'avg-any': (s, c) => [Math.floor((s + c) / 2), Math.ceil((s + c) / 2)],
+  // 탐구를 어떻게 넣는지 적혀 있지 않은 경우: 가장 좋을 때와 나쁠 때를 모두 본다
+  any: (s, c) => [Math.min(s, c), Math.max(s, c)],
+};
+const choose = (list, n) => (n === 0 ? [[]] : list.flatMap((x, i) => choose(list.slice(i + 1), n - 1).map((r) => [x, ...r])));
+
+// grades: { korean, math, english, social, science, history(없으면 null) }
+// 결과 status: none(최저 없음) · met · fail · check(원문 확인). margin은 합에서 남는 등급.
+export function judgeMinimum(source, grades) {
+  const rule = parseMinimum(source);
+  if (rule.kind === 'none') return { status: 'none' };
+  if (rule.kind !== 'rule') return { status: 'check', reason: '문장이 복잡해 자동으로 판정하지 않았어요.' };
+  if (rule.areas.includes('history') && grades.history == null) return { status: 'check', reason: '한국사 등급을 넣어야 판정할 수 있어요.' };
+  const options = rule.inquiry && rule.inquiry !== 'split' ? INQUIRY[rule.inquiry](grades.social, grades.science) : [null];
+  const results = options.map((inquiry) => {
+    const value = { ...grades, inquiry };
+    const sets = choose(rule.areas, rule.count).filter((set) => (!rule.math || set.includes('math')) && (!rule.korean || set.includes('korean'))
+      && (!rule.inquiryRequired || set.includes('inquiry')) && (!rule.oneOfKM || set.includes('korean') || set.includes('math'))
+      && (!rule.bothKM || (set.includes('korean') && set.includes('math'))));
+    if (!sets.length) return null;
+    if (rule.each != null) return { ok: sets.some((set) => set.every((a) => value[a] <= rule.each)) };
+    const sum = Math.min(...sets.map((set) => set.reduce((n, a) => n + value[a], 0)));
+    return { ok: sum <= rule.limit, sum, margin: round2(rule.limit - sum) };
+  });
+  if (results.some((r) => !r)) return { status: 'check', reason: '문장이 복잡해 자동으로 판정하지 않았어요.' };
+  if (rule.english != null && grades.english > rule.english) return { status: 'fail', reason: `영어 ${rule.english}등급 이내가 필요해요.` };
+  if (rule.history != null && grades.history != null && grades.history > rule.history) return { status: 'fail', reason: `한국사 ${rule.history}등급 이내가 필요해요.` };
+  if (results.some((r) => r.ok !== results[0].ok)) return { status: 'check', reason: '탐구 반영 방법에 따라 결과가 달라져요.' };
+  const worst = results.reduce((a, b) => ((b.margin ?? 0) < (a.margin ?? 0) ? b : a));
+  const need = rule.history != null && grades.history == null ? `한국사 ${rule.history}등급 이내도 필요해요.` : null;
+  return { status: worst.ok ? 'met' : 'fail', sum: worst.sum, limit: rule.limit, count: rule.count, margin: worst.margin, need };
+}
+
+/* ---------- 전형과 작년 입결 ---------- */
+const SPECIAL = /농\s*[·.]?\s*어촌|기초생활|기회|고른|특성화|저소득|차상위|재직|장애|특수교육|배려|보훈|한마음|이웃|사회통합|재외국민|외국인|다문화|북한|서해|만학|성인|평생|군위탁|계약|정원\s*외/;
+const REGION_DOCTOR = /지역의사/;
+const REGIONAL = /지역인재|강원인재|지역의사/;
+export const isSpecial = (p) => SPECIAL.test(`${p.program_name} `) || /정원외|재외국민/.test(String(p.schedule_note || ''));
+export const regionKind = (p) => {
+  const text = `${p.program_name} ${p.schedule_note || ''}`;
+  return REGION_DOCTOR.test(text) ? '지역의사' : REGIONAL.test(text) ? '지역인재' : '';
+};
+// 이름에서 '교과'·'종합' 구분과 나머지 이름을 나눈다. 예: '학생부교과(지역인재1유형전형)' → 교과 + 지역인재1유형
+export function programKey(name) {
+  const text = String(name || '');
+  const type = /교과/.test(text) && !/종합/.test(text) ? '교과' : /종합/.test(text) && !/교과/.test(text) ? '종합' : '';
+  const key = text.replace(/학생부|종합|교과|위주|수시모집|수시|전형|[\s()[\]<>:·,_-]/g, '').replace(/권$/, '');
+  return { type, key };
+}
+const PAIRS = [/^(의예|의학|의과대학)/, /^(치의예|치의학)/, /^(한의예|한의학)/, /^(수의예|수의학)/];
+const unitKey = (unit) => {
+  const text = String(unit || '').replace(/\(.*?\)/g, '').replace(/\s/g, '');
+  const pair = PAIRS.findIndex((re) => re.test(text));
+  return pair >= 0 ? `#${pair}` : text.replace(/(학과|학부|전공|과|부)$/, '');
+};
+export const sameUnit = (a, b) => unitKey(a) === unitKey(b);
+
+// 9등급제 내신으로 읽을 수 있는 최종등록자·입학자 컷만 비교한다.
+export function gradeCut(row) {
+  const basis = String(row?.score_basis || '');
+  const v = row?.final_cut_70 == null ? NaN : Number(row.final_cut_70);
+  if (!/등급/.test(basis) || /컷 아님|평균만|미공개|논술|80% ?cut|미표기|점수/.test(basis) || !(v >= 1 && v <= 9)) return null;
+  return v;
+}
+// 같은 대학·같은 캠퍼스·같은 이름의 작년 전형만 잇는다. 이름이 바뀐 전형은 잇지 않고 따로 보여 준다.
+const BRANCH = /세종|ERICA|미래|글로벌|글로컬|국제|상주|천안|춘천|강릉|삼척|원주|다빈치|여수/;
+const branch = (c) => (String(c || '').match(BRANCH) || [''])[0];
+// 본교와 다른 지역에 있는 캠퍼스. 희망 지역은 실제 다닐 캠퍼스로 찾는다.
+const CAMPUS_REGION = [[/글로컬/, '충북'], [/미래/, '강원'], [/세종/, '세종'], [/ERICA|글로벌|다빈치/, '경기'], [/천안/, '충남'], [/상주/, '경북'], [/여수/, '전남']];
+export function campusRegion(program, home) {
+  if (program.university === '경희대학교' && /국제/.test(program.campus || '')) return '경기';
+  return (CAMPUS_REGION.find(([re]) => re.test(program.campus || '')) || [0, home])[1];
+}
+// 권역만 다른 지역의사 전형은 한 줄로 묶는다. 전형방법이나 수능최저가 다르면 묶지 않는다.
+export function foldRegionDoctor(programs) {
+  const groups = new Map(); const out = [];
+  for (const p of programs) {
+    if (regionKind(p) !== '지역의사') { out.push(p); continue; }
+    const key = [p.unit, p.campus, p.program_type, p.method, p.csat_minimum].join('|');
+    const g = groups.get(key);
+    if (g) g.members.push(p); else { const row = { ...p, members: [p] }; groups.set(key, row); out.push(row); }
+  }
+  return out.map((p) => {
+    if (!p.members || p.members.length < 2) return p;
+    const known = p.members.every((m) => m.quota != null);
+    return { ...p, program_name: `지역의사 전형 (${p.members.length}개 권역)`, quota: known ? p.members.reduce((n, m) => n + m.quota, 0) : null };
+  });
+}
+// 작년 자료에 교과·종합 구분이 없고 2028에 같은 이름이 둘이면 어느 쪽인지 알 수 없으므로 잇지 않는다.
+export function linkResults(programs, results) {
+  const usable = results.filter((r) => r.state === 'published' && r.round === 'susi');
+  const used = new Set();
+  const linked = programs.map((p) => {
+    const mine = programKey(p.program_name);
+    const near = (x) => sameUnit(x.unit, p.unit) && branch(x.campus) === branch(p.campus);
+    const twins = programs.filter((q) => near(q) && programKey(q.program_name).key === mine.key && programKey(q.program_name).type !== mine.type);
+    const rows = usable.filter((r) => {
+      const k = programKey(r.program_name);
+      return near(r) && k.key === mine.key && (k.type === mine.type || ((!k.type || !mine.type) && !twins.length));
+    }).sort((x, y) => y.result_year - x.result_year);
+    rows.forEach((r) => used.add(r));
+    return { program: p, rows };
+  });
+  const others = usable.filter((r) => !used.has(r) && programs.some((p) => sameUnit(r.unit, p.unit) && branch(r.campus) === branch(p.campus))).sort((x, y) => y.result_year - x.result_year);
+  return { linked, others };
+}
+// grade: schoolGrade() 결과. 9등급제는 차이를, 5등급제는 범위와의 관계만 돌려준다.
+export function compareCut(grade, cut) {
+  if (cut == null || !grade || grade.error) return null;
+  if (grade.exact) {
+    const diff = round2(cut - grade.low);
+    return { diff, text: diff > 0 ? `${diff} 안쪽` : diff < 0 ? `${Math.abs(diff)} 부족` : '같음' };
+  }
+  if (grade.high <= cut) return { text: '범위 전체가 안쪽' };
+  if (grade.low > cut) return { text: '범위 전체가 바깥쪽' };
+  return { text: '범위에 걸침 (판단 어려움)' };
+}
