@@ -99,6 +99,11 @@ export function calculateCompass(scores, rule) {
         if (!isGrade(g)) reasons.push('영어 등급(1~9)이 필요합니다.');
         else if (rule.englishGradeTable?.[g] == null) reasons.push('영어 등급 환산표가 규칙에 없습니다.');
         else { input = `${g}등급`; converted = rule.englishGradeTable[g]; points = converted; }
+      } else if (spec.metric === 'englishDivisor') {
+        const g = s.english?.grade;
+        if (!isGrade(g)) reasons.push('영어 등급(1~9)이 필요합니다.');
+        else if (rule.englishGradeTable?.[g] == null) reasons.push('영어 등급 환산표가 규칙에 없습니다.');
+        else { input = `${g}등급`; converted = rule.englishGradeTable[g]; points = (converted / spec.divisor) * spec.maxPoints; }
       } else if (spec.metric === 'englishGradeScore') {
         const g = s.english?.grade;
         if (!isGrade(g)) reasons.push('영어 등급(1~9)이 필요합니다.');
@@ -121,6 +126,7 @@ export function calculateCompass(scores, rule) {
           converted = isplit.mode === 'top' ? used[0][field] : used.reduce((sum, x) => sum + x[field], 0) / used.length;
           input = used.map((x) => `${x.name || x.type} ${field === 'percentile' ? '백분위' : '표준점수'} ${x[field]}`).join(' · ');
           if (spec.metric === 'percentile') points = (converted / 100) * spec.maxPoints;
+          else if (spec.metric === 'standardDivisor') points = (converted / spec.divisor) * spec.maxPoints;
           else if (spec.metric === 'standardRatio') {
             const maxStd = used[0].maxStandard;
             if (!isStandard(maxStd) || maxStd <= 0) reasons.push(`${label} 최고 표준점수 입력이 필요합니다. (산출식 분모, 정의는 원문에 없음 확정)`);
@@ -135,6 +141,7 @@ export function calculateCompass(scores, rule) {
         else {
           input = `${field === 'percentile' ? '백분위' : '표준점수'} ${v}`; converted = v;
           if (spec.metric === 'percentile') points = (v / 100) * spec.maxPoints;
+          else if (spec.metric === 'standardDivisor') points = (v / spec.divisor) * spec.maxPoints;
           else if (spec.metric === 'standardRatio') {
             const maxStd = s[spec.area]?.maxStandard;
             if (!isStandard(maxStd) || maxStd <= 0) reasons.push(`${label} 최고 표준점수 입력이 필요합니다. (산출식 분모, 정의는 원문에 없음 확정)`);

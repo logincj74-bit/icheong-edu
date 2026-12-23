@@ -262,3 +262,100 @@ test('전북 3개교: 모든 모집단위에 계열 규칙이 있고 반영비�
     assert.equal(r.pointAreas.reduce((sum, a) => sum + a.maxPoints, 0), full, r.id);
   }
 });
+
+
+test('5순위: 서울대 백분위 60점 부분 계산과 영어 감점', () => {
+  const scores = { korean: { percentile: 100 }, math: { percentile: 100 }, english: { grade: 2 }, history: { grade: 1 },
+    inquiry: [{ type: 'social', percentile: 100 }, { type: 'science', percentile: 100 }] };
+  const r = calculateCompass(scores, rule('snu-2028-natural'));
+  assert.equal(r.status, 'ok');
+  assert.ok(Math.abs(r.total - 59.9) < 1e-9); // (300-0.5)×60/300
+  assert.equal(r.partial, true);
+});
+
+test('5순위: 연세대 유형Ⅰ 표준점수 직접 반영', () => {
+  const scores = { korean: { standard: 200 }, math: { standard: 200 }, english: { grade: 1 }, history: { grade: 1 },
+    inquiry: [{ type: 'social', standard: 100 }, { type: 'science', standard: 100 }] };
+  const r = calculateCompass(scores, rule('yonsei-2028-type1'));
+  assert.equal(r.status, 'ok');
+  assert.equal(r.total, 900); // 300+200+100+200+100
+});
+
+test('5순위: 서강대 2유형 가중합과 반올림', () => {
+  const scores = { korean: { percentile: 100 }, math: { percentile: 100 }, english: { grade: 1 }, history: { grade: 1 },
+    inquiry: [{ type: 'social', percentile: 100 }, { type: 'science', percentile: 100 }] };
+  assert.equal(calculateCompass(scores, rule('sogang-2028-type2-a')).total, 400); // 120+140+40+50+50
+  assert.equal(calculateCompass(scores, rule('sogang-2028-type1')).status, 'hold');
+});
+
+test('5순위: 세종대 산출식(표준점수÷200, 탐구÷100, 영어÷200)', () => {
+  const scores = { korean: { standard: 200 }, math: { standard: 200 }, english: { grade: 1 }, history: { grade: 1 },
+    inquiry: [{ type: 'social', standard: 100 }, { type: 'science', standard: 100 }] };
+  assert.equal(calculateCompass(scores, rule('sejong-2028-exam-humanities')).total, 1010); // 1000+한국사 10
+  const fusion = calculateCompass(scores, rule('sejong-2028-fusion-natural'));
+  assert.equal(fusion.total, 910);
+  assert.equal(fusion.partial, true);
+});
+
+test('5순위: 강원대 춘천 백분위와 한국사 가감점', () => {
+  const scores = { korean: { percentile: 100 }, math: { percentile: 100 }, english: { grade: 1 }, history: { grade: 9 },
+    inquiry: [{ type: 'social', percentile: 100 }, { type: 'science', percentile: 100 }] };
+  assert.equal(calculateCompass(scores, rule('kangwon-2028-chuncheon-humanities')).total, 497.5); // 500-2.5
+});
+
+test('5순위: 산출식 미확인 대학은 총점을 보류한다', () => {
+  const scores = { korean: { percentile: 90, standard: 140, maxStandard: 150 }, math: { percentile: 90, standard: 140, maxStandard: 150 },
+    english: { grade: 1 }, history: { grade: 1 },
+    inquiry: [{ type: 'social', percentile: 90, standard: 70, maxStandard: 75 }, { type: 'science', percentile: 90, standard: 70, maxStandard: 75 }] };
+  for (const id of ['korea-2028-natural', 'skku-2028-medical', 'hanyang-2028-seoul-a', 'chungang-2028-natural-a',
+    'kyunghee-2028-natural', 'hufs-2028-a', 'uos-2028-natural', 'kookmin-2028-natural', 'konkuk-2028-a',
+    'hongik-2028-natural', 'soongsil-2028-natural', 'dongguk-2028-natural', 'pusan-2028-natural',
+    'kyungpook-2028-natural', 'gnu-2028-natural']) {
+    const r = calculateCompass(scores, rule(id));
+    assert.equal(r.status, 'hold', id);
+    assert.equal(r.total, null, id);
+  }
+});
+
+test('5순위: 20개 대학 규칙과 모집단위가 모두 있다', () => {
+  const names = ['서울대학교', '연세대학교', '고려대학교', '성균관대학교', '한양대학교', '서강대학교', '중앙대학교',
+    '경희대학교', '한국외국어대학교', '서울시립대학교', '국민대학교', '세종대학교', '건국대학교', '홍익대학교',
+    '숭실대학교', '동국대학교', '부산대학교', '경북대학교', '경상국립대학교', '강원대학교'];
+  for (const name of names) {
+    assert.ok(COMPASS_RULES.some((r) => r.university === name), name);
+    assert.ok(COMPASS_UNITS[name]?.length > 0, name);
+    for (const r of COMPASS_RULES.filter((x) => x.university === name)) {
+      assert.ok(r.source?.url?.startsWith('http'), r.id);
+      assert.ok(r.source?.pages, r.id);
+    }
+  }
+});
+
+test('5순위: 연세대 한국사 감점·의예과 환산·유형Ⅲ 환산', () => {
+  const scores = { korean: { standard: 200 }, math: { standard: 200 }, english: { grade: 1 }, history: { grade: 5 },
+    inquiry: [{ type: 'social', standard: 100 }, { type: 'science', standard: 100 }] };
+  const near = (id, v) => assert.ok(Math.abs(calculateCompass(scores, rule(id)).total - v) < 1e-9, id);
+  near('yonsei-2028-type2', 899.8);
+  near('yonsei-2028-type2-medical', 849.8);
+  near('yonsei-2028-type3', 899.8);
+});
+
+test('5순위: 서강대 2유형은 원문 33쪽 산출 예시와 같다', () => {
+  const scores = { korean: { percentile: 94 }, math: { percentile: 96 }, english: { grade: 3 }, history: { grade: 5 },
+    inquiry: [{ type: 'social', percentile: 93 }, { type: 'science', percentile: 98 }] };
+  assert.equal(calculateCompass(scores, rule('sogang-2028-type2-a')).total, 383.4);
+  assert.equal(calculateCompass(scores, rule('sogang-2028-type2-b')).total, 383);
+});
+
+test('5순위: 규칙이 없는 캠퍼스·예체능은 고를 수 없고 자동 계열은 실제 규칙이다', () => {
+  assert.ok(!COMPASS_UNITS['연세대학교'].some((u) => /미래|작곡과|체육/.test(u.unit)));
+  assert.ok(!COMPASS_UNITS['강원대학교'].some((u) => /삼척|원주/.test(u.unit)));
+  for (const name of ['서울대학교', '연세대학교']) for (const u of COMPASS_UNITS[name]) {
+    assert.match(u.group, /^[가나다]?$/);
+    if (u.track) assert.ok(COMPASS_RULES.some((r) => r.university === name && r.track === u.track), u.unit);
+  }
+  const track = (name, unit) => COMPASS_UNITS[name].find((u) => u.unit.startsWith(unit)).track;
+  assert.equal(track('연세대학교', '의예과'), 'type2-medical');
+  assert.equal(track('연세대학교', '경제학부'), 'type3');
+  assert.equal(track('서울대학교', '간호대학'), 'integrated');
+});

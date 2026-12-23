@@ -322,6 +322,269 @@ for (const r of COMPASS_RULES) {
 // 학교폭력 조치사항 감점은 계산에 넣지 않는다(해당자만 적용).
 for (const r of COMPASS_RULES) r.notes.push('학교폭력 조치사항 감점은 반영하지 않은 값이에요.');
 
+
+// ---- 5순위: 서울권 16개교·부산대·경북대·경상국립대·강원대 (2028 시행계획, 2026-12-23 조사) ----
+// 산출식이 원문에 없는 대학은 formulaMissing으로 총점을 보류한다(추정 금지). 상세: 조사 문서 p5-rules-20261223.md
+const stdDiv = (area, maxPoints, divisor) => ({ area, maxPoints, metric: 'standardDivisor', divisor });
+const inqStdDiv = (maxPoints, divisor, type) => ({ area: 'inquiry' + (type === 'social' ? 'Social' : 'Science'), maxPoints, metric: 'standardDivisor', divisor, inquiry: { mode: 'top', topCount: 1, requiredCount: 1, allowedTypes: [type] } });
+const inqMiss = (maxPoints, type) => ({ area: 'inquiry' + (type === 'social' ? 'Social' : type === 'science' ? 'Science' : ''), maxPoints, metric: 'standard', formulaMissing: true, inquiry: { mode: 'top', topCount: 1, requiredCount: 1, allowedTypes: type ? [type] : ['social', 'science'] } });
+const engDed = () => ({ area: 'english', maxPoints: 0, metric: 'englishDeduction' });
+const engMiss = (maxPoints) => ({ area: 'english', maxPoints, metric: 'englishPoints', formulaMissing: true });
+const p5 = (university, id, track, trackLabel, source, extra) => ({
+  university, admissionYear: 2028, docStage: '시행계획', status: 'confirmed', kind: 'points',
+  id, track, trackLabel, program: `정시 수능 · ${trackLabel}`,
+  scale: { base: 0, multiplier: 1, label: '수능 반영점수 기준' }, roundingDecimals: null, source, notes: [], ...extra,
+});
+const SRC = {
+  snu: { title: '2028학년도 서울대학교 대학 신입학생 입학전형 시행계획', url: 'https://admission.snu.ac.kr/undergraduate/notice?md=down&bbsidx=168854&fileidx=51182', pages: '본문 15-23·25-31쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  yonsei: { title: '2028학년도 연세대학교 입학전형 시행계획(서울캠퍼스)', url: 'https://www2.yonsei.ac.kr/entrance/plan/2028_plan.pdf', pages: '본문 20-25쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  korea: { title: '2028학년도 고려대학교(서울) 입학전형시행계획', url: 'https://oku.korea.ac.kr/ajaxfile/FR_SVC/FileDown.do?GBN=X01&BOARD_SEQ=5&SITE_NO=2&BBS_SEQ=1791&FILE_SEQ=2', pages: '본문 23-29쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  skku: { title: '2028학년도 성균관대학교 입학전형 시행계획', url: 'https://admission.skku.edu/common/download.php?fpath=board/20260430150152YP45S9.pdf', pages: '본문 32-41쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  hanyang: { title: '2028학년도 한양대학교 신입학 전형계획(서울)', url: 'https://go.hanyang.ac.kr/file/download.do?menu=boardfile&file_no=3471', pages: '본문 24-30쪽', announcedOn: '2026-06-18', checkedOn: '2026-12-23' },
+  sogang: { title: '2028학년도 서강대학교 신입학 전형시행계획', url: 'https://admission.sogang.ac.kr/upload/GUIDES/20260430161704MS56GA.pdf', pages: '본문 32-33쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  chungang: { title: '2028학년도 중앙대학교 입학전형시행계획', url: 'https://admission.cau.ac.kr/file/download.do?sfn=20260818022402832_47171d4916a141a5a426c247d13ab456.pdf', pages: '본문 7-8·31-40쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  kyunghee: { title: '2028학년도 경희대학교 대학입학전형 시행계획(안)', url: 'https://iphak.khu.ac.kr/file/download.do?sfn=20260601021626456_2028%ed%95%99%eb%85%84%eb%8f%84+%ea%b2%bd%ed%9d%ac%eb%8c%80%ed%95%99%ea%b5%90+%eb%8c%80%ed%95%99%ec%9e%85%ed%95%99%ec%a0%84%ed%98%95%ea%b3%84%ed%9a%8d(%ec%95%88)_20260601_fv_%ea%b3%b5%ec%a7%80.pdf', pages: '본문 44-50·62-63쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  hufs: { title: '2028학년도 한국외국어대학교 대학입학전형시행계획', url: 'https://adms.hufs.ac.kr/ajaxfile/FileCpnt/fileDown.do?gbn=d01&BOARD_SEQ=4&SITE_NO=2&BBS_SEQ=21191&FILE_SEQ=1', pages: '본문 14-18쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  uos: { title: '2028학년도 서울시립대학교 입학전형 시행계획', url: 'https://admission.uos.ac.kr/common/board-download.do?listId=OB1&seq=1300&fSeq=2', pages: '본문 13-16·19-20쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  kookmin: { title: '2028학년도 국민대학교 대학입학전형계획 주요사항', url: 'https://admission.kookmin.ac.kr/common/file_download.php?id=notice&no=2170', pages: '본문 38-47쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  sejong: { title: '2028학년도 세종대학교 대학입학전형 시행계획(안)', url: 'https://ipsi.sejong.ac.kr/ipsi/regular/notice.do?mode=download&articleNo=2641&attachNo=2650', pages: '본문 22-23쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  konkuk: { title: '2028학년도 건국대학교 입학전형 시행계획(서울)', url: 'https://admission.konkuk.ac.kr/bbs/admission/6282/1221757/download.do', pages: '본문 35-48쪽', announcedOn: '2026-05-26', checkedOn: '2026-12-23' },
+  hongik: { title: '2028학년도 홍익대학교 입학전형 시행계획', url: 'https://www.hongik.ac.kr/kr/admission/notice-admission.do?mode=download&articleNo=151353&attachNo=90076', pages: '서울 본문 19-27쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  soongsil: { title: '2028학년도 숭실대학교 입학전형 시행계획', url: 'https://admission.ssu.ac.kr/upload/2028_plan.pdf', pages: '본문 26-29·40쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  dongguk: { title: '2028학년도 동국대학교 대학입학전형 시행계획(서울)', url: 'https://ipsi.dongguk.edu/upload/file/20260429100224WB9MPS.PDF', pages: '본문 26-28·37-39쪽', announcedOn: '2026-04-29', checkedOn: '2026-12-23' },
+  pusan: { title: '2028학년도 부산대학교 대학입학전형 기본계획', url: 'https://go.pusan.ac.kr/_common/new_download_file.asp?menu=boardfile&file_no=4421', pages: '본문 27-30쪽', announcedOn: '2026-08-31', checkedOn: '2026-12-23' },
+  kyungpook: { title: '2028학년도 경북대학교 대학입학전형 시행계획(안)', url: 'https://ipsi1.knu.ac.kr/upload_data/mojib/20260602095809_31.pdf', pages: '본문 43-45·48쪽', announcedOn: '2026-04', checkedOn: '2026-12-23' },
+  gnu: { title: '2028학년도 경상국립대학교 대학입학전형 기본계획', url: 'https://www.gnu.ac.kr/common/nttFileDownload.do?fileKey=e1af667e8d0e114ba69780c916a4be2a', pages: '본문 16-17쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+  kangwon: { title: '2028학년도 강원대학교 대학입학전형 시행계획 공고', url: 'https://admission.kangwon.ac.kr/admission/bbs/1147/detail.do?pstSn=1873', pages: '춘천 본문 33쪽·강릉 본문 26쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
+};
+const tbl = (arr) => Object.fromEntries(arr.map((v, i) => [i + 1, v]));
+// 원문: '영역별 반영 비율과 감점 기준을 적용하여 산출한 백분위 합산 점수×(60/300)' → 감점에도 60/300이 곱해진다.
+const SNU_ENG = tbl([0, -0.1, -0.4, -0.8, -1.2, -1.6, -2, -2.4, -2.8]);
+const snuRule = (track, label, so, sc) => p5('서울대학교', `snu-2028-${track}`, track, label, SRC.snu, {
+  englishGradeTable: SNU_ENG,
+  pointAreas: [pct('korean', 20), pct('math', 24),
+    { area: 'inquirySocial', maxPoints: so, metric: 'percentile', inquiry: { mode: 'top', topCount: 1, requiredCount: 1, allowedTypes: ['social'] } },
+    { area: 'inquiryScience', maxPoints: sc, metric: 'percentile', inquiry: { mode: 'top', topCount: 1, requiredCount: 1, allowedTypes: ['science'] } }, engDed()],
+  scale: { base: 0, multiplier: 1, label: '수능 60점 기준 (교과역량 40점 미반영)' },
+  excludedNotes: ['교과역량평가 40점은 반영하지 않았어요. 수능 부분만이에요.'],
+  notes: ['백분위 반영비율 합 300 기준 ×(60/300), 영어 등급 감점(0~14점)도 같은 비율로 줄여 반영. 1단계 등급 환산은 반영하지 않았어요.', '반올림은 원문에 없어요.'],
+});
+COMPASS_RULES.push(
+  snuRule('humanities', '인문·사회·경영 등', 10, 6),
+  snuRule('natural', '자연·공과·약학·치의학 등', 6, 10),
+  snuRule('integrated', '학부대학·간호·식품영양·의류', 8, 8),
+  // 연세대 서울: 표준점수 직접 반영 (국어 300=표준점수×3/2 등). 의예과·유형Ⅲ은 총점을 다시 환산한다.
+  ...[['type1', '서울 유형Ⅰ', 300, 200, 200, 100, 1, 900, 100], ['type2', '서울 유형Ⅱ (의예과 제외)', 200, 300, 100, 200, 1, 900, 100],
+    ['type2-medical', '서울 유형Ⅱ 의예과', 200, 300, 100, 200, 850 / 900, 850, 0],
+    ['type3', '서울 유형Ⅲ (상경·국제·생활과학·간호)', 200, 200, 100, 100, 900 / 700, 900, 100]].map(([track, label, k, m, so, sc, multiplier, full, doc]) =>
+    p5('연세대학교', `yonsei-2028-${track}`, track, label, SRC.yonsei, {
+      englishGradeTable: tbl([100, 95, 87.5, 75, 60, 40, 25, 12.5, 5]),
+      historyBonusTable: tbl([0, 0, 0, 0, -0.2, -0.4, -0.6, -0.8, -1]),
+      pointAreas: [stdDiv('korean', k, 200), stdDiv('math', m, 200), engPts(100), inqStdDiv(so, 100, 'social'), inqStdDiv(sc, 100, 'science')],
+      scale: { base: 0, multiplier, label: `수능 ${full}점 기준 (${doc ? '서류평가 100점' : '서류·면접평가'} 미반영)` },
+      excludedNotes: [doc ? '서류평가 100점은 반영하지 않았어요.' : '의예과 서류·면접평가는 반영하지 않았어요.'],
+      notes: ['국어·수학·탐구 표준점수, 영어 등급점수, 한국사 5등급부터 감점. 반올림은 원문에 없어요.',
+        ...(multiplier === 1 ? [] : ['영역 합계를 원문 비율로 다시 환산했어요. 한국사 감점은 환산 뒤에 뺐고, 순서는 원문에 없어요.'])],
+    })),
+  // 고려대 서울: 산출식 미확인 보류
+  ...[['natural', '서울 자연계열', 200, 240, 200], ['humanities', '서울 인문·체능계열', 200, 200, 160]].map(([track, label, k, m, iq]) =>
+    p5('고려대학교', `korea-2028-${track}`, track, label, SRC.korea, {
+      englishGradeTable: tbl([0, -1, -3, -6, -12, -15, -18, -21, -24]),
+      historyBonusTable: tbl([0, 0, 0, 0, -0.2, -0.4, -0.6, -0.8, -2]),
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), inqMiss(iq), engDed()],
+      notes: ['일반전형 표준점수, 영어·한국사 등급 감점. 탐구 과목 수와 반영점수 산출식은 원문에 없어요.'],
+    })),
+  // 성균관대: 자체 변환점수 미확인 보류
+  ...[['general-a', '일반형 가군(우수한 순 45/30)', 45, 30, 15, 10], ['medical', '일반형 의예과', 30, 35, 20, 15],
+      ['special-social', '특화형 사회·인문과학계열', 40, 10, 40, 10], ['special-natural', '특화형 자연·공학계열', 10, 40, 40, 10]].map(([track, label, k, m, iq, e]) =>
+    p5('성균관대학교', `skku-2028-${track}`, track, label, SRC.skku, {
+      historyBonusTable: tbl([0, 0, 0, 0, -1, -2, -5, -10, -20]),
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), inqMiss(iq), engMiss(e)],
+      notes: ['백분위+표준점수 자체 변환점수 산출식과 영어 변환표가 원문에 없어요. 비율은 우수한 영역에 큰 비율이 적용돼요.'],
+    })),
+  // 한양대 서울 유형 A/B, ERICA
+  ...[['seoul-a', '서울 유형 A(우수한 순 35/30)', 35, 30, 10, 25], ['seoul-b', '서울 유형 B(우수한 순 40/35)', 40, 35, 10, 15]].map(([track, label, k, m, e, iq]) =>
+    p5('한양대학교', `hanyang-2028-${track}`, track, label, SRC.hanyang, {
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), engMiss(e), inqMiss(iq)],
+      excludedNotes: ['학생부종합평가 10%와 한국사 감점은 반영하지 않았어요.'],
+      notes: ['영어·탐구 자체 변환표준점수는 수능 성적 발표 후 공지 예정이라 원문에 없어요. A·B 중 상위 점수가 반영돼요.'],
+    })),
+  // 서강대 2유형(지역균형) 백분위 계산 가능
+  ...[['type2-a', '2유형(지역균형) A유형', 120, 140], ['type2-b', '2유형(지역균형) B유형', 140, 120]].map(([track, label, k, m]) =>
+    p5('서강대학교', `sogang-2028-${track}`, track, label, SRC.sogang, {
+      englishGradeTable: tbl([50, 49.5, 48.5, 47, 45, 42.5, 39.5, 36, 32]),
+      historyBonusTable: tbl([50, 50, 50, 50, 49.5, 49, 48.5, 48, 47.5]),
+      pointAreas: [pct('korean', k), pct('math', m),
+        { area: 'inquiry', maxPoints: 40, metric: 'percentile', inquiry: { mode: 'average', requiredCount: 2, allowedTypes: ['social', 'science'] } }, engPts(50)],
+      scale: { base: 0, multiplier: 1, label: '수능 가중합+영어·한국사 가산점 (교과·출결 미반영)' },
+      roundingDecimals: 2,
+      excludedNotes: ['교과(정량) 10%와 출결(정량) 10%는 반영하지 않았어요.'],
+      notes: ['백분위×가중치, 탐구는 사회·과학 백분위 평균×0.4. A·B 중 상위 점수가 반영돼요. 소수점 2번째 자리까지 반올림해요.'],
+    })),
+  p5('서강대학교', 'sogang-2028-type1', 'type1', '1유형(일반 등, 탐구 변환 미확인)', SRC.sogang, {
+    englishGradeTable: tbl([50, 49.5, 48.5, 47, 45, 42.5, 39.5, 36, 32]),
+    historyBonusTable: tbl([50, 50, 50, 50, 49.5, 49, 48.5, 48, 47.5]),
+    pointAreas: [stdMissing('korean', 140), stdMissing('math', 140), inqMiss(40), engPts(50)],
+    notes: ['국어·수학 표준점수×가중치(1.2/1.4), 탐구 변환표준점수는 수능 성적 발표 후 공지 예정이라 원문에 없어요.'],
+  }),
+  // 중앙대 수능89
+  ...[['humanities-a', '수능89 인문 A안', 40, 20, 15, 15], ['natural-a', '수능89 자연 A안', 30, 40, 5, 15]].map(([track, label, k, m, so, sc]) =>
+    p5('중앙대학교', `chungang-2028-${track}`, track, label, SRC.chungang, {
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), inqMiss(so, 'social'), inqMiss(sc, 'science'), engMiss(10)],
+      excludedNotes: ['학생부(출결) 11%와 한국사 가산점은 반영하지 않았어요.'],
+      notes: ['표준점수 환산 세부와 영어 변환표가 원문에 없어요. A·B안 중 높은 환산점수가 반영돼요.'],
+    })),
+  // 경희대
+  ...[['humanities', '인문계열', 40, 35, null, 25], ['social', '사회계열', 35, 35, null, 30], ['natural', '자연계열', 30, 40, 10, 20]].map(([track, label, k, m, so, iq]) =>
+    p5('경희대학교', `kyunghee-2028-${track}`, track, label, SRC.kyunghee, {
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), ...(so ? [inqMiss(so, 'social'), inqMiss(iq, 'science')] : [inqMiss(iq)])],
+      excludedNotes: ['영어·한국사 등급 감점(중간 등급 값 미확인)과 학생부 반영은 넣지 않았어요.'],
+      notes: ['활용지표와 환산 산출식이 원문에 없어요.'],
+    })),
+  // 한국외대 A/B
+  ...[['a', 'A유형', 300, 200], ['b', 'B유형', 200, 300]].map(([track, label, k, m]) =>
+    p5('한국외국어대학교', `hufs-2028-${track}`, track, label, SRC.hufs, {
+      englishGradeTable: tbl([200, 198, 194, 188, 180, 170, 150, 120, 0]),
+      historyBonusTable: { 1: 0, 2: -0.2, 3: -0.4, 4: -0.6, 5: -0.8, 6: -1, 7: -2 },
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), engPts(200), inqMiss(300)],
+      scale: { base: 0, multiplier: 1, label: '수능 1,000점 기준' },
+      notes: ['A·B유형 중 상윗값 반영, 탐구는 통합사회·통합과학 중 상위 1개. 산출식 세부와 한국사 8·9등급 감점은 원문에 없어요.'],
+    })),
+  // 서울시립대
+  ...[['humanities1', '인문계열Ⅰ', 280, 280, 240, [0, -3, -12, -24, -44, -60, -84, -108, -120]],
+      ['humanities2', '인문계열Ⅱ', 320, 200, 280, [0, -5, -13, -32, -56, -80, -112, -144, -160]],
+      ['natural', '자연계열', 240, 320, 240, [0, -2, -8, -16, -28, -40, -56, -72, -80]]].map(([track, label, k, m, iq, eng]) =>
+    p5('서울시립대학교', `uos-2028-${track}`, track, label, SRC.uos, {
+      englishGradeTable: tbl(eng),
+      historyBonusTable: { 1: 0, 2: -2, 3: -4, 4: -6, 5: -8, 6: -10 },
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), inqMiss(iq), engDed()],
+      scale: { base: 0, multiplier: 1, label: '수능 800점 기준 (학생부 200점 미반영)' },
+      excludedNotes: ['학생부 교과 180점·출결 20점은 반영하지 않았어요.'],
+      notes: ['표준점수 환산식과 한국사 7~9등급 감점은 원문에 없어요. 탐구 3% 가산(계열별)도 산출식 미확인이라 넣지 않았어요.'],
+    })),
+  // 국민대
+  ...[['humanities', '인문계열', 400, 300, 200], ['natural', '자연계열', 300, 400, 200]].map(([track, label, k, m, iq]) =>
+    p5('국민대학교', `kookmin-2028-${track}`, track, label, SRC.kookmin, {
+      englishGradeTable: tbl([100, 98, 95, 90, 85, 80, 75, 70, 0]),
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), engMiss(100), inqMiss(iq)],
+      scale: { base: 0, multiplier: 1, label: '수능 1,000점 기준' },
+      excludedNotes: ['한국사 감점(5등급 이하부터 0.2점씩, 시작값 해석 미확인)은 반영하지 않았어요.'],
+      notes: ['표준점수 환산 산식과 영어 배점 적용 방식이 원문에 없어요. 가산점은 폐지됐어요.'],
+    })),
+  // 세종대: 산출식 확정, 계산 가능
+  ...[['exam-humanities', '일반학생(수능형) 인문계열', 1000, [35, 30, 15, 10, 10], [200, 195, 190, 185, 170, 150, 120, 100, 0], false],
+      ['exam-natural', '일반학생(수능형) 자연계열', 1000, [20, 40, 15, 10, 15], [200, 198, 196, 194, 170, 150, 120, 100, 0], false],
+      ['fusion-humanities', '일반학생(융합형) 인문계열', 900, [30, 30, 20, 10, 10], [200, 195, 190, 185, 170, 150, 120, 100, 0], true],
+      ['fusion-natural', '일반학생(융합형) 자연계열', 900, [20, 35, 20, 10, 15], [200, 198, 196, 194, 170, 150, 120, 100, 0], true]].map(([track, label, total, ratio, eng, partial]) => {
+    const pts = ratio.map((r) => (total * r) / 100);
+    return p5('세종대학교', `sejong-2028-${track}`, track, label, SRC.sejong, {
+      englishGradeTable: tbl(eng),
+      historyBonusTable: tbl([10, 10, 10, 9.8, 9.6, 9.4, 9.2, 9, 8.8]),
+      pointAreas: [stdDiv('korean', pts[0], 200), stdDiv('math', pts[1], 200),
+        { area: 'english', maxPoints: pts[2], metric: 'englishDivisor', divisor: 200 },
+        inqStdDiv(pts[3], 100, 'social'), inqStdDiv(pts[4], 100, 'science')],
+      scale: { base: 0, multiplier: 1, label: `수능 ${total}점 + 한국사 가산점${partial ? ' (학생부교과 100점 미반영)' : ''}` },
+      excludedNotes: partial ? ['학생부교과(정성) 100점은 반영하지 않았어요.'] : [],
+      notes: ['국어·수학 (표준점수÷200)×배점, 탐구 (표준점수÷100)×배점, 영어 (등급환산점수÷200)×배점.', '탐구 과목 수와 반올림은 원문에 없어요.'],
+    });
+  }),
+  // 건국대 A/B
+  ...[['a', 'KU일반 A안', 450, 350], ['b', 'KU일반 B안', 350, 450]].map(([track, label, k, m]) =>
+    p5('건국대학교', `konkuk-2028-${track}`, track, label, SRC.konkuk, {
+      historyBonusTable: tbl([0, 0, 0, 0, -1, -1.75, -3, -4.25, -5]),
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), inqMiss(100), engMiss(100)],
+      scale: { base: 0, multiplier: 1, label: '수능 1,000점 기준' },
+      notes: ['영역별 반영점수 산출식은 원문이 정시모집요강 참조로 명시해 없어요. A·B안 중 높은 점수가 반영돼요.'],
+    })),
+  // 홍익대 서울
+  ...[['humanities', '서울 인문계열', 30, 30, 15, 10], ['natural', '서울 자연계열', 20, 35, 10, 20]].map(([track, label, k, m, so, sc]) =>
+    p5('홍익대학교', `hongik-2028-${track}`, track, label, SRC.hongik, {
+      historyBonusTable: tbl([10, 10, 10, 9.9, 9.8, 9.7, 9.6, 9.5, 9.4]),
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), inqMiss(so, 'social'), inqMiss(sc, 'science'), engMiss(15)],
+      excludedNotes: ['학생부교과 10%는 반영하지 않았어요.'],
+      notes: ['활용지표와 산출식이 원문에 없어요.'],
+    })),
+  // 숭실대
+  ...[['humanities', '인문계열', 35, 20, 15, 10, [200, 200, 197, 193, 160, 144, 120, 72, 0]],
+      ['business', '경상계열', 25, 35, 15, 10, [150, 150, 148, 145, 120, 108, 90, 54, 0]],
+      ['natural', '자연계열', 25, 35, 10, 15, [150, 150, 148, 145, 120, 108, 90, 54, 0]]].map(([track, label, k, m, so, sc, eng]) =>
+    p5('숭실대학교', `soongsil-2028-${track}`, track, label, SRC.soongsil, {
+      englishGradeTable: tbl(eng),
+      historyBonusTable: tbl([0, 0, 0, 0, -2, -2.5, -3, -3.5, -4]),
+      pointAreas: [stdMissing('korean', k * 10), stdMissing('math', m * 10), engPts(eng[0]), inqMiss(so * 10, 'social'), inqMiss(sc * 10, 'science')],
+      scale: { base: 0, multiplier: 1, label: '환산총점 1,000점 기준' },
+      notes: ['환산 산출식·기본점수와 탐구 과목 수가 원문에 없어요. 가산점은 폐지됐어요.'],
+    })),
+  // 동국대 서울
+  ...[['humanities', '인문계열', 350, 250, 150, 100], ['natural', '자연계열', 250, 350, 100, 150]].map(([track, label, k, m, so, sc]) =>
+    p5('동국대학교', `dongguk-2028-${track}`, track, label, SRC.dongguk, {
+      englishGradeTable: tbl([200, 199, 197, 190, 180, 140, 90, 20, 0]),
+      historyBonusTable: tbl([0, 0, 0, -2, -4, -6, -8, -10, -10]),
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), engPts(150), inqMiss(so, 'social'), inqMiss(sc, 'science')],
+      scale: { base: 0, multiplier: 1, label: '수능 800점 기준 (학생부평가 200점 미반영)' },
+      excludedNotes: ['학생부평가 200점은 반영하지 않았어요.'],
+      notes: ['표준점수 환산 방식과 탐구 과목 수가 원문에 없어요.'],
+    })),
+  // 부산대: 국·수 산출식 확정, 탐구 배분 미확인이라 보류
+  ...[['humanities', '인문·사회계열', 240, 200, 150, 50], ['natural', '자연계열', 160, 240, 60, 180], ['broad', '광역(자유전공 등)', 220, 220, 100, 100]].map(([track, label, k, m, so, sc]) =>
+    p5('부산대학교', `pusan-2028-${track}`, track, label, SRC.pusan, {
+      englishGradeTable: tbl([160, 158, 155, 150, 145, 140, 135, 130, 125]),
+      historyBonusTable: tbl([10, 10, 10, 10, 9.8, 9.6, 9.4, 9.2, 9]),
+      pointAreas: [stdDiv('korean', k, 200), stdDiv('math', m, 200), engPts(160), inqMiss(so, 'social'), inqMiss(sc, 'science')],
+      scale: { base: 0, multiplier: 1, label: '수능 800점 + 한국사 가산점 (학업충실도평가 20% 미반영)' },
+      excludedNotes: ['학업충실도평가 20%는 반영하지 않았어요.'],
+      notes: ['국어·수학 표준점수×배점÷200. 탐구 과목 수와 사회/과학 배점 배분 방식이 원문에 없어 총점을 보류해요.'],
+    })),
+  // 경북대
+  ...[['humanities', '인문계열', 300, 200, 200, 100], ['natural', '자연계열', 200, 300, 100, 200], ['autonomous', '자율전공·생태환경·과학기술', 250, 250, 150, 150]].map(([track, label, k, m, so, sc]) =>
+    p5('경북대학교', `kyungpook-2028-${track}`, track, label, SRC.kyungpook, {
+      englishGradeTable: tbl([100, 97, 92, 87, 82, 77, 72, 67, 62]),
+      historyBonusTable: tbl([10, 10, 10, 10, 9.8, 9.6, 9.4, 9.2, 9]),
+      pointAreas: [stdMissing('korean', k), stdMissing('math', m), engPts(100), inqMiss(so, 'social'), inqMiss(sc, 'science')],
+      scale: { base: 0, multiplier: 1, label: '수능 900점 + 한국사 추가점수 (교과 100점 미반영)' },
+      excludedNotes: ['학생부 교과 100점은 반영하지 않았어요.'],
+      notes: ['영역 배점과 표준점수 합 산출의 관계가 원문에 없어요.'],
+    })),
+  // 경상국립대: 최고점 비율식, 영어 적용 미확인이라 보류
+  ...[['humanities', '인문·광역계열', 300, 200, 200, 100], ['natural', '자연계열', 200, 300, 100, 200]].map(([track, label, k, m, so, sc]) =>
+    p5('경상국립대학교', `gnu-2028-${track}`, track, label, SRC.gnu, {
+      englishGradeTable: tbl([200, 196, 192, 188, 184, 180, 176, 172, 168]),
+      pointAreas: [
+        { area: 'korean', maxPoints: k, base: 0, real: k, metric: 'standardRatio' },
+        { area: 'math', maxPoints: m, base: 0, real: m, metric: 'standardRatio' },
+        engMiss(200),
+        { area: 'inquirySocial', maxPoints: so, base: 0, real: so, metric: 'standardRatio', inquiry: { mode: 'top', topCount: 1, requiredCount: 1, allowedTypes: ['social'] } },
+        { area: 'inquiryScience', maxPoints: sc, base: 0, real: sc, metric: 'standardRatio', inquiry: { mode: 'top', topCount: 1, requiredCount: 1, allowedTypes: ['science'] } }],
+      scale: { base: 0, multiplier: 1, label: '수능 1,000점 기준' },
+      notes: ['배점×(취득 표준점수/전국 최고점) 합. 영어 변환점수 적용 방식과 탐구 사회/과학/직업 반영 방식이 원문에 없어요. 한국사는 응시 필수, 배점 없음.'],
+    })),
+  // 강원대 춘천 백분위 계산 가능(가산점 미반영), 강릉 치의예
+  ...[['chuncheon-humanities', '춘천 인문사회계열', 150, 100, 100, 50], ['chuncheon-natural', '춘천 자연과학·공학계열', 100, 150, 50, 100]].map(([track, label, k, m, so, sc]) =>
+    p5('강원대학교', `kangwon-2028-${track}`, track, label, SRC.kangwon, {
+      englishGradeTable: tbl([100, 96, 92, 88, 80, 72, 64, 56, 0]),
+      historyBonusTable: tbl([1.5, 1, 0.5, 0, -0.5, -1, -1.5, -2, -2.5]),
+      pointAreas: [pct('korean', k), pct('math', m), engPts(100),
+        { area: 'inquirySocial', maxPoints: so, metric: 'percentile', inquiry: { mode: 'top', topCount: 1, requiredCount: 1, allowedTypes: ['social'] } },
+        { area: 'inquiryScience', maxPoints: sc, metric: 'percentile', inquiry: { mode: 'top', topCount: 1, requiredCount: 1, allowedTypes: ['science'] } }],
+      scale: { base: 0, multiplier: 1, label: '수능 500점 + 한국사 가감점 (가산점 미반영)' },
+      excludedNotes: ['가산점(인문 사회탐구 10%, 자연 수학 10%)은 적용 순서·상한이 원문에 없어 반영하지 않았어요.'],
+      notes: ['백분위 반영, 영어 등급 백분위 점수. 반올림은 원문에 없어요.'],
+    })),
+  p5('강원대학교', 'kangwon-2028-dental', 'gangneung-dental', '강릉 치의예과', SRC.kangwon, {
+    englishGradeTable: tbl([200, 192, 184, 176, 160, 144, 128, 112, 0]),
+    historyBonusTable: tbl([1.5, 1, 0.5, 0, -0.5, -1, -1.5, -2, -2.5]),
+    pointAreas: [pct('korean', 200), pct('math', 350), engPts(200),
+      { area: 'inquiryScience', maxPoints: 250, metric: 'percentile', inquiry: { mode: 'top', topCount: 1, requiredCount: 1, allowedTypes: ['science'] } }],
+    scale: { base: 0, multiplier: 1, label: '수능 1,000점 + 한국사 가감점' },
+    notes: ['국어 200·수학 350·영어 200·통합과학 250 백분위 반영. 영어 등급 백분위 점수를 200점 배점으로 환산했어요.'],
+  }),
+);
+for (const r of COMPASS_RULES) {
+  if (r.source?.checkedOn === '2026-12-23' && !r.notes.some((n) => n.includes('학교폭력'))) {
+    r.notes.push('학교폭력 조치사항 감점은 반영하지 않은 값이에요.');
+  }
+}
+
 export const COMPASS_UNITS = {
   '국립군산대학교': [
   {
@@ -1241,3 +1504,7331 @@ Object.assign(COMPASS_UNITS, {
     }
   ]
 });
+
+// 5순위 대학 정시 모집단위 (pending CSV 정시 행, 계열은 사용자가 선택)
+Object.assign(COMPASS_UNITS, {
+  "서울대학교": [
+    {
+      "unit": "간호대학 (본교)",
+      "group": "나",
+      "quota": 19
+    },
+    {
+      "unit": "건설환경도시공학부 (본교)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "건축학과 (본교)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "경영대학 (본교)",
+      "group": "나",
+      "quota": 50
+    },
+    {
+      "unit": "경제학부 (본교)",
+      "group": "나",
+      "quota": 62
+    },
+    {
+      "unit": "공과대학 광역 (본교)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "공과대학 전체 (본교)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "공예과 (본교)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "국어교육과 (본교)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "기계공학부 (본교)",
+      "group": "나",
+      "quota": 32
+    },
+    {
+      "unit": "농경제사회학부 (본교)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "농업생명과학대학 전체 (본교)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "동양화과 (본교)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "디자인과 (본교)",
+      "group": "나",
+      "quota": 21
+    },
+    {
+      "unit": "물리·천문학부 물리학전공 (본교)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "물리·천문학부 천문학전공 (본교)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "물리교육과 (본교)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "미술대학 전체 (본교)",
+      "group": "나",
+      "quota": 1
+    },
+    {
+      "unit": "바이오시스템·소재학부 (본교)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "사범대학 전체(체육교육과 제외) (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "사회과학대학 전체 (본교)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "사회교육과 (본교)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "사회학과 (본교)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "산림과학부 (본교)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "산업공학과 (본교)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "생명과학부 (본교)",
+      "group": "나",
+      "quota": 18
+    },
+    {
+      "unit": "생물교육과 (본교)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "생활과학대학 전체 (본교)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "서양화과 (본교)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "성악과 (본교)",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "소비자아동학부 소비자학전공 (본교)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "소비자아동학부 아동가족학전공 (본교)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "수리과학부 (본교)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "수의예과 (본교)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "수학교육과 (본교)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "스마트시스템과학과 (본교)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "식물생산과학부 (본교)",
+      "group": "나",
+      "quota": 18
+    },
+    {
+      "unit": "식품·동물생명공학부 (본교)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "식품영양학과 (본교)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "심리학과 (본교)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "약학계열 (본교)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "에너지자원공학과 (본교)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "역사교육과 (본교)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "역사학부 (본교)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "영어교육과 (본교)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "원자핵공학과 (본교)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "음악대학 전체 (본교)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "음악학과 (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "응용생물화학부 (본교)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "의류학과 (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "의학과 (본교)",
+      "group": "나",
+      "quota": 30
+    },
+    {
+      "unit": "인문계열 (본교)",
+      "group": "나",
+      "quota": 67
+    },
+    {
+      "unit": "인문대학 전체 (본교)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "자연과학대학 전체 (본교)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "자유전공학부 (본교)",
+      "group": "나",
+      "quota": 41
+    },
+    {
+      "unit": "작곡과 (본교)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "재료공학부 (본교)",
+      "group": "나",
+      "quota": 35
+    },
+    {
+      "unit": "전기·정보공학부 (본교)",
+      "group": "나",
+      "quota": 52
+    },
+    {
+      "unit": "정치외교학부 (본교)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "조경·지역시스템공학부 (본교)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "조선해양공학과 (본교)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "조소과 (본교)",
+      "group": "나",
+      "quota": 19
+    },
+    {
+      "unit": "지구과학교육과 (본교)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "지구환경과학부 (본교)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "지리교육과 (본교)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "지리학과 (본교)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "첨단융합학부 (본교)",
+      "group": "나",
+      "quota": 50
+    },
+    {
+      "unit": "체육교육과 (본교)",
+      "group": "나",
+      "quota": 32
+    },
+    {
+      "unit": "치의학과 (본교)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "컴퓨터공학부 (본교)",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "통계학과 (본교)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "학부대학 광역 (본교)",
+      "group": "나",
+      "quota": 22
+    },
+    {
+      "unit": "항공우주공학과 (본교)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "화학교육과 (본교)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "화학부 (본교)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "화학생물공학부 (본교)",
+      "group": "나",
+      "quota": 31
+    }
+  ],
+  "연세대학교": [
+    {
+      "unit": "AI반도체학부 (미래)",
+      "group": "가군",
+      "quota": 12
+    },
+    {
+      "unit": "AI보건정보관리학과 (미래)",
+      "group": "가군",
+      "quota": 6
+    },
+    {
+      "unit": "IT융합공학전공 (서울)",
+      "group": "가군",
+      "quota": 4
+    },
+    {
+      "unit": "간호학과 (미래)",
+      "group": "가군",
+      "quota": 10
+    },
+    {
+      "unit": "간호학과 (서울)",
+      "group": "가군",
+      "quota": 27
+    },
+    {
+      "unit": "건축공학과 (서울)",
+      "group": "가군",
+      "quota": 15
+    },
+    {
+      "unit": "경영학과 (서울)",
+      "group": "가군",
+      "quota": 95
+    },
+    {
+      "unit": "경제학부 (서울)",
+      "group": "가군",
+      "quota": 39
+    },
+    {
+      "unit": "관현악과 (서울)",
+      "group": "나군",
+      "quota": 40
+    },
+    {
+      "unit": "교육학부 (서울)",
+      "group": "가군",
+      "quota": 20
+    },
+    {
+      "unit": "교회음악과 (서울)",
+      "group": "나군",
+      "quota": 17
+    },
+    {
+      "unit": "국어국문학과 (서울)",
+      "group": "가군",
+      "quota": 16
+    },
+    {
+      "unit": "기계공학부 (서울)",
+      "group": "가군",
+      "quota": 23
+    },
+    {
+      "unit": "노어노문학과 (서울)",
+      "group": "가군",
+      "quota": 12
+    },
+    {
+      "unit": "대기과학과 (서울)",
+      "group": "가군",
+      "quota": 6
+    },
+    {
+      "unit": "데이터사이언스학부 (미래)",
+      "group": "가군",
+      "quota": 10
+    },
+    {
+      "unit": "도시공학과 (서울)",
+      "group": "가군",
+      "quota": 10
+    },
+    {
+      "unit": "독어독문학과 (서울)",
+      "group": "가군",
+      "quota": 12
+    },
+    {
+      "unit": "디스플레이융합공학과 (서울)",
+      "group": "가군",
+      "quota": 6
+    },
+    {
+      "unit": "디자인예술학부 (미래)",
+      "group": "나군",
+      "quota": 30
+    },
+    {
+      "unit": "디지털헬스케어학부 (미래)",
+      "group": "가군",
+      "quota": 17
+    },
+    {
+      "unit": "모빌리티시스템전공 (서울)",
+      "group": "가군",
+      "quota": 6
+    },
+    {
+      "unit": "문헌정보학과 (서울)",
+      "group": "가군",
+      "quota": 12
+    },
+    {
+      "unit": "문화인류학과 (서울)",
+      "group": "가군",
+      "quota": 5
+    },
+    {
+      "unit": "물리치료학과 (미래)",
+      "group": "가군",
+      "quota": 9
+    },
+    {
+      "unit": "물리학과 (서울)",
+      "group": "가군",
+      "quota": 7
+    },
+    {
+      "unit": "방사선학과 (미래)",
+      "group": "가군",
+      "quota": 8
+    },
+    {
+      "unit": "불어불문학과 (서울)",
+      "group": "가군",
+      "quota": 11
+    },
+    {
+      "unit": "사학과 (서울)",
+      "group": "가군",
+      "quota": 17
+    },
+    {
+      "unit": "사회복지학과 (서울)",
+      "group": "가군",
+      "quota": 12
+    },
+    {
+      "unit": "사회학과 (서울)",
+      "group": "가군",
+      "quota": 12
+    },
+    {
+      "unit": "사회환경시스템공학부 (서울)",
+      "group": "가군",
+      "quota": 18
+    },
+    {
+      "unit": "산업공학과 (서울)",
+      "group": "가군",
+      "quota": 9
+    },
+    {
+      "unit": "상경계열 (서울)",
+      "group": "가군",
+      "quota": 55
+    },
+    {
+      "unit": "생명공학과 (서울)",
+      "group": "가군",
+      "quota": 10
+    },
+    {
+      "unit": "생명과학부 (서울)",
+      "group": "가군",
+      "quota": 10
+    },
+    {
+      "unit": "생화학과 (서울)",
+      "group": "가군",
+      "quota": 3
+    },
+    {
+      "unit": "성악과 (서울)",
+      "group": "나군",
+      "quota": 24
+    },
+    {
+      "unit": "소프트웨어학부 (미래)",
+      "group": "가군",
+      "quota": 47
+    },
+    {
+      "unit": "수학과 (서울)",
+      "group": "가군",
+      "quota": 9
+    },
+    {
+      "unit": "스포츠응용산업학과 (서울)",
+      "group": "가군",
+      "quota": 24
+    },
+    {
+      "unit": "시스템반도체공학과 (서울)",
+      "group": "가군",
+      "quota": 20
+    },
+    {
+      "unit": "시스템생물학과 (서울)",
+      "group": "가군",
+      "quota": 4
+    },
+    {
+      "unit": "식품영양학과 (서울)",
+      "group": "가군",
+      "quota": 6
+    },
+    {
+      "unit": "신소재공학부 (서울)",
+      "group": "가군",
+      "quota": 19
+    },
+    {
+      "unit": "신학과 (서울)",
+      "group": "가군",
+      "quota": 20
+    },
+    {
+      "unit": "실내건축학과 (서울)",
+      "group": "가군",
+      "quota": 6
+    },
+    {
+      "unit": "심리학과 (서울)",
+      "group": "가군",
+      "quota": 11
+    },
+    {
+      "unit": "아동·가족학과 (서울)",
+      "group": "가군",
+      "quota": 6
+    },
+    {
+      "unit": "약학과 (서울)",
+      "group": "가군",
+      "quota": 9
+    },
+    {
+      "unit": "언더우드학부(인문·사회) (서울)",
+      "group": "가군",
+      "quota": 5
+    },
+    {
+      "unit": "언론홍보영상학부 (서울)",
+      "group": "가군",
+      "quota": 15
+    },
+    {
+      "unit": "영어영문학과 (서울)",
+      "group": "가군",
+      "quota": 26
+    },
+    {
+      "unit": "융합과학공학부(ISE) (서울)",
+      "group": "가군",
+      "quota": 10
+    },
+    {
+      "unit": "융합인문사회과학부(HASS) (서울)",
+      "group": "가군",
+      "quota": 5
+    },
+    {
+      "unit": "음악대학(예능계열) (서울)",
+      "group": "나군",
+      "quota": 2
+    },
+    {
+      "unit": "응용통계학과 (서울)",
+      "group": "가군",
+      "quota": 12
+    },
+    {
+      "unit": "의류환경학과 (서울)",
+      "group": "가군",
+      "quota": 6
+    },
+    {
+      "unit": "의예과 (미래)",
+      "group": "나군",
+      "quota": 19
+    },
+    {
+      "unit": "의예과 (서울)",
+      "group": "가군",
+      "quota": 34
+    },
+    {
+      "unit": "임상병리학과 (미래)",
+      "group": "가군",
+      "quota": 10
+    },
+    {
+      "unit": "자율융합계열 (미래)",
+      "group": "나군",
+      "quota": 140
+    },
+    {
+      "unit": "작곡과 (서울)",
+      "group": "나군",
+      "quota": 19
+    },
+    {
+      "unit": "작업치료학과 (미래)",
+      "group": "가군",
+      "quota": 9
+    },
+    {
+      "unit": "전기전자공학부 (서울)",
+      "group": "가군",
+      "quota": 33
+    },
+    {
+      "unit": "정치외교학과 (서울)",
+      "group": "가군",
+      "quota": 26
+    },
+    {
+      "unit": "중어중문학과 (서울)",
+      "group": "가군",
+      "quota": 11
+    },
+    {
+      "unit": "지구시스템과학과 (서울)",
+      "group": "가군",
+      "quota": 8
+    },
+    {
+      "unit": "지능형반도체전공 (서울)",
+      "group": "가군",
+      "quota": 9
+    },
+    {
+      "unit": "진리자유학부(인문) (서울)",
+      "group": "가군",
+      "quota": 39
+    },
+    {
+      "unit": "진리자유학부(자연) (서울)",
+      "group": "가군",
+      "quota": 34
+    },
+    {
+      "unit": "천문우주학과 (서울)",
+      "group": "가군",
+      "quota": 7
+    },
+    {
+      "unit": "철학과 (서울)",
+      "group": "가군",
+      "quota": 12
+    },
+    {
+      "unit": "첨단컴퓨팅학부 (서울)",
+      "group": "가군",
+      "quota": 39
+    },
+    {
+      "unit": "체육교육학과 (서울)",
+      "group": "가군",
+      "quota": 27
+    },
+    {
+      "unit": "치위생학과 (미래)",
+      "group": "가군",
+      "quota": 7
+    },
+    {
+      "unit": "치의예과 (서울)",
+      "group": "가군",
+      "quota": 18
+    },
+    {
+      "unit": "통합디자인학과 (서울)",
+      "group": "가군",
+      "quota": 6
+    },
+    {
+      "unit": "피아노과 (서울)",
+      "group": "나군",
+      "quota": 20
+    },
+    {
+      "unit": "해당 모집단위 통합선발(고른기회전형 농어촌학생) (서울)",
+      "group": "가군",
+      "quota": 81
+    },
+    {
+      "unit": "해당 모집단위 통합선발(고른기회전형 연세한마음학생) (서울)",
+      "group": "가군",
+      "quota": 77
+    },
+    {
+      "unit": "해당 모집단위 통합선발(고른기회전형 특성화고교졸업자) (서울)",
+      "group": "가군",
+      "quota": 24
+    },
+    {
+      "unit": "행정학과 (서울)",
+      "group": "가군",
+      "quota": 25
+    },
+    {
+      "unit": "화공생명공학부 (서울)",
+      "group": "가군",
+      "quota": 16
+    },
+    {
+      "unit": "화학과 (서울)",
+      "group": "가군",
+      "quota": 10
+    }
+  ],
+  "고려대학교": [
+    {
+      "unit": "가정교육과 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "간호학과 (서울)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "건축사회환경공학부 (서울)",
+      "group": "가",
+      "quota": 21
+    },
+    {
+      "unit": "건축학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "경영학과 (서울)",
+      "group": "가",
+      "quota": 79
+    },
+    {
+      "unit": "경제통계학부 (세종)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "경제학과 (서울)",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "공공사회·통일외교학부 (세종)",
+      "group": "다",
+      "quota": 17
+    },
+    {
+      "unit": "공과대학 (서울)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "교육학과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "국어교육과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "국어국문학과 (서울)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "국제스포츠학부 (세종)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "국제학부 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "글로벌학부 (세종)",
+      "group": "나",
+      "quota": 35
+    },
+    {
+      "unit": "글로벌한국융합학부 (서울)",
+      "group": "가"
+    },
+    {
+      "unit": "기계공학부 (서울)",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "노어노문학과 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "데이터과학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "독어독문학과 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "디자인조형학부 (서울)",
+      "group": "가",
+      "quota": 35
+    },
+    {
+      "unit": "디지털헬스케어공학과 (세종)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "문화유산융합학부 (세종)",
+      "group": "다",
+      "quota": 12
+    },
+    {
+      "unit": "문화창의학부 (세종)",
+      "group": "다",
+      "quota": 15
+    },
+    {
+      "unit": "물리학과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "미디어학부 (서울)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "미래모빌리티학과 (세종)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "바이오시스템의과학부 (서울)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "바이오의공학부 (서울)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "반도체공학과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "반도체물리학부 (세종)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "보건정책관리학부 (서울)",
+      "group": "가",
+      "quota": 18
+    },
+    {
+      "unit": "보건환경융합과학부 (서울)",
+      "group": "가",
+      "quota": 28
+    },
+    {
+      "unit": "불어불문학과 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "빅데이터사이언스학부 (세종)",
+      "group": "다",
+      "quota": 13
+    },
+    {
+      "unit": "사이버국방학과 (서울)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "사학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "사회학과 (서울)",
+      "group": "가",
+      "quota": 18
+    },
+    {
+      "unit": "산업경영공학부 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "생명공학부 (서울)",
+      "group": "가",
+      "quota": 26
+    },
+    {
+      "unit": "생명과학부 (서울)",
+      "group": "가",
+      "quota": 23
+    },
+    {
+      "unit": "생명정보공학과 (세종)",
+      "group": "다",
+      "quota": 14
+    },
+    {
+      "unit": "서어서문학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "수학과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "수학교육과 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "스마트도시학부 (세종)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "스마트모빌리티학부 (서울)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "스마트보안학부 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "식품공학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "식품생명공학과 (세종)",
+      "group": "다",
+      "quota": 15
+    },
+    {
+      "unit": "식품자원경제학과 (서울)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "신소재공학부 (서울)",
+      "group": "가",
+      "quota": 29
+    },
+    {
+      "unit": "신소재화학과 (세종)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "심리학부 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "약학과 (세종)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "언어학과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "역사교육과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "영어교육과 (서울)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "영어영문학과 (서울)",
+      "group": "가",
+      "quota": 25
+    },
+    {
+      "unit": "융합경영학부 (세종)",
+      "group": "가",
+      "quota": 41
+    },
+    {
+      "unit": "융합에너지공학과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "응용수리과학부 (세종)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "의학과 (서울)",
+      "group": "가",
+      "quota": 26
+    },
+    {
+      "unit": "인공지능사이버보안학과 (세종)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "인공지능학과 (서울)",
+      "group": "가",
+      "quota": 25
+    },
+    {
+      "unit": "일어일문학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "자유전공학부 (서울)",
+      "group": "가",
+      "quota": 24
+    },
+    {
+      "unit": "자유전공학부(공공정책) (세종)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "자유전공학부(과학기술) (세종)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "자유전공학부(글로벌비즈니스) (세종)",
+      "group": "다",
+      "quota": 12
+    },
+    {
+      "unit": "자유전공학부(문화스포츠) (세종)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "전기전자공학부 (서울)",
+      "group": "가",
+      "quota": 51
+    },
+    {
+      "unit": "전자·기계융합공학과 (세종)",
+      "group": "다",
+      "quota": 18
+    },
+    {
+      "unit": "전자및정보공학과 (세종)",
+      "group": "다",
+      "quota": 30
+    },
+    {
+      "unit": "정부행정학부 (세종)",
+      "group": "다",
+      "quota": 13
+    },
+    {
+      "unit": "정치외교학과 (서울)",
+      "group": "가",
+      "quota": 18
+    },
+    {
+      "unit": "중어중문학과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "지구환경과학과 (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "지능형반도체공학과 (세종)",
+      "group": "가",
+      "quota": 19
+    },
+    {
+      "unit": "지리교육과 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "차세대통신학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "철학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "첨단융합신약학과 (세종)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "체육교육과 (서울)",
+      "group": "가",
+      "quota": 40
+    },
+    {
+      "unit": "컴퓨터소프트웨어학과 (세종)",
+      "group": "다",
+      "quota": 19
+    },
+    {
+      "unit": "컴퓨터학과 (서울)",
+      "group": "가",
+      "quota": 30
+    },
+    {
+      "unit": "통계학과 (서울)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "표준·지식학과 (세종)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "학부대학 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "한국사학과 (서울)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "한문학과 (서울)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "행정학과 (서울)",
+      "group": "가",
+      "quota": 18
+    },
+    {
+      "unit": "화공생명공학과 (서울)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "화학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "환경생태공학부 (서울)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "환경시스템공학과 (세종)",
+      "group": "다",
+      "quota": 13
+    }
+  ],
+  "성균관대학교": [
+    {
+      "unit": "건설환경공학부 (자연과학)",
+      "group": "다",
+      "quota": 20
+    },
+    {
+      "unit": "경영학과 (인문사회)",
+      "group": "나",
+      "quota": 78
+    },
+    {
+      "unit": "공학계열 (자연과학)",
+      "group": "나",
+      "quota": 214
+    },
+    {
+      "unit": "교육학과 (인문사회)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "글로벌AI융합학부 (인문사회)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "글로벌경영학과 (인문사회)",
+      "group": "다",
+      "quota": 48
+    },
+    {
+      "unit": "글로벌경제학과 (인문사회)",
+      "group": "다",
+      "quota": 34
+    },
+    {
+      "unit": "글로벌리더학부 (인문사회)",
+      "group": "나",
+      "quota": 23
+    },
+    {
+      "unit": "글로벌바이오메디컬공학과 (자연과학)",
+      "group": "다",
+      "quota": 12
+    },
+    {
+      "unit": "디자인학과 (인문사회)",
+      "group": "가",
+      "quota": 38
+    },
+    {
+      "unit": "미술학과(동양화) (인문사회)",
+      "group": "가",
+      "quota": 18
+    },
+    {
+      "unit": "미술학과(서양화) (인문사회)",
+      "group": "가",
+      "quota": 19
+    },
+    {
+      "unit": "바이오신약·규제과학과 (자연과학)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "반도체시스템공학과 (자연과학)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "반도체융합공학과 (자연과학)",
+      "group": "다",
+      "quota": 36
+    },
+    {
+      "unit": "배터리학과 (자연과학)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "사회과학계열 (인문사회)",
+      "group": "가",
+      "quota": 142
+    },
+    {
+      "unit": "수학교육과 (인문사회)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "스포츠과학과 (자연과학)",
+      "group": "가",
+      "quota": 28
+    },
+    {
+      "unit": "약학과 (자연과학)",
+      "group": "가",
+      "quota": 30
+    },
+    {
+      "unit": "양자정보공학과 (자연과학)",
+      "group": "다",
+      "quota": 11
+    },
+    {
+      "unit": "에너지학과 (자연과학)",
+      "group": "다",
+      "quota": 16
+    },
+    {
+      "unit": "영상학과 (인문사회)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "응용AI융합학부(AI융합운영) (인문사회)",
+      "group": "다",
+      "quota": 5
+    },
+    {
+      "unit": "응용AI융합학부(산업인공지능) (자연과학)",
+      "group": "다",
+      "quota": 5
+    },
+    {
+      "unit": "의상학과 (인문사회)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "의예과 (자연과학)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "인문과학계열 (인문사회)",
+      "group": "나",
+      "quota": 138
+    },
+    {
+      "unit": "자연과학계열",
+      "group": "가",
+      "quota": 100
+    },
+    {
+      "unit": "자유전공계열 (인문사회·자연과학)",
+      "group": "가",
+      "quota": 110
+    },
+    {
+      "unit": "전자전기정보공학부 (자연과학)",
+      "group": "나",
+      "quota": 69
+    },
+    {
+      "unit": "지능형소프트웨어학과 (자연과학)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "컴퓨터공학과 (자연과학)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "컴퓨터교육과 (인문사회)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "한문교육과 (인문사회)",
+      "group": "다",
+      "quota": 10
+    }
+  ],
+  "한양대학교": [
+    {
+      "unit": "ICT융합학부 (ERICA)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "LIONS자율전공학부(인문사회계열) (ERICA)",
+      "group": "나",
+      "quota": 28
+    },
+    {
+      "unit": "LIONS자율전공학부(자연계열) (ERICA)",
+      "group": "나",
+      "quota": 34
+    },
+    {
+      "unit": "LIONS자율전공학부(전계열) (ERICA)",
+      "group": "다",
+      "quota": 94
+    },
+    {
+      "unit": "간호학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "건설환경공학과 (ERICA)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "건설환경공학과 (서울)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "건축공학부 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "건축학부(5년제) (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "건축학부(건축공학전공) (ERICA)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "건축학부(건축학전공) (ERICA)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "경영학부 (ERICA)",
+      "group": "가",
+      "quota": 30
+    },
+    {
+      "unit": "경영학부 (서울)",
+      "group": "나",
+      "quota": 65
+    },
+    {
+      "unit": "경제금융학부 (서울)",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "경제학부 (ERICA)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "관광학부 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "관현악과 (서울)",
+      "group": "나",
+      "quota": 21
+    },
+    {
+      "unit": "광고홍보학과 (ERICA)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "교육공학과 (서울)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "교육학과 (서울)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "교통·물류공학과 (ERICA)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "국방지능정보융합공학부(지능형시스템공학전공) (ERICA)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "국어교육과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "국어국문학과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "국제학부 (서울)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "글로벌문화통상학부 (ERICA)",
+      "group": "가",
+      "quota": 30
+    },
+    {
+      "unit": "기계공학과 (ERICA)",
+      "group": "가",
+      "quota": 24
+    },
+    {
+      "unit": "기계공학부 (서울)",
+      "group": "가",
+      "quota": 45
+    },
+    {
+      "unit": "데이터사이언스학부 (서울)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "도시공학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "디자인계열 (ERICA)",
+      "group": "다",
+      "quota": 75
+    },
+    {
+      "unit": "로봇공학과 (ERICA)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "문화인류학과 (ERICA)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "문화콘텐츠학과 (ERICA)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "물리학과 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "미디어커뮤니케이션학과 (서울)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "미디어학과 (ERICA)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "미래자동차공학과 (서울)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "바이오신약융합학부(바이오나노공학전공) (ERICA)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "바이오신약융합학부(분자의약전공) (ERICA)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "바이오신약융합학부(학부 모집) (ERICA)",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "반도체공학과 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "배터리소재화학공학과 (ERICA)",
+      "group": "가",
+      "quota": 21
+    },
+    {
+      "unit": "보험계리학과 (ERICA)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "사학과 (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "사회학과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "산업경영공학과 (ERICA)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "산업공학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "산업융합학부 (서울)",
+      "group": "",
+      "quota": 3
+    },
+    {
+      "unit": "상경계열 (ERICA)",
+      "group": "가",
+      "quota": 2
+    },
+    {
+      "unit": "상경계열 (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "상경계열 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "생명공학과 (서울)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "생명과학과 (서울)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "성악과 (서울)",
+      "group": "가",
+      "quota": 25
+    },
+    {
+      "unit": "수리데이터사이언스학과 (ERICA)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "수학과 (서울)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "수학교육과 (서울)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "스포츠과학부 (ERICA)",
+      "group": "가",
+      "quota": 29
+    },
+    {
+      "unit": "스포츠산업과학부(스포츠매니지먼트전공) (서울)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "스포츠산업과학부(스포츠사이언스전공) (서울)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "식품영양학과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "신소재공학부 (서울)",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "실내건축디자인학과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "약학과 (ERICA)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "에너지공학과 (서울)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "에너지바이오학과 (ERICA)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "연극영화학과(연기) (서울)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "연극영화학과(연출및스탭) (서울)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "연극영화학과(영화) (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "영어교육과 (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "영어영문학과 (서울)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "원자력공학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "유기나노공학과 (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "융합전자공학부 (서울)",
+      "group": "나",
+      "quota": 55
+    },
+    {
+      "unit": "의류학과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "의예과 (서울)",
+      "group": "나",
+      "quota": 44
+    },
+    {
+      "unit": "인공지능학과 (ERICA)",
+      "group": "나",
+      "quota": 23
+    },
+    {
+      "unit": "인문계열 (ERICA)",
+      "group": "가",
+      "quota": 2
+    },
+    {
+      "unit": "인문계열 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "인문계열 (서울)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "자연계열 (ERICA)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "자연계열 (서울)",
+      "group": "가",
+      "quota": 30
+    },
+    {
+      "unit": "자연계열 (서울)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "자원환경공학과 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "작곡과 (서울)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "전기·생체공학부(바이오메디컬공학전공) (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "전기·생체공학부(전기공학전공) (서울)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "전자공학부 (ERICA)",
+      "group": "가",
+      "quota": 44
+    },
+    {
+      "unit": "정보시스템학과(상경) (서울)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "정책학과 (서울)",
+      "group": "나",
+      "quota": 28
+    },
+    {
+      "unit": "정치외교학과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "중어중문학과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "차세대반도체융합공학부(반도체·디스플레이공학전공) (ERICA)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "차세대반도체융합공학부(신소재·반도체공학전공) (ERICA)",
+      "group": "가",
+      "quota": 27
+    },
+    {
+      "unit": "차세대반도체융합공학부(학부 모집) (ERICA)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "철학과 (서울)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "컴퓨터소프트웨어학부 (서울)",
+      "group": "다",
+      "quota": 45
+    },
+    {
+      "unit": "컴퓨터학부(지능형클라우드전공) (ERICA)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "컴퓨터학부(컴퓨터전공) (ERICA)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "컴퓨터학부(학부 모집) (ERICA)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "파이낸스경영학과 (서울)",
+      "group": "다",
+      "quota": 20
+    },
+    {
+      "unit": "피아노과 (서울)",
+      "group": "가",
+      "quota": 19
+    },
+    {
+      "unit": "한양인터칼리지학부 (서울)",
+      "group": "다",
+      "quota": 55
+    },
+    {
+      "unit": "해양융합공학과 (ERICA)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "행정학과 (서울)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "화학공학과 (서울)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "화학과 (서울)",
+      "group": "가",
+      "quota": 12
+    }
+  ],
+  "서강대학교": [
+    {
+      "unit": "경제학과·경영학부·지식융합미디어학부 선발단위 (본교)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "수학과·물리학과·화학과·생명과학과·전자공학과·화공생명공학과·기계공학과·컴퓨터공학과 선발단위 (본교)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "인문학부·영문학부·유럽문화학과·중국문화학과·사회과학부·경제학과·경영학부·지식융합미디어학부·글로벌한국학부 선발단위 (본교)",
+      "group": "나",
+      "quota": 28
+    },
+    {
+      "unit": "전자공학과·화공생명공학과·기계공학과·컴퓨터공학과 선발단위 (본교)",
+      "group": "나",
+      "quota": 3
+    }
+  ],
+  "중앙대학교": [
+    {
+      "unit": "AI학과 (서울)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "간호학과 (서울)",
+      "group": "가",
+      "quota": 68
+    },
+    {
+      "unit": "건축학부 (서울)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "경영경제대학[전공개방모집] (서울)",
+      "group": "나",
+      "quota": 52
+    },
+    {
+      "unit": "경영학부(경영학) (서울)",
+      "group": "다",
+      "quota": 199
+    },
+    {
+      "unit": "경영학부(글로벌금융) (서울)",
+      "group": "나",
+      "quota": 21
+    },
+    {
+      "unit": "경제학부 (서울)",
+      "group": "가",
+      "quota": 27
+    },
+    {
+      "unit": "공공인재학부 (서울)",
+      "group": "가",
+      "quota": 23
+    },
+    {
+      "unit": "공과대학[전공개방모집] (서울)",
+      "group": "나",
+      "quota": 31
+    },
+    {
+      "unit": "공연영상창작학부(공간연출) (서울)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "공연영상창작학부(문예창작) (다빈치)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "공연영상창작학부(사진) (다빈치)",
+      "group": "나",
+      "quota": 23
+    },
+    {
+      "unit": "공연영상창작학부(연극(연출)) (서울)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "공연영상창작학부(영화) (서울)",
+      "group": "나",
+      "quota": 22
+    },
+    {
+      "unit": "광고홍보학부(광고홍보학) (서울)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "교육학과 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "국어국문학부(국어국문학) (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "국제물류학과 (서울)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "기계공학부 (서울)",
+      "group": "가",
+      "quota": 43
+    },
+    {
+      "unit": "도시계획·부동산학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "디자인학부(공예) (다빈치)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "디자인학부(산업디자인) (다빈치)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "디자인학부(시각디자인) (다빈치)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "디자인학부(실내환경디자인) (다빈치)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "디자인학부(패션) (다빈치)",
+      "group": "가",
+      "quota": 23
+    },
+    {
+      "unit": "문헌정보학과 (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "물리학과 (서울)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "미디어커뮤니케이션학부 (서울)",
+      "group": "나",
+      "quota": 18
+    },
+    {
+      "unit": "미술학부(서양화) (다빈치)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "미술학부(조소) (다빈치)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "미술학부(한국화) (다빈치)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "사회과학대학[전공개방모집] (서울)",
+      "group": "가",
+      "quota": 25
+    },
+    {
+      "unit": "사회기반시스템공학부(건설환경플랜트공학) (서울)",
+      "group": "다",
+      "quota": 15
+    },
+    {
+      "unit": "사회기반시스템공학부(도시시스템공학) (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "사회복지학부 (서울)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "사회학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "산업보안학과(자연) (서울)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "생명공학대학[전공개방모집] (다빈치)",
+      "group": "나",
+      "quota": 65
+    },
+    {
+      "unit": "생명과학과 (서울)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "생명자원공학부(동물생명공학) (다빈치)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "생명자원공학부(식물생명공학) (다빈치)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "소프트웨어학부 (서울)",
+      "group": "다",
+      "quota": 70
+    },
+    {
+      "unit": "수학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "스포츠과학부(생활·레저스포츠, 스포츠산업) (다빈치)",
+      "group": "나",
+      "quota": 52
+    },
+    {
+      "unit": "시스템생명공학과 (다빈치)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "식품공학부(식품공학) (다빈치)",
+      "group": "가",
+      "quota": 24
+    },
+    {
+      "unit": "식품공학부(식품영양학) (다빈치)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "심리학과 (서울)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "아시아문화학부(일본어문학) (서울)",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "아시아문화학부(중국어문학) (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "약학부 (서울)",
+      "group": "가",
+      "quota": 35
+    },
+    {
+      "unit": "에너지시스템공학부 (서울)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "역사학과 (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "영어교육과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "영어영문학과 (서울)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "예술공학부 (다빈치)",
+      "group": "나",
+      "quota": 57
+    },
+    {
+      "unit": "유럽문화학부(독일어문학) (서울)",
+      "group": "다",
+      "quota": 6
+    },
+    {
+      "unit": "유럽문화학부(러시아어문학) (서울)",
+      "group": "다",
+      "quota": 6
+    },
+    {
+      "unit": "유럽문화학부(프랑스어문학) (서울)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "유아교육과 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "융합공학부 (서울)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "음악학부(관현악) (다빈치)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "음악학부(성악) (다빈치)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "음악학부(작곡) (다빈치)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "음악학부(피아노) (다빈치)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "응용통계학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "의학부 (서울)",
+      "group": "나",
+      "quota": 32
+    },
+    {
+      "unit": "인문대학[전공개방모집] (서울)",
+      "group": "나",
+      "quota": 36
+    },
+    {
+      "unit": "자연과학대학[전공개방모집] (서울)",
+      "group": "나",
+      "quota": 30
+    },
+    {
+      "unit": "전자전기공학부 (서울)",
+      "group": "나",
+      "quota": 26
+    },
+    {
+      "unit": "전통예술학부(음악예술) (다빈치)",
+      "group": "가",
+      "quota": 2
+    },
+    {
+      "unit": "정치국제학과 (서울)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "지능형반도체공학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "지식경영학부 (서울)",
+      "group": "",
+      "quota": 10
+    },
+    {
+      "unit": "창의ICT공과대학[전공개방모집] (서울)",
+      "group": "다",
+      "quota": 114
+    },
+    {
+      "unit": "철학과 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "첨단소재공학과 (다빈치)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "체육교육과 (서울)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "화학공학과 (서울)",
+      "group": "가",
+      "quota": 27
+    },
+    {
+      "unit": "화학과 (서울)",
+      "group": "나",
+      "quota": 10
+    }
+  ],
+  "경희대학교": [
+    {
+      "unit": "Hospitality경영학과 (서울)",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "PostModern음악학과 (국제)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "간호학과 (서울)",
+      "group": "가",
+      "quota": 28
+    },
+    {
+      "unit": "건축공학과 (국제)",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "건축학과 (국제)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "경영회계계열 (서울)",
+      "group": "가",
+      "quota": 85
+    },
+    {
+      "unit": "경제학과 (서울)",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "골프산업학과 (국제)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "관광·엔터테인먼트학부 (서울)",
+      "group": "가",
+      "quota": 18
+    },
+    {
+      "unit": "국어국문학과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "국제학과",
+      "group": "가",
+      "quota": 33
+    },
+    {
+      "unit": "글로벌Hospitality·관광학과 (서울)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "글로벌커뮤니케이션학부 (국제)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "기계공학부 (국제)",
+      "group": "나",
+      "quota": 47
+    },
+    {
+      "unit": "기악과 (서울)",
+      "group": "가",
+      "quota": 71
+    },
+    {
+      "unit": "도예학과 (국제)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "디지털콘텐츠학과 (국제)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "러시아어학과 (국제)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "무역학과 (서울)",
+      "group": "가",
+      "quota": 23
+    },
+    {
+      "unit": "물리학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "미디어학과 (서울)",
+      "group": "가",
+      "quota": 17
+    },
+    {
+      "unit": "미래정보디스플레이학부 (서울)",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "미술학부 조소 (서울)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "미술학부 한국화 (서울)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "미술학부 회화 (서울)",
+      "group": "나",
+      "quota": 22
+    },
+    {
+      "unit": "빅데이터응용학과 (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "사학과 (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "사회기반시스템공학과 (국제)",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "사회학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "산업경영공학과 (국제)",
+      "group": "나",
+      "quota": 24
+    },
+    {
+      "unit": "산업디자인학과 (국제)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "생물학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "생체의공학과 (국제)",
+      "group": "가",
+      "quota": 18
+    },
+    {
+      "unit": "성악과 (서울)",
+      "group": "가",
+      "quota": 33
+    },
+    {
+      "unit": "소프트웨어융합학과 (국제)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "수학과 (서울)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "스마트팜과학과 (국제)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "스페인어학과 (국제)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "스포츠의학과 (국제)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "스포츠지도학과 (국제)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "시각디자인학과 (국제)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "식품생명공학과 (국제)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "식품영양학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "신소재공학과 (국제)",
+      "group": "나",
+      "quota": 24
+    },
+    {
+      "unit": "아동가족학과 (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "약과학과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "약학과 (서울)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "연극영화학과 영화연출 및 제작 (국제)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "영어영문학과 (서울)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "우주과학과 (국제)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "원자력공학과 (국제)",
+      "group": "나",
+      "quota": 18
+    },
+    {
+      "unit": "유전생명공학과 (국제)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "융합바이오·신소재공학과 (국제)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "응용물리학과 (국제)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "응용수학과 (국제)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "응용영어통번역학과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "응용화학과 (국제)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "의류디자인학과 (국제)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "의상학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "의예과 (서울)",
+      "group": "나",
+      "quota": 33
+    },
+    {
+      "unit": "일본어학과 (국제)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "자유전공학부 (국제)",
+      "group": "가",
+      "quota": 72
+    },
+    {
+      "unit": "자율전공학부 (서울)",
+      "group": "가",
+      "quota": 46
+    },
+    {
+      "unit": "작곡과 (서울)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "전자공학부 반도체공학과 (국제)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "전자공학부 전자공학과 (국제)",
+      "group": "가",
+      "quota": 36
+    },
+    {
+      "unit": "정치외교학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "조리&푸드디자인학과 (서울)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "주거환경학과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "중국어학과 (국제)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "지리학과(인문) (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "지리학과(자연) (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "철학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "체육학과 (국제)",
+      "group": "나",
+      "quota": 23
+    },
+    {
+      "unit": "치의예과 (서울)",
+      "group": "나",
+      "quota": 24
+    },
+    {
+      "unit": "컴퓨터공학부 인공지능학과 (국제)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "컴퓨터공학부 컴퓨터공학과 (국제)",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "태권도학과 (국제)",
+      "group": "나",
+      "quota": 21
+    },
+    {
+      "unit": "프랑스어학과 (국제)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "한국어학과 (국제)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "한약학과 (서울)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "한의예과(인문) (서울)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "한의예과(자연) (서울)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "행정학과 (서울)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "화학공학과 (국제)",
+      "group": "나",
+      "quota": 21
+    },
+    {
+      "unit": "화학과 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "환경조경디자인학과 (국제)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "환경학및환경공학과 (국제)",
+      "group": "나",
+      "quota": 15
+    }
+  ],
+  "한국외국어대학교": [
+    {
+      "unit": "AI데이터융합학부 (글로벌)",
+      "group": "다",
+      "quota": 24
+    },
+    {
+      "unit": "AI융합대학[통합모집] (글로벌)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "Culture & Technology융합대학[통합모집] (글로벌)",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "ELLT학과 (서울)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "Finance & AI융합학부 (글로벌)",
+      "group": "다",
+      "quota": 24
+    },
+    {
+      "unit": "Global Business & Technology학부 (글로벌)",
+      "group": "다",
+      "quota": 17
+    },
+    {
+      "unit": "Language & AI융합학부 (서울)",
+      "group": "다",
+      "quota": 29
+    },
+    {
+      "unit": "Language & Diplomacy학부 (서울)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "Language & Trade학부 (서울)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "Social Science & AI융합학부 (서울)",
+      "group": "나",
+      "quota": 29
+    },
+    {
+      "unit": "경상대학[통합모집] (글로벌)",
+      "group": "가",
+      "quota": 19
+    },
+    {
+      "unit": "경영학부 (서울)",
+      "group": "다",
+      "quota": 42
+    },
+    {
+      "unit": "경제학부 (서울)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "공과계열 (글로벌)",
+      "group": "가",
+      "quota": 68
+    },
+    {
+      "unit": "국가전략언어계열 (글로벌)",
+      "group": "가",
+      "quota": 52
+    },
+    {
+      "unit": "국제금융학과 (글로벌)",
+      "group": "다",
+      "quota": 5
+    },
+    {
+      "unit": "국제통상학과 (서울)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "국제학부 (서울)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "그리스·불가리아학과 (글로벌)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "글로벌스포츠산업학부",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "기후변화융합학부 (글로벌)",
+      "group": "다",
+      "quota": 12
+    },
+    {
+      "unit": "네덜란드어과 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "노어과 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "독일어과 (서울)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "디지털콘텐츠학부 (글로벌)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "루마니아학과 (글로벌)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "말레이·인도네시아어과 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "몽골어과 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "미디어커뮤니케이션학부 (서울)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "바이오메디컬공학부 (글로벌)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "반도체전자공학부(반도체공학전공) (글로벌)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "반도체전자공학부(전자공학전공) (글로벌)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "베트남어과 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "사학과 (글로벌)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "사회과학대학[통합모집] (서울)",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "산업경영공학과 (글로벌)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "상경대학[통합모집] (서울)",
+      "group": "가",
+      "quota": 26
+    },
+    {
+      "unit": "생명공학과 (글로벌)",
+      "group": "다",
+      "quota": 9
+    },
+    {
+      "unit": "세르비아·크로아티아학과 (글로벌)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "수학과 (글로벌)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "스칸디나비아어과 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "스페인어과 (서울)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "아랍어과 (서울)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "아프리카학부 (글로벌)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "언어인지과학과 (글로벌)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "영미문학·문화학과 (서울)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "영어교육과 (서울)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "영어대학[통합모집] (서울)",
+      "group": "가",
+      "quota": 37
+    },
+    {
+      "unit": "영어통번역학과 (서울)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "우크라이나학과 (글로벌)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "융합인재학부 (글로벌)",
+      "group": "다",
+      "quota": 48
+    },
+    {
+      "unit": "융합일본지역학부 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "이탈리아어과 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "인도어과 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "인문대학[통합모집] (글로벌)",
+      "group": "가",
+      "quota": 21
+    },
+    {
+      "unit": "일본언어문화학부 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "일본학대학[통합모집] (서울)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "자연과학대학[통합모집] (글로벌)",
+      "group": "가",
+      "quota": 48
+    },
+    {
+      "unit": "자유전공학부(글로벌)",
+      "group": "다",
+      "quota": 70
+    },
+    {
+      "unit": "자유전공학부(서울)",
+      "group": "다",
+      "quota": 21
+    },
+    {
+      "unit": "전자물리학과 (글로벌)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "정보통신공학과 (글로벌)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "정치외교학과 (서울)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "중국언어문화학부 (서울)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "중국외교통상학부 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "중국학대학[통합모집] (서울)",
+      "group": "가",
+      "quota": 21
+    },
+    {
+      "unit": "중앙아시아학과 (글로벌)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "철학과 (글로벌)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "체코·슬로바키아학과 (글로벌)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "컴퓨터공학부 (글로벌)",
+      "group": "나",
+      "quota": 30
+    },
+    {
+      "unit": "태국학과 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "통계학과 (글로벌)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "투어리즘 & 웰니스학부 (글로벌)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "튀르키예·아제르바이잔학과 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "특수외국어(유럽지역)계열 (서울)",
+      "group": "가",
+      "quota": 24
+    },
+    {
+      "unit": "특수외국어(인도·아세안지역)계열 (서울)",
+      "group": "가",
+      "quota": 24
+    },
+    {
+      "unit": "특수외국어(중동지역)계열 (서울)",
+      "group": "가",
+      "quota": 21
+    },
+    {
+      "unit": "페르시아어·이란학과 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "포르투갈어과 (서울)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "폴란드학과 (글로벌)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "프랑스어학부 (서울)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "한국어교육과 (서울)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "한국학과 (글로벌)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "핵심외국어계열 (서울)",
+      "group": "가",
+      "quota": 54
+    },
+    {
+      "unit": "행정학과 (서울)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "헝가리학과 (글로벌)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "화학과 (글로벌)",
+      "group": "다",
+      "quota": 9
+    },
+    {
+      "unit": "환경학과 (글로벌)",
+      "group": "다",
+      "quota": 9
+    }
+  ],
+  "서울시립대학교": [
+    {
+      "unit": "건축학부(건축공학전공) (본교)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "건축학부(건축학전공) (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "경영학부 (본교)",
+      "group": "나",
+      "quota": 67
+    },
+    {
+      "unit": "경제학부 (본교)",
+      "group": "나",
+      "quota": 31
+    },
+    {
+      "unit": "공간정보공학과 (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "교통공학과 (본교)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "국사학과 (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "국어국문학과 (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "국제관계학과 (본교)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "기계정보공학과 (본교)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "도시공학과 (본교)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "도시사회학과 (본교)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "도시행정학과 (본교)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "물리학과 (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "사회복지학과 (본교)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "생명과학과 (본교)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "세무학과 (본교)",
+      "group": "나",
+      "quota": 37
+    },
+    {
+      "unit": "수학과 (본교)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "스포츠과학과 (본교)",
+      "group": "나",
+      "quota": 30
+    },
+    {
+      "unit": "신소재공학과 (본교)",
+      "group": "나",
+      "quota": 22
+    },
+    {
+      "unit": "영어영문학과 (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "융합응용화학과 (본교)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "음악학과 (본교)",
+      "group": "나",
+      "quota": 21
+    },
+    {
+      "unit": "인공지능학과 (본교)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "자유전공학부(인문) (본교)",
+      "group": "가",
+      "quota": 45
+    },
+    {
+      "unit": "자유전공학부(자연) (본교)",
+      "group": "가",
+      "quota": 45
+    },
+    {
+      "unit": "전자전기컴퓨터공학부 (본교)",
+      "group": "나",
+      "quota": 54
+    },
+    {
+      "unit": "조각학과 (본교)",
+      "group": "가",
+      "quota": 36
+    },
+    {
+      "unit": "조경학과 (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "중국어문화학과 (본교)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "철학과 (본교)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "첨단융합학부(융합바이오헬스전공) (본교)",
+      "group": "가",
+      "quota": 2
+    },
+    {
+      "unit": "첨단융합학부(지능형반도체전공) (본교)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "첨단융합학부(첨단인공지능전공) (본교)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "컴퓨터과학부 (본교)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "토목공학과 (본교)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "통계학과 (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "행정학과 (본교)",
+      "group": "나",
+      "quota": 28
+    },
+    {
+      "unit": "화학공학과 (본교)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "환경공학부 (본교)",
+      "group": "나",
+      "quota": 27
+    },
+    {
+      "unit": "환경원예학과 (본교)",
+      "group": "나",
+      "quota": 9
+    }
+  ],
+  "국민대학교": [
+    {
+      "unit": "AI디자인학과 (본교)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "AI빅데이터융합경영학과 (본교)",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "AI빅데이터융합경영학과(자연) (본교)",
+      "group": "다",
+      "quota": 5
+    },
+    {
+      "unit": "경영정보학부(자연) (본교)",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "경영학부 경영학전공 (본교)",
+      "group": "다",
+      "quota": 27
+    },
+    {
+      "unit": "경제학과 (본교)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "공간디자인학과 (본교)",
+      "group": "가",
+      "quota": 25
+    },
+    {
+      "unit": "공업디자인학과 (본교)",
+      "group": "가",
+      "quota": 23
+    },
+    {
+      "unit": "교육학과 (본교)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "국제통상금융학과 (본교)",
+      "group": "다",
+      "quota": 12
+    },
+    {
+      "unit": "금속공예학과 (본교)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "도자공예학과 (본교)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "동아시아국제학부 (본교)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "러시아·유라시아학과 (본교)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "미디어·광고학부 광고홍보학전공 (본교)",
+      "group": "다",
+      "quota": 3
+    },
+    {
+      "unit": "미디어·광고학부 미디어전공 (본교)",
+      "group": "다",
+      "quota": 6
+    },
+    {
+      "unit": "미술학부 입체미술전공 (본교)",
+      "group": "나",
+      "quota": 18
+    },
+    {
+      "unit": "미술학부 회화전공 (본교)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "바이오소재융합공학과 (본교)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "법학부 (본교)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "사회학과 (본교)",
+      "group": "다",
+      "quota": 4
+    },
+    {
+      "unit": "산림기후환경학과 (본교)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "소프트웨어학부 (본교)",
+      "group": "다",
+      "quota": 14
+    },
+    {
+      "unit": "스포츠교육학과 (본교)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "스포츠산업경영학과 (본교)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "시각디자인학과 (본교)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "식품영양학과 (본교)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "신소재공학부 에너지·모빌리티재료전공 (본교)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "신소재공학부 전자화학재료전공 (본교)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "양자융합공학과 (본교)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "에너지반도체화학공학과 (본교)",
+      "group": "다",
+      "quota": 5
+    },
+    {
+      "unit": "영상디자인학과 (본교)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "융합바이오공학과 (본교)",
+      "group": "다",
+      "quota": 3
+    },
+    {
+      "unit": "음악학부 관현악전공 (본교)",
+      "group": "나",
+      "quota": 35
+    },
+    {
+      "unit": "음악학부 성악전공 남자 (본교)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "음악학부 성악전공 여자 (본교)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "음악학부 작곡전공 (본교)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "음악학부 피아노전공 (본교)",
+      "group": "나",
+      "quota": 19
+    },
+    {
+      "unit": "의상디자인학과 (본교)",
+      "group": "가",
+      "quota": 22
+    },
+    {
+      "unit": "인공지능학부 (본교)",
+      "group": "다",
+      "quota": 11
+    },
+    {
+      "unit": "인문기술융합학부 미래융합전공(A) (본교)",
+      "group": "나",
+      "quota": 126
+    },
+    {
+      "unit": "인문기술융합학부 미래융합전공(B) (본교)",
+      "group": "나",
+      "quota": 157
+    },
+    {
+      "unit": "인문기술융합학부 미래융합전공(C) (본교)",
+      "group": "나",
+      "quota": 65
+    },
+    {
+      "unit": "인문기술융합학부 자유전공(A) (본교)",
+      "group": "가",
+      "quota": 105
+    },
+    {
+      "unit": "인문기술융합학부 자유전공(B) (본교)",
+      "group": "가",
+      "quota": 105
+    },
+    {
+      "unit": "자동차·운송디자인학과 (본교)",
+      "group": "가",
+      "quota": 18
+    },
+    {
+      "unit": "전자공학부 지능형반도체융합전자전공 (본교)",
+      "group": "다",
+      "quota": 9
+    },
+    {
+      "unit": "정보보안암호수학과 (본교)",
+      "group": "다",
+      "quota": 4
+    },
+    {
+      "unit": "정치외교학과 (본교)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "행정학과 (본교)",
+      "group": "나",
+      "quota": 10
+    }
+  ],
+  "세종대학교": [
+    {
+      "unit": "AI로봇학과 (본교)",
+      "group": "가",
+      "quota": 47
+    },
+    {
+      "unit": "AI융합전자공학과 (본교)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "IT계열 (본교)",
+      "group": "가",
+      "quota": 55
+    },
+    {
+      "unit": "건설환경공학과 (본교)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "경상호텔관광계열 (본교)",
+      "group": "가",
+      "quota": 64
+    },
+    {
+      "unit": "경영학부 (본교)",
+      "group": "다",
+      "quota": 18
+    },
+    {
+      "unit": "경제학과 (본교)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "공과계열 (본교)",
+      "group": "나",
+      "quota": 90
+    },
+    {
+      "unit": "국방AI로봇융합공학과 (본교)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "국방AI융합시스템공학과 (본교)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "국제학부 (본교)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "기계공학과 (본교)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "나노신소재공학과 (본교)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "물리천문학과 (본교)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "미디어커뮤니케이션학과 (본교)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "반도체시스템공학과 (본교)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "법학과 (본교)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "사이버국방학과 (본교)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "생명시스템학부 (본교)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "스마트생명산업융합학과 (본교)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "양자원자력공학과 (본교)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "양자지능정보학과 (본교)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "우주항공시스템공학부(우주항공공학전공) (본교)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "우주항공시스템공학부(지능형드론융합전공) (본교)",
+      "group": "가",
+      "quota": 26
+    },
+    {
+      "unit": "우주항공시스템공학부(항공시스템공학전공) (본교)",
+      "group": "가",
+      "quota": 2
+    },
+    {
+      "unit": "인공지능데이터사이언스학과 (본교)",
+      "group": "나",
+      "quota": 34
+    },
+    {
+      "unit": "인문사회계열 (본교)",
+      "group": "나",
+      "quota": 53
+    },
+    {
+      "unit": "자연생명계열 (본교)",
+      "group": "나",
+      "quota": 57
+    },
+    {
+      "unit": "자유전공학부 (본교)",
+      "group": "다",
+      "quota": 40
+    },
+    {
+      "unit": "정보보호학과 (본교)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "조리서비스경영학과 (본교)",
+      "group": "",
+      "quota": 5
+    },
+    {
+      "unit": "지능정보융합학과 (본교)",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "창의소프트학부(디자인이노베이션전공) (본교)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "창의소프트학부(만화애니메이션텍전공) (본교)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "첨단융합계열 (본교)",
+      "group": "다",
+      "quota": 99
+    },
+    {
+      "unit": "체육학과 (본교)",
+      "group": "나",
+      "quota": 24
+    },
+    {
+      "unit": "컴퓨터공학과 (본교)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "콘텐츠소프트웨어학과 (본교)",
+      "group": "다",
+      "quota": 22
+    },
+    {
+      "unit": "패션디자인학과 (본교)",
+      "group": "나",
+      "quota": 36
+    },
+    {
+      "unit": "행정학과 (본교)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "호텔관광외식경영학부 (본교)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "호텔외식관광프랜차이즈경영학과 (본교)",
+      "group": "",
+      "quota": 5
+    },
+    {
+      "unit": "환경융합공학과 (본교)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "회화과 (본교)",
+      "group": "나",
+      "quota": 34
+    }
+  ],
+  "건국대학교": [
+    {
+      "unit": "KU자유전공학부 (서울)",
+      "group": "가",
+      "quota": 60
+    },
+    {
+      "unit": "건축학부 (서울)",
+      "group": "가",
+      "quota": 39
+    },
+    {
+      "unit": "경영학과 (서울)",
+      "group": "나",
+      "quota": 65
+    },
+    {
+      "unit": "경제학과 (서울)",
+      "group": "나",
+      "quota": 32
+    },
+    {
+      "unit": "공과대학자유전공학부 (서울)",
+      "group": "다",
+      "quota": 60
+    },
+    {
+      "unit": "교육공학과 (서울)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "국어국문학과 (서울)",
+      "group": "나",
+      "quota": 1
+    },
+    {
+      "unit": "국제무역학과 (서울)",
+      "group": "가",
+      "quota": 32
+    },
+    {
+      "unit": "기계·로봇·자동차공학부 (서울)",
+      "group": "가",
+      "quota": 35
+    },
+    {
+      "unit": "기술경영학과 (서울)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "동물자원과학과 (서울)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "리빙디자인학과 (서울)",
+      "group": "나",
+      "quota": 45
+    },
+    {
+      "unit": "문과대학자유전공학부 (서울)",
+      "group": "다",
+      "quota": 20
+    },
+    {
+      "unit": "문화콘텐츠학과 (서울)",
+      "group": "나",
+      "quota": 1
+    },
+    {
+      "unit": "물리학과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "미디어커뮤니케이션학과 (서울)",
+      "group": "나",
+      "quota": 1
+    },
+    {
+      "unit": "부동산학과 (서울)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "사학과 (서울)",
+      "group": "나",
+      "quota": 1
+    },
+    {
+      "unit": "사회과학대학융합전공학부 (서울)",
+      "group": "다",
+      "quota": 68
+    },
+    {
+      "unit": "사회환경공학부 (서울)",
+      "group": "가",
+      "quota": 42
+    },
+    {
+      "unit": "산업공학과 (서울)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "산업디자인학과 (서울)",
+      "group": "다",
+      "quota": 34
+    },
+    {
+      "unit": "생명공학부 (서울)",
+      "group": "나",
+      "quota": 22
+    },
+    {
+      "unit": "생명과학과 (서울)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "생물공학과 (서울)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "수의예과 (서울)",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "수학과 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "수학교육과 (서울)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "식량자원과학과 (서울)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "식품융합학부 (서울)",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "영상디자인학과 (서울)",
+      "group": "다",
+      "quota": 35
+    },
+    {
+      "unit": "영어교육과 (서울)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "영어영문학과 (서울)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "융합생명과학대학자유전공학부 (서울)",
+      "group": "다",
+      "quota": 65
+    },
+    {
+      "unit": "음악교육과 (서울)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "응용통계학과 (서울)",
+      "group": "나",
+      "quota": 18
+    },
+    {
+      "unit": "의상디자인학과-예체능계 (서울)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "의상디자인학과-인문계 (서울)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "이과대학자유전공학부 (서울)",
+      "group": "다",
+      "quota": 13
+    },
+    {
+      "unit": "인공지능학과 (서울)",
+      "group": "가",
+      "quota": 27
+    },
+    {
+      "unit": "재료공학과 (서울)",
+      "group": "가",
+      "quota": 26
+    },
+    {
+      "unit": "전기전자공학부 (서울)",
+      "group": "가",
+      "quota": 63
+    },
+    {
+      "unit": "정치외교학과 (서울)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "중어중문학과 (서울)",
+      "group": "나",
+      "quota": 1
+    },
+    {
+      "unit": "지리학과 (서울)",
+      "group": "나",
+      "quota": 1
+    },
+    {
+      "unit": "철학과 (서울)",
+      "group": "나",
+      "quota": 1
+    },
+    {
+      "unit": "첨단바이오공학부 (서울)",
+      "group": "나",
+      "quota": 19
+    },
+    {
+      "unit": "체육교육과 (서울)",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "커뮤니케이션디자인학과 (서울)",
+      "group": "나",
+      "quota": 39
+    },
+    {
+      "unit": "컴퓨터공학과 (서울)",
+      "group": "가",
+      "quota": 32
+    },
+    {
+      "unit": "항공우주·모빌리티공학과 (서울)",
+      "group": "가",
+      "quota": 25
+    },
+    {
+      "unit": "행정학과 (서울)",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "현대미술학과 (서울)",
+      "group": "가",
+      "quota": 32
+    },
+    {
+      "unit": "화공·생명·에너지공학부 (서울)",
+      "group": "가",
+      "quota": 30
+    },
+    {
+      "unit": "화학과 (서울)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "환경생태과학부 (서울)",
+      "group": "나",
+      "quota": 23
+    }
+  ],
+  "홍익대학교": [
+    {
+      "unit": "AID융합과학기술대학 자율전공 (세종캠퍼스)",
+      "group": "다",
+      "quota": 16
+    },
+    {
+      "unit": "AI기계융합공학과 (세종캠퍼스)",
+      "group": "다",
+      "quota": 15
+    },
+    {
+      "unit": "건설환경공학과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 16
+    },
+    {
+      "unit": "건축공학부 (세종캠퍼스)",
+      "group": "다",
+      "quota": 17
+    },
+    {
+      "unit": "건축학부 건축학전공(5년제) (서울캠퍼스)",
+      "group": "다",
+      "quota": 16
+    },
+    {
+      "unit": "건축학부 실내건축학전공 (서울캠퍼스)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "게임학부 게임그래픽디자인전공(미술계) (세종캠퍼스)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "게임학부 게임소프트웨어전공(공학계) (세종캠퍼스)",
+      "group": "다",
+      "quota": 11
+    },
+    {
+      "unit": "경영학부 (서울캠퍼스)",
+      "group": "다",
+      "quota": 85
+    },
+    {
+      "unit": "경제학부 (서울캠퍼스)",
+      "group": "다",
+      "quota": 14
+    },
+    {
+      "unit": "공연예술학부 실용음악전공 (서울캠퍼스)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "공예학부 (서울캠퍼스)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "광고홍보학부 (세종캠퍼스)",
+      "group": "다",
+      "quota": 27
+    },
+    {
+      "unit": "교육학과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 9
+    },
+    {
+      "unit": "국어교육과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 9
+    },
+    {
+      "unit": "국어국문학과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "기계·시스템디자인공학과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 50
+    },
+    {
+      "unit": "나노반도체공학과 (세종캠퍼스)",
+      "group": "다",
+      "quota": 14
+    },
+    {
+      "unit": "도시공학과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 17
+    },
+    {
+      "unit": "독어독문학과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "디자인·예술경영학부 (서울캠퍼스)",
+      "group": "다",
+      "quota": 15
+    },
+    {
+      "unit": "디자인학부 (서울캠퍼스)",
+      "group": "나",
+      "quota": 21
+    },
+    {
+      "unit": "미술대학자율전공 (서울캠퍼스)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "미술학부 (서울캠퍼스)",
+      "group": "나",
+      "quota": 24
+    },
+    {
+      "unit": "바이오화학융합공학과 (세종캠퍼스)",
+      "group": "다",
+      "quota": 14
+    },
+    {
+      "unit": "법학부 (서울캠퍼스)",
+      "group": "다",
+      "quota": 42
+    },
+    {
+      "unit": "불어불문학과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "산업·데이터공학과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 24
+    },
+    {
+      "unit": "상경학부 (세종캠퍼스)",
+      "group": "다",
+      "quota": 51
+    },
+    {
+      "unit": "서울캠퍼스자율전공(인문·예능)",
+      "group": "다",
+      "quota": 67
+    },
+    {
+      "unit": "서울캠퍼스자율전공(자연·예능)",
+      "group": "다",
+      "quota": 94
+    },
+    {
+      "unit": "세종캠퍼스자율전공(인문·예능)",
+      "group": "다",
+      "quota": 58
+    },
+    {
+      "unit": "세종캠퍼스자율전공(자연·예능)",
+      "group": "다",
+      "quota": 58
+    },
+    {
+      "unit": "소프트웨어융합학과 (세종캠퍼스)",
+      "group": "다",
+      "quota": 20
+    },
+    {
+      "unit": "수학교육과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 9
+    },
+    {
+      "unit": "신소재·화공시스템공학부 (서울캠퍼스)",
+      "group": "다",
+      "quota": 44
+    },
+    {
+      "unit": "역사교육과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "영어교육과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 9
+    },
+    {
+      "unit": "영어영문학과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "예술학과 (서울캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "전자·전기공학부 (서울캠퍼스)",
+      "group": "다",
+      "quota": 69
+    },
+    {
+      "unit": "전자전기융합공학과 (세종캠퍼스)",
+      "group": "다",
+      "quota": 17
+    },
+    {
+      "unit": "조선해양모빌리티공학과 (세종캠퍼스)",
+      "group": "다",
+      "quota": 11
+    },
+    {
+      "unit": "조형대학 (세종캠퍼스)",
+      "group": "가",
+      "quota": 67
+    },
+    {
+      "unit": "컴퓨터공학과 (서울캠퍼스)",
+      "group": "다",
+      "quota": 50
+    }
+  ],
+  "숭실대학교": [
+    {
+      "unit": "AI소프트웨어학부",
+      "group": "가",
+      "quota": 78
+    },
+    {
+      "unit": "건축학부(건축학·건축공학전공)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "건축학부(실내건축전공)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "경영학부",
+      "group": "가",
+      "quota": 41
+    },
+    {
+      "unit": "경제학과",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "국어국문학과",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "국제법무학과",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "글로벌미디어학부",
+      "group": "다",
+      "quota": 27
+    },
+    {
+      "unit": "글로벌통상학과",
+      "group": "가",
+      "quota": 22
+    },
+    {
+      "unit": "금융학부",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "기계공학부",
+      "group": "다",
+      "quota": 31
+    },
+    {
+      "unit": "기독교학과",
+      "group": "가",
+      "quota": 2
+    },
+    {
+      "unit": "독어독문학과",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "물리학과",
+      "group": "다",
+      "quota": 12
+    },
+    {
+      "unit": "법학과",
+      "group": "가",
+      "quota": 21
+    },
+    {
+      "unit": "벤처중소기업학과",
+      "group": "가",
+      "quota": 25
+    },
+    {
+      "unit": "불어불문학과",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "사학과",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "사회복지학부",
+      "group": "다",
+      "quota": 14
+    },
+    {
+      "unit": "산업·정보시스템공학과",
+      "group": "가",
+      "quota": 24
+    },
+    {
+      "unit": "수학과",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "스포츠학부",
+      "group": "다",
+      "quota": 36
+    },
+    {
+      "unit": "신소재공학과",
+      "group": "다",
+      "quota": 28
+    },
+    {
+      "unit": "언론홍보학과",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "영어영문학과",
+      "group": "나",
+      "quota": 19
+    },
+    {
+      "unit": "예술창작학부(문예창작전공)",
+      "group": "다",
+      "quota": 20
+    },
+    {
+      "unit": "의생명시스템학부",
+      "group": "다",
+      "quota": 18
+    },
+    {
+      "unit": "일어일문학과",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "자유전공학부(인문)",
+      "group": "다",
+      "quota": 165
+    },
+    {
+      "unit": "자유전공학부(자연)",
+      "group": "나",
+      "quota": 191
+    },
+    {
+      "unit": "전기공학부",
+      "group": "다",
+      "quota": 40
+    },
+    {
+      "unit": "정보보호학과",
+      "group": "다",
+      "quota": 12
+    },
+    {
+      "unit": "정보사회학과",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "정보통계·보험수리학과",
+      "group": "다",
+      "quota": 12
+    },
+    {
+      "unit": "정치외교학과",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "중어중문학과",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "지능전자공학부",
+      "group": "나",
+      "quota": 104
+    },
+    {
+      "unit": "철학과",
+      "group": "가",
+      "quota": 2
+    },
+    {
+      "unit": "컴퓨터학부",
+      "group": "다",
+      "quota": 22
+    },
+    {
+      "unit": "평생교육학과",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "행정학부",
+      "group": "가",
+      "quota": 31
+    },
+    {
+      "unit": "화학공학과",
+      "group": "다",
+      "quota": 23
+    },
+    {
+      "unit": "화학과",
+      "group": "다",
+      "quota": 14
+    },
+    {
+      "unit": "회계학과",
+      "group": "가",
+      "quota": 20
+    }
+  ],
+  "동국대학교": [
+    {
+      "unit": "가정교육과 (서울)",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "건설환경공학과 (서울)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "건축공학부 (서울)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "경영대학(단과대학모집) (서울)",
+      "group": "다",
+      "quota": 76
+    },
+    {
+      "unit": "경제학과 (서울)",
+      "group": "가",
+      "quota": 25
+    },
+    {
+      "unit": "경찰행정학부 (서울)",
+      "group": "나",
+      "quota": 19
+    },
+    {
+      "unit": "광고홍보학과 (서울)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "교육학과 (서울)",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "국어교육과 (서울)",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "국어국문·문예창작학부 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "국제통상학과 (서울)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "기계로봇에너지공학과 (서울)",
+      "group": "가",
+      "quota": 29
+    },
+    {
+      "unit": "문화유산학과 (서울)",
+      "group": "가",
+      "quota": 1
+    },
+    {
+      "unit": "물리학과 (서울)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "미디어커뮤니케이션학전공 (서울)",
+      "group": "가",
+      "quota": 16
+    },
+    {
+      "unit": "바이오시스템대학(단과대학모집) (서울)",
+      "group": "다",
+      "quota": 12
+    },
+    {
+      "unit": "법학과 (서울)",
+      "group": "나",
+      "quota": 34
+    },
+    {
+      "unit": "북한학전공 (서울)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "불교학부 (서울)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "사학과 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "사회복지학과 (서울)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "사회학전공 (서울)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "산업시스템공학과 (서울)",
+      "group": "가",
+      "quota": 19
+    },
+    {
+      "unit": "생명과학과 (서울)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "수학과 (서울)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "수학교육과 (서울)",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "시스템반도체학부 (서울)",
+      "group": "나",
+      "quota": 17
+    },
+    {
+      "unit": "식품바이오융합공학과 (서울)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "식품산업관리학과 (서울)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "약학과 (서울)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "에너지신소재공학과 (서울)",
+      "group": "가",
+      "quota": 25
+    },
+    {
+      "unit": "역사교육과 (서울)",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "열린전공학부(인문) (서울)",
+      "group": "다",
+      "quota": 30
+    },
+    {
+      "unit": "열린전공학부(자연) (서울)",
+      "group": "다",
+      "quota": 30
+    },
+    {
+      "unit": "영어영문학부 (서울)",
+      "group": "가",
+      "quota": 26
+    },
+    {
+      "unit": "영화영상학과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "융합환경과학과 (서울)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "의료인공지능공학과 (서울)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "의생명공학과 (서울)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "일본학과 (서울)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "전자전기공학부 (서울)",
+      "group": "가",
+      "quota": 47
+    },
+    {
+      "unit": "정보통신공학과 (서울)",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "정치외교학전공 (서울)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "조소전공 (서울)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "중어중문학과 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "지능형네트워크융합학과 (서울)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "지리교육과 (서울)",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "철학과 (서울)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "체육교육과 (서울)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "컴퓨터·AI학부 (서울)",
+      "group": "나",
+      "quota": 60
+    },
+    {
+      "unit": "통계학과 (서울)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "행정학전공 (서울)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "화공생물공학과 (서울)",
+      "group": "나",
+      "quota": 19
+    },
+    {
+      "unit": "화학과 (서울)",
+      "group": "가",
+      "quota": 10
+    }
+  ],
+  "부산대학교": [
+    {
+      "unit": "IT응용공학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "간호학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "건축공학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "건축학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "경영학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 70
+    },
+    {
+      "unit": "경제학부 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 28
+    },
+    {
+      "unit": "고고학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "고분자공학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "공공정책학부 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "관광컨벤션학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "교육학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "국어교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "국어국문학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "기계공학부 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 70
+    },
+    {
+      "unit": "노어노문학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "대기환경과학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "도시공학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "독어독문학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "디자인학과 시각디자인전공 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 19
+    },
+    {
+      "unit": "디자인학과 애니메이션전공 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "무역학부 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 28
+    },
+    {
+      "unit": "문헌정보학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "물리교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "물리학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "미디어커뮤니케이션학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "미래도시건축환경융합전공 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "미생물학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "바이오산업기계공학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "바이오소재과학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "바이오환경에너지학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "분자생물학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "불어불문학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "사학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "사회기반시스템공학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 26
+    },
+    {
+      "unit": "사회복지학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "사회학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "산업공학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "생명과학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "생명환경화학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "생물교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "수학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "수학교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "스마트가전공학과 (부산·양산·밀양캠퍼스)",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "스마트시티전공 (부산·양산·밀양캠퍼스)",
+      "group": "다",
+      "quota": 9
+    },
+    {
+      "unit": "스포츠과학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "식품공학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "식품영양학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "식품자원경제학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "실내환경디자인학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "심리학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "아동가족학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "약학부 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "언어정보학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "역사교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "영어교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "영어영문학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "예술문화영상학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "원예생명과학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "유기소재시스템공학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "유아교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "윤리교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "음악학과 성악전공 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "음악학과 작곡전공 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 1
+    },
+    {
+      "unit": "응용생명융합학부 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "의류학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "의생명융합공학부 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 29
+    },
+    {
+      "unit": "의예과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 24
+    },
+    {
+      "unit": "일반사회교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "일어일문학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "자유전공학부 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 50
+    },
+    {
+      "unit": "재료공학부 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 30
+    },
+    {
+      "unit": "전기전자공학부(반도체공학전공) (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "전기전자공학부(전기공학전공) (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 22
+    },
+    {
+      "unit": "전기전자공학부(전자공학전공) (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 27
+    },
+    {
+      "unit": "정보컴퓨터공학부(디자인테크놀로지전공) (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "정보컴퓨터공학부(인공지능전공) (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 19
+    },
+    {
+      "unit": "정보컴퓨터공학부(컴퓨터공학전공) (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 26
+    },
+    {
+      "unit": "정치외교학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "조경학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "조선·해양공학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "조형학과 가구목조형전공 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "조형학과 도예전공 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "조형학과 섬유금속전공 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "중어중문학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "지구과학교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "지리교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "지질환경과학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "철학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "첨단IT자율전공 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 30
+    },
+    {
+      "unit": "첨단모빌리티자율전공 (부산·양산·밀양캠퍼스)",
+      "group": "다",
+      "quota": 15
+    },
+    {
+      "unit": "첨단소재자율전공 (부산·양산·밀양캠퍼스)",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "첨단융합학부 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 55
+    },
+    {
+      "unit": "초등교육학부 (연제캠퍼스)",
+      "group": "나",
+      "quota": 120
+    },
+    {
+      "unit": "치의예과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "통계학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 11
+    },
+    {
+      "unit": "특수교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "한문학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "한의학전문대학원 학·석사통합과정 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "항공우주공학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "해양학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 11
+    },
+    {
+      "unit": "행정학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "화공생명공학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 18
+    },
+    {
+      "unit": "화학과 (부산·양산·밀양캠퍼스)",
+      "group": "나",
+      "quota": 21
+    },
+    {
+      "unit": "화학교육과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "환경공학과 (부산·양산·밀양캠퍼스)",
+      "group": "가",
+      "quota": 10
+    }
+  ],
+  "경북대학교": [
+    {
+      "unit": "IT대학자율학부 (대구)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "IT첨단자율학부 (대구)",
+      "group": "나",
+      "quota": 21
+    },
+    {
+      "unit": "가정교육과 (대구)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "간호학과 (대구)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "건설방재공학과 (상주)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "건축학부(건축공학전공) (대구)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "건축학부(건축학전공) (대구)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "경상대학자율학부 (대구)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "경영학부 (대구)",
+      "group": "가",
+      "quota": 35
+    },
+    {
+      "unit": "경제통상학부 (대구)",
+      "group": "나",
+      "quota": 27
+    },
+    {
+      "unit": "고고인류학과 (대구)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "고분자공학과 (대구)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "곤충생명과학과 (상주)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "공과대학자율학부 (대구)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "공학첨단자율학부 (대구)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "관광학과 (상주)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "교육학과 (대구)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "국어교육과 (대구)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "국어국문학과 (대구)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "금속재료공학과 (대구)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "기계공학부 (대구)",
+      "group": "나",
+      "quota": 26
+    },
+    {
+      "unit": "나노신소재공학과 (상주)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "노어노문학과 (대구)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "농업생명과학대학자율학부 (대구)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "농업토목공학과 (대구)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "독어독문학과 (대구)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "동물생명공학과 (상주)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "디자인학과 (대구)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "말/특수동물학과 (상주)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "문헌정보학과 (대구)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "물리교육과 (대구)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "물리학과 (대구)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "미디어커뮤니케이션학과 (대구)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "바이오섬유소재학과 (대구)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "불어불문학과 (대구)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "사학과 (대구)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "사회과학대학자율학부 (대구)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "사회복지학부 (대구)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "사회학과 (대구)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "산림과학·조경학부 (대구)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "산림생태보호학과 (상주)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "생명공학부 (대구)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "생물학과 (대구)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "섬유시스템공학과 (대구)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "섬유패션디자인학부(섬유공학전공) (상주)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "소프트웨어학과 (상주)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "수의예과 (대구)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "수학과 (대구)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "수학교육과 (대구)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "스마트생물산업기계공학과 (대구)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "스마트플랜트공학과 (상주)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "식물의학과 (대구)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "식물자원학과 (상주)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "식품공학부 (대구)",
+      "group": "가",
+      "quota": 17
+    },
+    {
+      "unit": "식품영양학과 (대구)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "식품외식산업학과 (상주)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "식품자원경제학과 (대구)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "신소재공학과 (대구)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "심리학과 (대구)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "아동학부 (대구)",
+      "group": "가",
+      "quota": 8
+    },
+    {
+      "unit": "약학과 (대구)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "에너지공학부 (대구)",
+      "group": "가",
+      "quota": 15
+    },
+    {
+      "unit": "에너지화학공학과 (상주)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "역사교육과 (대구)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "영어교육과 (대구)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "영어영문학과 (대구)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "원예과학과 (대구)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "위치정보시스템학과 (상주)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "유럽어교육학부(독어교육전공) (대구)",
+      "group": "가",
+      "quota": 2
+    },
+    {
+      "unit": "윤리교육과 (대구)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "음악학과 (대구)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "응용생명과학부 (대구)",
+      "group": "나",
+      "quota": 15
+    },
+    {
+      "unit": "응용화학공학부 (대구)",
+      "group": "가",
+      "quota": 14
+    },
+    {
+      "unit": "의류학과 (대구)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "의예과 (대구)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "일반사회교육과 (대구)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "일어일문학과 (대구)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "자동차공학과 (상주)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "자연과학대학자율학부 (대구)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "자율미래인재학부 (상주)",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "자율전공학부 (대구)",
+      "group": "나",
+      "quota": 60
+    },
+    {
+      "unit": "전기공학과 (대구)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "전자공학부 (대구)",
+      "group": "가",
+      "quota": 65
+    },
+    {
+      "unit": "전자공학부 모바일공학전공 (대구)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "전자공학부(인공지능전공) (대구)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "정밀기계공학과 (상주)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "정보·컴퓨터교육과 (대구)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "정치외교학과 (대구)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "중어중문학과 (대구)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "지구과학교육과 (대구)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "지구시스템과학부 (대구)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "지리교육과 (대구)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "지리학과 (대구)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "철학과 (대구)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "첨단기술융합대학 자율학부1 (대구)",
+      "group": "가",
+      "quota": 42
+    },
+    {
+      "unit": "첨단기술융합대학 자율학부2 (대구)",
+      "group": "나",
+      "quota": 23
+    },
+    {
+      "unit": "체육교육과 (대구)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "체육학부(체육학전공) (상주)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "축산학과 (상주)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "치위생학과 (상주)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "치의예과 (대구)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "컴퓨터학부(심화컴퓨팅전공) (대구)",
+      "group": "가",
+      "quota": 23
+    },
+    {
+      "unit": "컴퓨터학부(인공지능컴퓨팅전공) (대구)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "컴퓨터학부(첨단컴퓨팅연구전공) (대구)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "토목공학과 (대구)",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "통계학과 (대구)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "한문학과 (대구)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "행정학부 (대구)",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "화학과 (대구)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "화학교육과 (대구)",
+      "group": "가",
+      "quota": 2
+    },
+    {
+      "unit": "환경공학과 (대구)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "환경안전공학과 (상주)",
+      "group": "가",
+      "quota": 4
+    }
+  ],
+  "경상국립대학교": [
+    {
+      "unit": "AI정보공학과",
+      "group": "다",
+      "quota": 6
+    },
+    {
+      "unit": "간호학과",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "건설시스템공학과",
+      "group": "다",
+      "quota": 6
+    },
+    {
+      "unit": "건축공학부(건축공학전공/건축시스템공학전공)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "건축학과",
+      "group": "나",
+      "quota": 13
+    },
+    {
+      "unit": "경영정보학과",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "경영학부",
+      "group": "나",
+      "quota": 30
+    },
+    {
+      "unit": "경제학부",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "교육학과",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "국어교육과",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "국어국문학과",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "국제통상학과",
+      "group": "나",
+      "quota": 25
+    },
+    {
+      "unit": "기계공학부(기계공학전공/기계설계학전공)",
+      "group": "나",
+      "quota": 43
+    },
+    {
+      "unit": "기계융합공학과",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "농학과",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "도시공학과",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "독어독문학과",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "동물생명융합학부",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "디자인비즈니스학과",
+      "group": "다",
+      "quota": 3
+    },
+    {
+      "unit": "러시아학과",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "메카트로닉스공학부(메카트로닉스전공/스마트전력공학전공)",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "물리교육과",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "미디어커뮤니케이션학과",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "미래자동차공학과",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "반도체공학과",
+      "group": "다",
+      "quota": 9
+    },
+    {
+      "unit": "법학부(법학전공/법조법학전공)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "불어불문학과",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "사학과",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "사회복지학부",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "사회학과",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "산업시스템공학부(산업공학전공/산업정보공학전공)",
+      "group": "나",
+      "quota": 14
+    },
+    {
+      "unit": "생명과학부",
+      "group": "나",
+      "quota": 21
+    },
+    {
+      "unit": "생물교육과",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "생물산업기계공학과",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "소프트웨어공학과",
+      "group": "다",
+      "quota": 5
+    },
+    {
+      "unit": "수의예과",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "수학교육과",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "수학물리학부(수학전공/물리전공)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "스마트농산업학과",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "스마트유통물류학과",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "식물의학과",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "식품공학부",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "식품영양학과",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "식품자원경제학과",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "신소재공학부 고분자공학전공",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "신소재공학부 금속재료공학전공",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "신소재공학부 세라믹공학전공",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "심리학과",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "아동가족학과",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "약학과",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "에너지공학과",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "역사교육과",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "영어교육과",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "영어영문학부 영어영문학전공",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "영어영문학부 영어전공",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "원예과학부",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "유아교육과",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "윤리교육과",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "의류학과",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "의예과",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "인테리어재료공학과",
+      "group": "다",
+      "quota": 7
+    },
+    {
+      "unit": "일반사회교육과",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "일어교육과",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "전기공학과",
+      "group": "다",
+      "quota": 11
+    },
+    {
+      "unit": "전자공학부(전자공학전공/융합전자공학전공)",
+      "group": "다",
+      "quota": 27
+    },
+    {
+      "unit": "정보통계학과",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "정치외교학과",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "제약공학과",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "제어로봇공학과",
+      "group": "다",
+      "quota": 10
+    },
+    {
+      "unit": "조경학과",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "중어중문학과",
+      "group": "나",
+      "quota": 9
+    },
+    {
+      "unit": "지리교육과",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "지역시스템공학과",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "지질과학과",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "철학과",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "축산과학부",
+      "group": "나",
+      "quota": 10
+    },
+    {
+      "unit": "컴퓨터공학부(컴퓨터학전공/ICT융합전공)",
+      "group": "다",
+      "quota": 27
+    },
+    {
+      "unit": "토목공학과",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "한문학과",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "항공우주공학부(항공우주시스템공학전공/항공우주모빌리티전공)",
+      "group": "다",
+      "quota": 46
+    },
+    {
+      "unit": "항노화신소재과학과",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "행정학과",
+      "group": "가",
+      "quota": 12
+    },
+    {
+      "unit": "화학공학과",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "화학교육과",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "환경공학과",
+      "group": "다",
+      "quota": 8
+    },
+    {
+      "unit": "환경산림과학부(산림환경자원학전공/산림융복합학전공)",
+      "group": "나",
+      "quota": 20
+    },
+    {
+      "unit": "환경생명화학과",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "환경재료과학과",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "회계세무학부(회계학전공/세무학전공)",
+      "group": "나",
+      "quota": 25
+    }
+  ],
+  "강원대학교": [
+    {
+      "unit": "AI융합학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "AI콘텐츠공학과 (원주캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "가정교육과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "간호학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "간호학과 (원주캠퍼스)",
+      "group": "다",
+      "quota": 4
+    },
+    {
+      "unit": "간호학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 16
+    },
+    {
+      "unit": "건설환경공학부[토목환경공학전공/스마트건설전공] (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "건축공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "건축학과(5년제) (춘천캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "경영·회계학부 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 51
+    },
+    {
+      "unit": "경영대학 자유전공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "경영학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "경제·정보통계학부 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 17
+    },
+    {
+      "unit": "경제금융학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "경제학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "공공행정학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "공학대학 자유전공학과 (삼척캠퍼스)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "과학교육학부 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "관광경영학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "관광경영학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "관광학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "교육학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "국어교육과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "국어국문학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "국어국문학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "국제무역학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "국제통상학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "그린에너지공학과 (삼척캠퍼스)",
+      "group": "다",
+      "quota": 16
+    },
+    {
+      "unit": "기계공학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "기계융합공학부 (원주캠퍼스)",
+      "group": "다",
+      "quota": 5
+    },
+    {
+      "unit": "기계융합공학부 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "농업생명과학대학 자유전공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "대기환경과학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "데이터사이언스학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "도시건축학과(5년제) (삼척캠퍼스)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "도시계획·부동산학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "독어독문학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "동물산업융합학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "동물생명과학대학 자유전공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "동물응용과학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "동물자원과학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "디지털밀리터리학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "멀티디자인학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "무역학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "문화예술·공과대학 자유전공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "문화인류학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "물리치료학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "미디어커뮤니케이션학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "미래토목건설공학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "미술학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "바이오기능성소재학과 (삼척캠퍼스)",
+      "group": "다",
+      "quota": 3
+    },
+    {
+      "unit": "반도체물리학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "방사선학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "배터리융합공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "부동산학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "분자생명과학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "불어불문학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "사학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "사학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "사회과학대학 자유전공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "사회복지학과 (삼척캠퍼스)",
+      "group": "다",
+      "quota": 4
+    },
+    {
+      "unit": "사회복지학과 (원주캠퍼스)",
+      "group": "다",
+      "quota": 1
+    },
+    {
+      "unit": "사회학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "산림경영학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "산림바이오소재공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "산림자원학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "산림환경과학대학 자유전공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "산림환경보호학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "산업경영공학과 (원주캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "생명·환경융합학부 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "생명건강공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "생명과학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "생물의소재공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "생물자원과학부 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "생태조경디자인학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "생활조형디자인학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "소방방재학부 (삼척캠퍼스)",
+      "group": "다",
+      "quota": 6
+    },
+    {
+      "unit": "수산생명의학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "수의학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "수학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "수학교육과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "수학물리학부[수학전공/물리·에너지전공] (강릉캠퍼스)",
+      "group": "다",
+      "quota": 3
+    },
+    {
+      "unit": "스마트산업공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "스마트팜융합바이오시스템공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "스포츠과학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "식품생명공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "식품영양학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "식품영양학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "식품자원경제학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "심리학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "안경광학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "약학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 9
+    },
+    {
+      "unit": "에너지자원공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "역사교육과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "영상문화학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 10
+    },
+    {
+      "unit": "영어과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "영어교육과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 6
+    },
+    {
+      "unit": "영어영문학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "영어영문학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "원예학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "유아교육과 (삼척캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "유아교육과 (원주캠퍼스)",
+      "group": "다",
+      "quota": 3
+    },
+    {
+      "unit": "윤리교육과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "응급구조학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 3
+    },
+    {
+      "unit": "의생명공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "의생명과학대학 자유전공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "의생명시스템과학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 4
+    },
+    {
+      "unit": "의예과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 17
+    },
+    {
+      "unit": "인문대학 자유전공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "인문사회대학 자유전공학과 (삼척캠퍼스)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "일반사회교육과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "일본학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "일본학과 (삼척캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "일본학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "자연과학대학 자유전공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 3
+    },
+    {
+      "unit": "자유전공학부(인문계열) (삼척캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "자유전공학부(인문계열) (춘천캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "자유전공학부(자연계열) (삼척캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "자유전공학부(자연계열) (춘천캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "자치행정학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "작업치료학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "전기공학과 (삼척캠퍼스)",
+      "group": "다",
+      "quota": 3
+    },
+    {
+      "unit": "전기공학과 (원주캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "전기전자공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 21
+    },
+    {
+      "unit": "전자·반도체공학부[전자공학전공/반도체공학전공] (강릉캠퍼스)",
+      "group": "다",
+      "quota": 4
+    },
+    {
+      "unit": "전자공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 8
+    },
+    {
+      "unit": "정보통신공학과 (원주캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "정책학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "정치외교학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 5
+    },
+    {
+      "unit": "중어중문학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "지리교육과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "지역건설공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "지질·지구물리학부 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 7
+    },
+    {
+      "unit": "철학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "철학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "첨단AI공학과 (삼척캠퍼스)",
+      "group": "가",
+      "quota": 20
+    },
+    {
+      "unit": "체육교육과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 5
+    },
+    {
+      "unit": "치위생학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "치의예과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 16
+    },
+    {
+      "unit": "컴퓨터공학과 (원주캠퍼스)",
+      "group": "다",
+      "quota": 3
+    },
+    {
+      "unit": "컴퓨터공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 32
+    },
+    {
+      "unit": "토목공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "펄프제지공학과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "한문교육과 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 4
+    },
+    {
+      "unit": "해양융합과학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 5
+    },
+    {
+      "unit": "행정학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 7
+    },
+    {
+      "unit": "화공·생물공학부 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 13
+    },
+    {
+      "unit": "화학·생화학부 (춘천캠퍼스)",
+      "group": "나",
+      "quota": 12
+    },
+    {
+      "unit": "환경공학과 (춘천캠퍼스)",
+      "group": "가",
+      "quota": 6
+    },
+    {
+      "unit": "환경조경학과 (강릉캠퍼스)",
+      "group": "다",
+      "quota": 2
+    },
+    {
+      "unit": "회계학과 (강릉캠퍼스)",
+      "group": "나",
+      "quota": 2
+    },
+    {
+      "unit": "휴먼스포츠학과 (삼척캠퍼스)",
+      "group": "나",
+      "quota": 3
+    }
+  ]
+});
+
+// ---- 모집단위 정리 (원문 대조) ----
+// 총점을 계산하는 대학에서 규칙이 없는 캠퍼스·예체능 모집단위를 고르면 다른 식으로 계산되므로 목록에서 뺀다.
+const dropUnits = (name, pattern) => { COMPASS_UNITS[name] = COMPASS_UNITS[name].filter((u) => !pattern.test(u.unit)); };
+dropUnits('서울대학교', /^(공예과|동양화과|디자인과|서양화과|조소과|미술대학|성악과|작곡과|음악학과|음악대학|체육교육과)/);
+dropUnits('연세대학교', /\(미래\)|^(관현악과|교회음악과|성악과|작곡과|피아노과|음악대학|체육교육학과|스포츠응용산업학과|해당 모집단위)/);
+dropUnits('세종대학교', /^(창의소프트학부|체육학과|패션디자인학과|회화과|사이버국방학과|국방AI|우주항공시스템공학부\(항공시스템공학전공\))/);
+dropUnits('강원대학교', /\((원주|삼척)캠퍼스\)|^(?!치의예과).*\(강릉캠퍼스\)|^(미술학과|체육교육과|디자인학과|무용학과|음악학과|스포츠과학과) /);
+
+// 시행계획 모집단위표의 계열·유형을 자동 선택으로 연결한다. 적지 않은 모집단위는 사용자가 고른다.
+const YONSEI_TRACKS = {
+  type1: '국어국문학과 중어중문학과 영어영문학과 독어독문학과 불어불문학과 노어노문학과 사학과 철학과 문헌정보학과 심리학과 경영학과 신학과 정치외교학과 행정학과 사회복지학과 사회학과 문화인류학과 언론홍보영상학부 교육학부 진리자유학부(인문)',
+  type3: '상경계열 경제학부 응용통계학과 의류환경학과 식품영양학과 실내건축학과 아동·가족학과 통합디자인학과 언더우드학부(인문·사회) 융합인문사회과학부(HASS) 융합과학공학부(ISE) 간호학과',
+  'type2-medical': '의예과',
+};
+for (const u of COMPASS_UNITS['연세대학교']) {
+  const name = u.unit.replace(' (서울)', '');
+  u.track = Object.keys(YONSEI_TRACKS).find((t) => YONSEI_TRACKS[t].split(' ').includes(name)) || 'type2';
+  u.group = u.group.replace('군', '');
+}
+const SNU_HUMANITIES = /^(경영대학|경제학부|국어교육과|농경제사회학부|사회과학대학|사회교육과|사회학과|소비자아동학부|심리학과|역사교육과|역사학부|영어교육과|인문계열|인문대학|정치외교학부|지리교육과|지리학과)/;
+for (const u of COMPASS_UNITS['서울대학교']) {
+  if (/^(사범대학|생활과학대학|농업생명과학대학) 전체/.test(u.unit)) continue;
+  u.track = SNU_HUMANITIES.test(u.unit) ? 'humanities' : /^(학부대학|자유전공학부|간호대학|식품영양학과|의류학과)/.test(u.unit) ? 'integrated' : 'natural';
+}
