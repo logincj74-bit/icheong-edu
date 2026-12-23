@@ -1,6 +1,6 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, schoolGrade, typeName } from './susi-consult.js?v=compass16';
-import { departmentKeywords, sameDepartment } from './compass-consult.js?v=compass16';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, sameUnit, schoolGrade, typeName } from './susi-consult.js?v=compass17';
+import { departmentKeywords, resultSource, sameDepartment } from './compass-consult.js?v=compass17';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -252,6 +252,8 @@ export function buildSusiView(db, printResult) {
       if (top) result.append(top);
       for (const c of cards) result.append(universityCard(c.name, c.region, c.programs, c.results, grade, special.checked));
       for (const t of ['작년 컷은 대학이 발표한 70% 컷이에요. 최종등록자 가운데 위에서 70% 지점 학생의 내신이에요. 숫자가 작을수록 좋은 성적이고, 대학마다 내신 계산 방법이 달라요.', '종합전형은 내신보다 학생부 내용이 중요해요. 합격선만으로 판단하지 마세요.', "'원문 확인'은 수능최저 문장을 자동으로 판정하지 않은 전형이에요. 충족 여부는 원문을 읽고 판단하세요."]) result.append(el('p', `· ${t}`, 'source-note'));
+      const used = cards.flatMap((c) => (c.results || []).filter((r) => r.state === 'published' && r.round === 'susi' && c.programs.some((p) => sameUnit(r.unit, p.unit))));
+      if (used.length) result.append(el('p', resultSource(used), 'source-note'));
       const print = el('button', '상담 결과 출력'); print.type = 'button';
       print.addEventListener('click', () => printResult(result));
       result.append(print);

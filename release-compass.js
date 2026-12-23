@@ -2,11 +2,11 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass16';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass16';
-import { referencePosition } from './compass-reference.js?v=compass16';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, subjectGains } from './compass-consult.js?v=compass16';
-import { buildSusiView } from './release-susi.js?v=compass16';
+import { calculateCompass } from './compass-engine.js?v=compass17';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass17';
+import { referencePosition } from './compass-reference.js?v=compass17';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass17';
+import { buildSusiView } from './release-susi.js?v=compass17';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -135,7 +135,7 @@ function showReference(box, university, unit, found) {
   }
   const wrap = el('div', null, 'data-table-wrap');
   wrap.append(table);
-  box.append(wrap);
+  box.append(wrap, el('p', resultSource(found.rows), 'source-note'));
 }
 
 // 과목별로 오르는 점수. 큰 순서대로 보여 준다.
@@ -333,7 +333,10 @@ export function buildCompassView(db) {
       const wanted = PERCENTILE_UNIVERSITIES.filter((u) => programs.some((p) => p.university === u));
       const settled = await Promise.allSettled(wanted.map(loadPercentiles));
       const missed = wanted.filter((_, i) => settled[i].status === 'rejected');
-      showCompare(box, compareDepartments(programs, settled.flatMap((x) => x.value || []), keywords, mine), label, mine, missed);
+      const rows = settled.flatMap((x) => x.value || []);
+      showCompare(box, compareDepartments(programs, rows, keywords, mine), label, mine, missed);
+      const used = rows.filter((r) => r.state === 'published' && sameDepartment(r.unit, keywords) && publishedPercentile(r));
+      if (used.length) box.append(el('p', resultSource(used), 'source-note'));
     } catch { box.replaceChildren(el('p', '다른 대학 자료를 불러오지 못했어요. 다시 계산해 주세요.', 'empty-state')); }
   }
 
