@@ -217,8 +217,32 @@ async function refresh(){
     el('examList').append(li);
   }
 }
-el('loginForm').onsubmit=e=>{e.preventDefault();return guarded(async()=>{const r=await db.auth.signInWithPassword({email:el('email').value,password:el('pw').value});msg(r.error?r.error.message:'로그인 완료');if(!r.error){el('pw').value='';window.EduDrafts?.saved(el('loginForm'));await refresh();}});};
-el('signup').onclick=()=>guarded(async()=>{if(!el('loginForm').reportValidity())return;const r=await db.auth.signUp({email:el('email').value,password:el('pw').value,options:{emailRedirectTo:redirect}});msg(r.error?r.error.message:'가입 요청 완료. '+(native?nativeMailHint:'이메일 인증이 필요한 경우 확인 메일을 열어주세요.'));if(!r.error){el('pw').value='';window.EduDrafts?.saved(el('loginForm'));await refresh();}});
+// 회원가입: '회원가입'을 누르면 비밀번호 확인 칸이 열리고, 두 비밀번호가 같을 때만 가입을 요청한다.
+let signupMode=false;
+const signupGuide='비밀번호는 8자 이상이에요. 같은 비밀번호를 한 번 더 입력해 주세요.';
+function showSignupMatch(){
+  const first=el('pw').value,second=el('signupPw2').value,same=first===second,note=el('signupMatch');
+  note.textContent=!second?signupGuide:same?'비밀번호가 일치해요.':'비밀번호가 서로 달라요. 다시 확인해 주세요.';
+  note.dataset.state=!second?'':same?'ok':'error';
+  return !!second&&same;
+}
+function setSignupMode(on){
+  signupMode=on;
+  el('signupConfirm').hidden=!on;
+  el('signupPw2').disabled=!on;
+  el('signupPw2').value='';
+  el('pw').autocomplete=on?'new-password':'current-password';
+  el('loginSubmit').textContent=on?'가입하기':'로그인';
+  el('signup').textContent=on?'로그인으로 돌아가기':'회원가입';
+  el('forgot').hidden=on;
+  showSignupMatch();
+  if(!el('email').value&&!el('pw').value)window.EduDrafts?.saved(el('loginForm'));
+}
+el('pw').addEventListener('input',showSignupMatch);
+el('signupPw2').addEventListener('input',showSignupMatch);
+el('loginForm').onsubmit=e=>{e.preventDefault();if(signupMode)return requestSignup();return guarded(async()=>{const r=await db.auth.signInWithPassword({email:el('email').value,password:el('pw').value});msg(r.error?r.error.message:'로그인 완료');if(!r.error){el('pw').value='';window.EduDrafts?.saved(el('loginForm'));await refresh();}});};
+el('signup').onclick=()=>{setSignupMode(!signupMode);if(signupMode)el(!el('email').value?'email':!el('pw').value?'pw':'signupPw2').focus();};
+const requestSignup=()=>guarded(async()=>{if(!el('loginForm').reportValidity())return;if(!showSignupMatch()){el('signupPw2').focus();return;}const r=await db.auth.signUp({email:el('email').value,password:el('pw').value,options:{emailRedirectTo:redirect}});msg(r.error?r.error.message:'가입 요청 완료. '+(native?nativeMailHint:'이메일 인증이 필요한 경우 확인 메일을 열어주세요.'));if(!r.error){el('pw').value='';setSignupMode(false);window.EduDrafts?.saved(el('loginForm'));await refresh();}});
 // 자동 로그인(SSO)으로 들어온 원장: 이 기기 묶음(이청닷컴·Edu·Trip 관리자)만 함께 로그아웃. 학생·학부모 로그아웃은 그대로.
 el('logout').onclick=async()=>{const {data:{session}}=await db.auth.getSession();if(session&&window.IcheongSso&&localStorage.getItem('icheong-sso-edu')===session.user.id){localStorage.removeItem('icheong-sso-edu');const s=await window.IcheongSso.logoutDevice(db);msg(s.central==='failed'||s.trip==='failed'?'이 기기에서 로그아웃했어요. 일부 서비스의 로그아웃 확인이 끝나지 않았어요. 이청닷컴 계정 설정에서 다시 시도해 주세요.':'이 기기의 이청닷컴·이청 Edu·이청 Trip 관리자 로그인이 끝났어요.');await refresh();return;}const r=await db.auth.signOut(native?{scope:'local'}:undefined);msg(r.error?r.error.message:'로그아웃 완료');await refresh();};
 el('examForm').onsubmit=async event=>{
