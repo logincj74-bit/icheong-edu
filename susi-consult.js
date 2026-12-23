@@ -210,7 +210,7 @@ const PAIRS = [/^(의예|의학|의과대학)/, /^(치의예|치의학)/, /^(한
 const unitKey = (unit) => {
   const text = String(unit || '').replace(/\(.*?\)/g, '').replace(/\s/g, '');
   const pair = PAIRS.findIndex((re) => re.test(text));
-  return pair >= 0 ? `#${pair}` : text.replace(/(학과|학부|전공|과|부)$/, '');
+  return pair >= 0 ? `#${pair}` : text.replace(/^약학대학.*$/, '약학과').replace(/(학과|학부|전공|과|부)$/, '');
 };
 export const sameUnit = (a, b) => unitKey(a) === unitKey(b);
 
