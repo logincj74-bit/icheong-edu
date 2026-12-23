@@ -358,7 +358,8 @@ const SRC = {
   kangwon: { title: '2028학년도 강원대학교 대학입학전형 시행계획 공고', url: 'https://admission.kangwon.ac.kr/admission/bbs/1147/detail.do?pstSn=1873', pages: '춘천 본문 33쪽·강릉 본문 26쪽', announcedOn: '2026-04-30', checkedOn: '2026-12-23' },
 };
 const tbl = (arr) => Object.fromEntries(arr.map((v, i) => [i + 1, v]));
-const SNU_ENG = tbl([0, -0.5, -2, -4, -6, -8, -10, -12, -14]);
+// 원문: '영역별 반영 비율과 감점 기준을 적용하여 산출한 백분위 합산 점수×(60/300)' → 감점에도 60/300이 곱해진다.
+const SNU_ENG = tbl([0, -0.1, -0.4, -0.8, -1.2, -1.6, -2, -2.4, -2.8]);
 const snuRule = (track, label, so, sc) => p5('서울대학교', `snu-2028-${track}`, track, label, SRC.snu, {
   englishGradeTable: SNU_ENG,
   pointAreas: [pct('korean', 20), pct('math', 24),
@@ -366,20 +367,24 @@ const snuRule = (track, label, so, sc) => p5('서울대학교', `snu-2028-${trac
     { area: 'inquiryScience', maxPoints: sc, metric: 'percentile', inquiry: { mode: 'top', topCount: 1, requiredCount: 1, allowedTypes: ['science'] } }, engDed()],
   scale: { base: 0, multiplier: 1, label: '수능 60점 기준 (교과역량 40점 미반영)' },
   excludedNotes: ['교과역량평가 40점은 반영하지 않았어요. 수능 부분만이에요.'],
-  notes: ['백분위 반영비율 합 300 기준 ×(60/300), 영어 등급 감점. 1단계 등급 환산은 반영하지 않았어요.', '반올림·영어 감점 적용 위치는 원문에 없어요.'],
+  notes: ['백분위 반영비율 합 300 기준 ×(60/300), 영어 등급 감점(0~14점)도 같은 비율로 줄여 반영. 1단계 등급 환산은 반영하지 않았어요.', '반올림은 원문에 없어요.'],
 });
 COMPASS_RULES.push(
   snuRule('humanities', '인문·사회·경영 등', 10, 6),
   snuRule('natural', '자연·공과·약학·치의학 등', 6, 10),
-  snuRule('integrated', '학부대학·간호·식품영양·의류·체육교육과', 8, 8),
-  // 연세대 서울: 표준점수 직접 반영 (국어 300=표준점수×3/2 등)
-  ...[['type1', '서울 유형Ⅰ', 300, 200, 200, 100], ['type2', '서울 유형Ⅱ', 200, 300, 100, 200]].map(([track, label, k, m, so, sc]) =>
+  snuRule('integrated', '학부대학·간호·식품영양·의류', 8, 8),
+  // 연세대 서울: 표준점수 직접 반영 (국어 300=표준점수×3/2 등). 의예과·유형Ⅲ은 총점을 다시 환산한다.
+  ...[['type1', '서울 유형Ⅰ', 300, 200, 200, 100, 1, 900, 100], ['type2', '서울 유형Ⅱ (의예과 제외)', 200, 300, 100, 200, 1, 900, 100],
+    ['type2-medical', '서울 유형Ⅱ 의예과', 200, 300, 100, 200, 850 / 900, 850, 0],
+    ['type3', '서울 유형Ⅲ (상경·국제·생활과학·간호)', 200, 200, 100, 100, 900 / 700, 900, 100]].map(([track, label, k, m, so, sc, multiplier, full, doc]) =>
     p5('연세대학교', `yonsei-2028-${track}`, track, label, SRC.yonsei, {
       englishGradeTable: tbl([100, 95, 87.5, 75, 60, 40, 25, 12.5, 5]),
+      historyBonusTable: tbl([0, 0, 0, 0, -0.2, -0.4, -0.6, -0.8, -1]),
       pointAreas: [stdDiv('korean', k, 200), stdDiv('math', m, 200), engPts(100), inqStdDiv(so, 100, 'social'), inqStdDiv(sc, 100, 'science')],
-      scale: { base: 0, multiplier: 1, label: '수능 900점 기준 (서류평가 100점·한국사 감점 미반영)' },
-      excludedNotes: ['서류평가 100점과 한국사 감점(5등급부터 0.2~1.0점, 등급별 값 미확인)은 반영하지 않았어요.'],
-      notes: ['국어·수학·탐구 표준점수, 영어 등급점수. 반올림은 원문에 없어요.'],
+      scale: { base: 0, multiplier, label: `수능 ${full}점 기준 (${doc ? '서류평가 100점' : '서류·면접평가'} 미반영)` },
+      excludedNotes: [doc ? '서류평가 100점은 반영하지 않았어요.' : '의예과 서류·면접평가는 반영하지 않았어요.'],
+      notes: ['국어·수학·탐구 표준점수, 영어 등급점수, 한국사 5등급부터 감점. 반올림은 원문에 없어요.',
+        ...(multiplier === 1 ? [] : ['영역 합계를 원문 비율로 다시 환산했어요. 한국사 감점은 환산 뒤에 뺐고, 순서는 원문에 없어요.'])],
     })),
   // 고려대 서울: 산출식 미확인 보류
   ...[['natural', '서울 자연계열', 200, 240, 200], ['humanities', '서울 인문·체능계열', 200, 200, 160]].map(([track, label, k, m, iq]) =>
@@ -8802,3 +8807,28 @@ Object.assign(COMPASS_UNITS, {
     }
   ]
 });
+
+// ---- 모집단위 정리 (원문 대조) ----
+// 총점을 계산하는 대학에서 규칙이 없는 캠퍼스·예체능 모집단위를 고르면 다른 식으로 계산되므로 목록에서 뺀다.
+const dropUnits = (name, pattern) => { COMPASS_UNITS[name] = COMPASS_UNITS[name].filter((u) => !pattern.test(u.unit)); };
+dropUnits('서울대학교', /^(공예과|동양화과|디자인과|서양화과|조소과|미술대학|성악과|작곡과|음악학과|음악대학|체육교육과)/);
+dropUnits('연세대학교', /\(미래\)|^(관현악과|교회음악과|성악과|작곡과|피아노과|음악대학|체육교육학과|스포츠응용산업학과|해당 모집단위)/);
+dropUnits('세종대학교', /^(창의소프트학부|체육학과|패션디자인학과|회화과|사이버국방학과|국방AI|우주항공시스템공학부\(항공시스템공학전공\))/);
+dropUnits('강원대학교', /\((원주|삼척)캠퍼스\)|^(?!치의예과).*\(강릉캠퍼스\)|^(미술학과|체육교육과|디자인학과|무용학과|음악학과|스포츠과학과) /);
+
+// 시행계획 모집단위표의 계열·유형을 자동 선택으로 연결한다. 적지 않은 모집단위는 사용자가 고른다.
+const YONSEI_TRACKS = {
+  type1: '국어국문학과 중어중문학과 영어영문학과 독어독문학과 불어불문학과 노어노문학과 사학과 철학과 문헌정보학과 심리학과 경영학과 신학과 정치외교학과 행정학과 사회복지학과 사회학과 문화인류학과 언론홍보영상학부 교육학부 진리자유학부(인문)',
+  type3: '상경계열 경제학부 응용통계학과 의류환경학과 식품영양학과 실내건축학과 아동·가족학과 통합디자인학과 언더우드학부(인문·사회) 융합인문사회과학부(HASS) 융합과학공학부(ISE) 간호학과',
+  'type2-medical': '의예과',
+};
+for (const u of COMPASS_UNITS['연세대학교']) {
+  const name = u.unit.replace(' (서울)', '');
+  u.track = Object.keys(YONSEI_TRACKS).find((t) => YONSEI_TRACKS[t].split(' ').includes(name)) || 'type2';
+  u.group = u.group.replace('군', '');
+}
+const SNU_HUMANITIES = /^(경영대학|경제학부|국어교육과|농경제사회학부|사회과학대학|사회교육과|사회학과|소비자아동학부|심리학과|역사교육과|역사학부|영어교육과|인문계열|인문대학|정치외교학부|지리교육과|지리학과)/;
+for (const u of COMPASS_UNITS['서울대학교']) {
+  if (/^(사범대학|생활과학대학|농업생명과학대학) 전체/.test(u.unit)) continue;
+  u.track = SNU_HUMANITIES.test(u.unit) ? 'humanities' : /^(학부대학|자유전공학부|간호대학|식품영양학과|의류학과)/.test(u.unit) ? 'integrated' : 'natural';
+}
