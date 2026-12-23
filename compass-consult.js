@@ -1,6 +1,6 @@
 // 합격나침반 상담 보조 (순수 함수). 과목별로 오르는 점수, 같은 학과의 군별 모집·작년 백분위를 정리한다.
 // 백분위는 대학이 공개한 값만 쓴다. 합격 확률이나 판정은 만들지 않는다.
-import { calculateCompass } from './compass-engine.js?v=compass16';
+import { calculateCompass } from './compass-engine.js?v=compass17';
 
 // 정시 백분위를 공개해 원문 대조까지 끝난 대학. 새 대학을 게시하면 여기에 더한다.
 // 목포대·대전대(원문 값이 1)와 상지대(반영 영역 2개라 과목별 컷이 맞지 않음)는 비교에 쓸 수 없어 넣지 않는다.
@@ -120,4 +120,16 @@ export function compareDepartments(programs, results, keywords, mine) {
       closed: list.filter((r) => !r.cut).sort((a, b) => a.university.localeCompare(b.university, 'ko')),
     };
   }).filter((g) => g.open.length || g.closed.length);
+}
+
+// 화면과 출력물에 쓴 작년 입결의 출처. 어디가 자료는 한국대학교육협의회를 반드시 밝혀야 한다.
+export function resultSource(rows) {
+  const portal = new Set(); const own = new Set();
+  for (const r of rows || []) {
+    if (!r?.university) continue;
+    (/^https:\/\/(www\.)?adiga\.kr\//.test(r.source_url || '') ? portal : own).add(r.university.replace(/학교(?=$|\()/, ''));
+  }
+  const names = (set) => [...set].sort((a, b) => a.localeCompare(b, 'ko')).join(', ');
+  const parts = [portal.size && `한국대학교육협의회 대입정보포털 어디가(${names(portal)})`, own.size && `각 대학 발표 자료(${names(own)})`].filter(Boolean);
+  return parts.length ? `작년 입결 출처: ${parts.join(' · ')}` : '';
 }

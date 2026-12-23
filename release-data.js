@@ -244,7 +244,7 @@ export function setupAdmissions(db,savers){
 
  // 결과는 대학 상세 하나에 한 번만 불러온다(학과 카드·입결 표 공용).
  const resCache=new Map();
- function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp49');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
+ function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp50');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
  // 충원율: 앱이 화면에서 계산(DB에는 넣지 않음). 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원).
  // 대학이 '충원합격 순위·후보 순위'로 발표한 경우 순위를 인원으로 본 근사값(≈).
  const FILL_NOTE='충원율 = 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원), 앱이 계산한 값이에요. ≈ 표시는 대학이 충원을 순위로 발표해 순위를 인원으로 본 근사값이에요.';
@@ -280,7 +280,7 @@ export function setupAdmissions(db,savers){
    else{const t=node('table');const tr=node('tr');for(const h of ['학년도','구분','전형','모집','경쟁률','합격선','충원','충원율','수시이월'])tr.append(node('th',h));t.append(tr);
     for(const x of list){const r=node('tr');for(const c of resultCells(x,unit))r.append(node('td',c||'—'));t.append(r);}box.append(t);
     const basis=[...new Set(list.map(x=>x.score_basis).filter(Boolean))].join(' / ');if(basis)box.append(node('p','합격선 기준: '+basis));box.append(node('p',CUT_NOTE+' '+FILL_NOTE+' — 표시는 대학이 공개하지 않은 값이에요.'));
-    const srcs=[...new Set(list.map(x=>x.source_url).filter(u=>/^https:\/\//.test(u||'')))];for(const u of srcs)box.append(node('p','입결 출처: '+u));}
+    const srcs=[...new Set(list.map(x=>x.source_url).filter(u=>/^https:\/\//.test(u||'')))];for(const u of srcs)box.append(node('p','입결 출처: '+(/^https:\/\/(www\.)?adiga\.kr\//.test(u)?'한국대학교육협의회 대입정보포털 어디가 ':'')+u));}
    box.append(node('p',`이청 Edu · ${location.origin}${location.pathname}`));return box;}
   pBtn.onclick=()=>{if(!last)return;const box=printable();box.id='unitPrint';document.getElementById('unitPrint')?.remove();document.body.append(box);document.body.classList.add('unit-printing');addEventListener('afterprint',()=>{document.body.classList.remove('unit-printing');box.remove();},{once:true});window.print();};
   dBtn.onclick=()=>{if(!last)return;try{const blob=coachingPdf(printable()),url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download=`이청Edu-${uname}-${last.unit}`.replace(/[^가-힣A-Za-z0-9-]+/g,'')+'.pdf';a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);pNote.textContent='PDF를 만들었어요. 아이폰에서는 공유 메뉴에서 파일에 저장할 수 있어요.';}catch{pNote.textContent='PDF를 만들지 못했어요. 인쇄에서 PDF로 저장을 이용해 주세요.';}};
@@ -331,7 +331,7 @@ export function setupAdmissions(db,savers){
     for(const x of part){const r=node('tr');const cells=round==='jeongsi'?[x.unit,x.program_name,resultGroup[x.csat_group]||'',v(x.quota),v(x.carryover),v(x.final_quota),v(x.competition_rate),v(x.final_cut_50),cutCell(x),v(x.extra_admits),fillRate(x)]:[x.unit,x.program_name,v(x.quota),v(x.competition_rate),v(x.final_cut_50),cutCell(x),v(x.extra_admits),fillRate(x)];
      for(const c of cells)r.append(node('td',c));bd.append(r);}
     tb.append(bd);wrap.append(tb);out.append(wrap);
-    const srcs=new Map(part.filter(x=>x.source_url).map(x=>[x.source_url,x.source_title]));const p=node('p',undefined,'detail-links');for(const [u,tt] of srcs)source(p,u,tt||'공식 출처');if(p.children.length)out.append(p);}
+    const srcs=new Map(part.filter(x=>x.source_url).map(x=>[x.source_url,x.source_title]));const p=node('p',undefined,'detail-links');for(const [u,tt] of srcs)source(p,u,(tt||'공식 출처').replace('(대입정보포털','(한국대학교육협의회 대입정보포털'));if(p.children.length)out.append(p);}
    out.append(node('p','충원 순위: 마지막 충원 합격자의 예비 번호(대학 발표값). 이월: 수시에서 정시로 넘어온 인원.','source-note'));};
   ysel.onchange=rsel.onchange=draw;q.oninput=draw;draw();}
  // 학교 단위 변경사항(시행계획 '주요 변경사항' 표). 값이 없으면 '미확인'·'원문 표기 없음'(추정 금지).

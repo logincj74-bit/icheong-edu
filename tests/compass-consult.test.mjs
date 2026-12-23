@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COMPASS_RULES } from '../compass-rules.js';
-import { compareDepartments, departmentKeywords, myPercentile, publishedPercentile, sameDepartment, subjectGains } from '../compass-consult.js';
+import { compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from '../compass-consult.js';
 
 // 점수와 입결은 모두 가상 값이다.
 const scores = {
@@ -78,4 +78,11 @@ test('원문이 1로 적어 둔 백분위는 쓰지 않는다', () => {
 test('초등교육과와 초등교육학과는 같은 학과로 찾는다', () => {
   for (const unit of ['초등교육과', '초등교육학과']) for (const other of ['초등교육과', '초등교육학과']) assert.ok(sameDepartment(other, departmentKeywords(unit)), `${unit} ${other}`);
   assert.ok(!sameDepartment('유아교육과', departmentKeywords('초등교육과')));
+});
+
+test('작년 입결의 출처를 어디가와 대학 자료로 나누어 밝힌다', () => {
+  const portal = 'https://www.adiga.kr/uct/acd/ade/criteriaAndResultPopup.do?searchSyr=2027';
+  const rows = [result('나나대학교', { source_url: portal }), result('가가대학교', { source_url: portal }), result('가가대학교', { source_url: portal }), result('다다대학교', { source_url: 'https://ipsi.example.ac.kr/a?ref=adiga.kr' })];
+  assert.equal(resultSource(rows), '작년 입결 출처: 한국대학교육협의회 대입정보포털 어디가(가가대, 나나대) · 각 대학 발표 자료(다다대)');
+  assert.equal(resultSource([]), '');
 });
