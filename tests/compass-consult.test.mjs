@@ -68,3 +68,14 @@ test('캠퍼스가 다른 대학의 작년 백분위는 섞지 않고, 특별전
   const [group] = compareDepartments([program('죽전캠퍼스'), program('천안캠퍼스')], [result('죽전캠퍼스', '수능(일반학생)', 80.5), result('천안캠퍼스', '수능(일반학생)', 60.5), result('천안캠퍼스', '수능(특성화고교졸업자)', 40.5)], ['경영'], null);
   assert.deepEqual(group.open.map((r) => [r.campus, r.cut.low, r.cut.high]), [['', 80.5, 80.5], ['천안', 60.5, 60.5]]);
 });
+
+test('원문이 1로 적어 둔 백분위는 쓰지 않는다', () => {
+  assert.equal(publishedPercentile({ note: '백분위 평균 50% 1.0 · 70% 1.0' }), null);
+  assert.equal(publishedPercentile({ note: '백분위 평균 50% 9.0 · 70% 1.0' }), null);
+  assert.equal(publishedPercentile({ note: '백분위 평균 50% 5.0 · 70% 4.7' }).value, 4.7);
+});
+
+test('초등교육과와 초등교육학과는 같은 학과로 찾는다', () => {
+  for (const unit of ['초등교육과', '초등교육학과']) for (const other of ['초등교육과', '초등교육학과']) assert.ok(sameDepartment(other, departmentKeywords(unit)), `${unit} ${other}`);
+  assert.ok(!sameDepartment('유아교육과', departmentKeywords('초등교육과')));
+});

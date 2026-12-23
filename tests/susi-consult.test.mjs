@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, schoolGrade } from '../susi-consult.js';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, sameUnit, schoolGrade } from '../susi-consult.js';
 
 const G = { korean: 1, math: 1, english: 1, social: 1, science: 2, history: null };
 const status = (text, grades = G) => judgeMinimum(text, grades).status;
@@ -137,4 +137,10 @@ test('9등급제는 차이를, 5등급제는 범위와의 관계만 말한다', 
   assert.equal(compareCut(range, 1.65).text, '범위에 걸침 (판단 어려움)');
   assert.equal(compareCut(range, 2.6).text, '범위 전체가 안쪽');
   assert.equal(compareCut(range, 1.2).text, '범위 전체가 바깥쪽');
+});
+
+test('약학대학으로 모집하던 이름을 약학과와 잇는다', () => {
+  for (const u of ['약학대학', '약학대학(약학과)', '약학과(6년제)', '약학부']) assert.ok(sameUnit(u, '약학과'), u);
+  for (const u of ['제약학과', '한약학과', '첨단융합신약학과']) assert.ok(!sameUnit(u, '약학과'), u);
+  assert.ok(sameUnit('초등교육학과', '초등교육과'));
 });
