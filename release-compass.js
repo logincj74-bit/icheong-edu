@@ -2,9 +2,10 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass9';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass9';
-import { referencePosition } from './compass-reference.js?v=compass9';
+import { calculateCompass } from './compass-engine.js?v=compass10';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass10';
+import { referencePosition } from './compass-reference.js?v=compass10';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, subjectGains } from './compass-consult.js?v=compass10';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -64,7 +65,7 @@ export function setupCompass(db, parent, adminPanel) {
     if (welcome) {
       const card = banner('a', 'home-compass');
       card.href = '#compass';
-      card.querySelector('.compass-words').append(el('b', '내 점수로 확인하기 →'), el('em', '원장 시험 중 · 9개 대학 (전남대·충남대는 계산 보류)'));
+      card.querySelector('.compass-words').append(el('b', '내 점수로 확인하기 →'), el('em', `원장 시험 중 · ${Object.keys(COMPASS_UNITS).length}개 대학 (일부는 계산 보류)`));
       welcome.before(card);
     }
     addCompassTab();
@@ -134,6 +135,51 @@ function showReference(box, university, unit, found) {
   const wrap = el('div', null, 'data-table-wrap');
   wrap.append(table);
   box.append(wrap);
+}
+
+// 과목별로 오르는 점수. 큰 순서대로 보여 준다.
+function showGains(gains) {
+  const box = el('div', null, 'compass-gains');
+  box.append(el('h4', '점수를 올리는 순서'));
+  const list = el('ol');
+  for (const g of gains) {
+    const li = el('li');
+    li.append(el('span', g.label), el('strong', `+${fmt(g.gain)}점`));
+    list.append(li);
+  }
+  box.append(list, el('p', '다른 과목은 그대로 두고 그 과목만 올렸을 때 이 학과의 환산점수가 오르는 정도예요.', 'source-note'));
+  return box;
+}
+
+// 같은 학과를 뽑는 대학을 군별로 비교한다.
+function showCompare(box, groups, keyword, mine, missed) {
+  box.replaceChildren(el('h4', `군별 '${keyword}' 모집 대학 비교`));
+  if (!groups.length) { box.append(el('p', '2028학년도 정시에서 같은 이름의 학과를 찾지 못했어요.', 'empty-state')); return; }
+  box.append(el('p', `내 백분위 평균 ${fmt(mine)} (국어·수학·탐구 2과목 평균)`));
+  const signed = (v) => `${v > 0 ? '+' : ''}${fmt(v)}`;
+  const range = (a, b, f) => (a === b ? f(a) : `${f(a)} ~ ${f(b)}`);
+  const seats = (r) => (r.regional ? (r.quota ? `${r.quota}명 + 지역 ${r.regional}명` : `지역 ${r.regional}명`) : `${r.quota}명`);
+  const name = (r) => r.university.replace(/학교$/, '') + (r.campus ? ` ${r.campus}` : '');
+  for (const g of groups) {
+    box.append(el('h5', `${g.group}군`));
+    if (g.open.length) {
+      const table = el('table', null, 'data-table');
+      const head = el('tr');
+      for (const t of ['대학', '2028 모집', `${PERCENTILE_YEAR} 백분위`, '내 차이']) head.append(el('th', t));
+      table.append(head);
+      for (const r of g.open) {
+        const tr = el('tr');
+        for (const t of [name(r), seats(r), range(r.cut.low, r.cut.high, fmt) + (r.cut.kind === '평균' ? ' (평균)' : ''), range(r.diff[0], r.diff[1], signed)]) tr.append(el('td', t));
+        table.append(tr);
+      }
+      const wrap = el('div', null, 'data-table-wrap');
+      wrap.append(table);
+      box.append(wrap);
+    }
+    if (g.closed.length) box.append(el('p', `작년 백분위 자료 없음: ${g.closed.map((r) => `${name(r)} ${seats(r)}`).join(', ')}`, 'source-note'));
+  }
+  if (missed.length) box.append(el('p', `불러오지 못한 대학: ${missed.join(', ')}. 다시 계산해 주세요.`, 'compass-warn'));
+  box.append(el('p', "백분위는 최종등록자 또는 입학자의 70% 컷이고, '(평균)'은 대학이 발표한 평균이에요. 지역인재와 기회균형 전형의 작년 성적은 뺐어요. 대학마다 평균 내는 방법이 달라요. 2028학년도는 수능이 바뀌므로 대략적인 위치로만 보세요. 합격 확률이 아니에요.", 'source-note'));
 }
 
 // 상담 결과 출력. 학생 이름은 앱에 입력·저장하지 않고 인쇄물에 손으로 적는다.
@@ -238,6 +284,46 @@ export function buildCompassView(db) {
     return resultCache.get(university);
   }
 
+  const programCache = new Map();
+  function loadPrograms(keyword) {
+    if (!programCache.has(keyword)) {
+      programCache.set(keyword, (async () => {
+        const all = [];
+        for (let offset = 0; offset < 500; offset += 50) {
+          const res = await db.rpc('edu_public_list_programs', { p_filter: { admission_year: 2028, round: 'jeongsi', query: keyword }, p_limit: 50, p_offset: offset });
+          if (res.error) throw res.error;
+          all.push(...(res.data?.records || []));
+          if (!res.data?.has_more) break;
+        }
+        return all;
+      })().catch((error) => { programCache.delete(keyword); throw error; }));
+    }
+    return programCache.get(keyword);
+  }
+  const percentileCache = new Map();
+  function loadPercentiles(university) {
+    if (!percentileCache.has(university)) {
+      percentileCache.set(university, Promise.resolve(db.rpc('edu_member_list_results', { p_university: university, p_year: PERCENTILE_YEAR }))
+        .then((res) => { if (res.error) throw res.error; return (res.data || []).filter((r) => r.round === 'jeongsi'); })
+        .catch((error) => { percentileCache.delete(university); throw error; }));
+    }
+    return percentileCache.get(university);
+  }
+  async function compare(box, unit, scores) {
+    const keywords = departmentKeywords(unit);
+    const label = keywords.join('·');
+    const mine = myPercentile(scores);
+    box.replaceChildren(el('p', '같은 학과의 다른 대학을 불러오는 중…', 'source-note'));
+    try {
+      const found = (await Promise.all(keywords.map(loadPrograms))).flat();
+      const programs = [...new Map(found.map((p) => [p.id, p])).values()];
+      const wanted = PERCENTILE_UNIVERSITIES.filter((u) => programs.some((p) => p.university === u));
+      const settled = await Promise.allSettled(wanted.map(loadPercentiles));
+      const missed = wanted.filter((_, i) => settled[i].status === 'rejected');
+      showCompare(box, compareDepartments(programs, settled.flatMap((x) => x.value || []), keywords, mine), label, mine, missed);
+    } catch { box.replaceChildren(el('p', '다른 대학 자료를 불러오지 못했어요. 다시 계산해 주세요.', 'empty-state')); }
+  }
+
   function fillUnits() {
     const q = unitSearch.value.trim();
     const units = COMPASS_UNITS[univSelect.value].filter((u) => !q || u.unit.includes(q));
@@ -291,10 +377,14 @@ export function buildCompassView(db) {
       result.append(el('p', '계산 보류: ' + r.reasons.join(' '), 'empty-state'));
     }
     if (r.status === 'ok' || r.components.length) {
-      if (r.status === 'ok') result.append(el('p', `${r.partial ? '부분 환산 결과' : '환산 결과'} ${fmt(r.total)}점 — ${r.scaleLabel}`));
+      if (r.status === 'ok') {
+        result.append(el('p', `${r.partial ? '부분 환산 결과' : '환산 결과'} ${fmt(r.total)}점`, 'compass-total'), el('p', r.scaleLabel, 'source-note'));
+        const base = rule.scale?.base || 0;
+        if (base > 0) result.append(el('p', `모두에게 주는 기본점수 ${fmt(base)}점을 빼면 ${fmt(r.total - base)}점이에요.`));
+      }
       const table = el('table', null, 'data-table');
       const head = el('tr');
-      for (const t of ['영역', '입력', '환산값', '반영비율', '반영점수']) head.append(el('th', t));
+      for (const t of ['영역', '입력', '환산', '비율', '점수']) head.append(el('th', t));
       table.append(head);
       for (const c of r.components) {
         const tr = el('tr');
@@ -310,19 +400,23 @@ export function buildCompassView(db) {
       wrap.append(table);
       result.append(wrap);
     }
+    const gains = subjectGains(scores, rule);
+    if (gains.length) result.append(showGains(gains));
     const reference = el('div', null, 'compass-reference');
     reference.append(el('p', '지난 입결을 불러오는 중…', 'source-note'));
-    result.append(reference);
+    const compareBox = el('div', null, 'compass-reference compass-compare');
+    result.append(reference, compareBox);
     const university = rule.university;
     const unit = unitSelect.value;
     const print = el('button', '상담 결과 출력');
     print.type = 'button';
     print.disabled = true;
     print.addEventListener('click', () => printResult(result));
-    loadResults(university)
+    const compared = compare(compareBox, unit, scores);
+    const referred = loadResults(university)
       .then((rows) => showReference(reference, university, unit, referencePosition(rows, university, unit, r)))
-      .catch(() => reference.replaceChildren(el('p', '지난 입결을 불러오지 못했어요. 다시 계산해 주세요.', 'empty-state')))
-      .finally(() => { print.disabled = false; });
+      .catch(() => reference.replaceChildren(el('p', '지난 입결을 불러오지 못했어요. 다시 계산해 주세요.', 'empty-state')));
+    Promise.allSettled([referred, compared]).then(() => { print.disabled = false; });
     for (const note of new Set(rule.notes || [])) result.append(el('p', '· ' + note, 'source-note'));
     const src = el('p', null, 'source-note');
     src.append(document.createTextNode(`근거: ${rule.source.title} ${rule.source.pages} (확인일 ${rule.source.checkedOn}) `));

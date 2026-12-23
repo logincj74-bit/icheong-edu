@@ -167,7 +167,7 @@ export function calculateCompass(scores, rule) {
     const g = s.history?.grade;
     if (!isGrade(g)) reasons.push('한국사 등급(1~9)이 필요합니다. (필수 응시·가산/감점)');
     else if (rule.historyBonusTable[g] == null) reasons.push('한국사 가산/감점 표에 해당 등급이 없습니다.');
-    else bonuses.push({ label: `한국사 ${g}등급 ${rule.historyBonusTable[g] < 0 ? '감점' : '가산점'}`, points: rule.historyBonusTable[g] });
+    else bonuses.push({ label: `한국사 ${g}등급${rule.historyBonusTable[g] < 0 ? ' 감점' : rule.historyBonusTable[g] > 0 ? ' 가산점' : ''}`, points: rule.historyBonusTable[g] });
   }
 
   if (reasons.length) return { status: 'hold', reasons, components, bonuses, total: null };
