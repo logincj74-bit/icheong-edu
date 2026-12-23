@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, regionKind, schoolGrade } from '../susi-consult.js';
+
+const G = { korean: 1, math: 1, english: 1, social: 1, science: 2, history: null };
+const status = (text, grades = G) => judgeMinimum(text, grades).status;
+
+test('9등급제는 그대로, 5등급제는 가능한 범위로 바꾼다', () => {
+  assert.deepEqual(schoolGrade({ system: 9, average: 1.3 }), { low: 1.3, high: 1.3, exact: true });
+  assert.deepEqual(schoolGrade({ system: 5, average: 1.3 }), { low: 1.3, high: 2.6, exact: false });
+  assert.deepEqual(schoolGrade({ system: 5, average: 1 }), { low: 1, high: 2, exact: false });
+  assert.deepEqual(schoolGrade({ system: 5, average: 5 }), { low: 8, high: 9, exact: false });
+  assert.ok(schoolGrade({ system: 5, average: 5.5 }).error);
+  assert.ok(schoolGrade({ system: 9, average: NaN }).error);
+});
+
+test('5등급제 범위는 어떤 과목 조합의 9등급 평균도 벗어나지 않는다', () => {
+  const low = [1, 2, 4, 6, 8]; const high = [2, 4, 6, 8, 9];
+  for (let a = 1; a <= 5; a++) for (let b = 1; b <= 5; b++) for (let c = 1; c <= 5; c++) {
+    const range = schoolGrade({ system: 5, average: (a + b + c) / 3 });
+    assert.ok(range.low <= (low[a - 1] + low[b - 1] + low[c - 1]) / 3 + 0.01, `${a}${b}${c}`);
+    assert.ok(range.high >= (high[a - 1] + high[b - 1] + high[c - 1]) / 3 - 0.01, `${a}${b}${c}`);
+  }
+});
+
+test('석차를 넣으면 범위가 좁아지고, 맞지 않으면 알려 준다', () => {
+  const nine = [4, 11, 23, 40, 60, 77, 89, 96, 100];
+  assert.equal(gradeFromRank(8, 200, nine), 1);
+  assert.equal(gradeFromRank(9, 200, nine), 2);
+  assert.equal(gradeFromRank(200, 200, nine), 9);
+  assert.equal(gradeFromRank(201, 200, nine), null);
+  const wide = schoolGrade({ system: 5, average: 1 });
+  const some = schoolGrade({ system: 5, average: 1, credits: 8, ranked: [{ credit: 4, rank: 5, total: 200 }] });
+  assert.deepEqual([some.low, some.high], [1, 1.5]);
+  assert.ok(some.high < wide.high);
+  const all = schoolGrade({ system: 5, average: 1, credits: 4, ranked: [{ credit: 4, rank: 15, total: 200 }] });
+  assert.deepEqual([all.low, all.high], [2, 2]);
+  assert.ok(schoolGrade({ system: 5, average: 1, credits: 8, ranked: [{ credit: 4, rank: 150, total: 200 }] }).error);
+  assert.ok(schoolGrade({ system: 5, average: 1, credits: 2, ranked: [{ credit: 4, rank: 5, total: 200 }] }).error);
+});
+
+test('수능최저: 상담에서 직접 확인한 문구', () => {
+  assert.deepEqual(judgeMinimum('국어, 수학, 영어, 과학탐구 4개 영역 등급 합 5 이내; 국어·수학·탐구(사회·과학)·영어·한국사 모두 응시 필수(등급 합 계산 시 한국사 미포함)', G),
+    { status: 'met', sum: 5, limit: 5, count: 4, margin: 0, need: null });
+  assert.equal(judgeMinimum('국어, 수학, 영어, 통합과학 중 수학 포함 3개 영역 등급의 합이 6이내; 한국사 응시 필수', G).margin, 3);
+  assert.equal(status('국어, 수학, 사회탐구, 과학탐구 중 1등급 2개 이상(수학 포함), 영어 3등급 이내, 한국사 4등급 이내'), 'met');
+  assert.equal(status('국어, 수학, 영어, 탐구 4개 영역 등급의 합이 5 이내 및 한국사 4등급 이내(탐구: 사회·과학탐구 중 상위 1개 과목)'), 'met');
+  assert.equal(status('없음'), 'none');
+  assert.equal(status('미적용(28쪽 표기 외 전형)'), 'none');
+});
+
+test('수능최저: 꼭 넣는 영역과 탐구 방법을 지킨다', () => {
+  const weak = { korean: 1, math: 5, english: 1, social: 1, science: 6, history: 3 };
+  assert.equal(status('국어, 수학, 영어, 탐구(1과목) 중 상위 2개 영역 합산 6등급 이내', weak), 'met');
+  assert.equal(status('국어, 수학, 영어, 탐구(1과목) 중 상위 2개 영역 합산 6등급 이내(수학 필수 반영)', weak), 'met');
+  assert.equal(status('국어, 수학, 영어, 탐구(1과목) 중 상위 2개 영역 합산 5등급 이내(수학 필수 반영)', weak), 'fail');
+  assert.equal(parseMinimum('국어·수학·영어·과학탐구(1과목) 중 수학을 포함한 상위 3개 영역 등급 합 5 이내').inquiry, 'science');
+  assert.equal(status('국어·수학·영어·과학탐구(1과목) 중 상위 3개 영역 등급 합 3 이내', { ...weak, math: 1 }), 'met');
+  assert.equal(status('국어·수학·영어·과학탐구(1과목) 중 상위 3개 영역 등급 합 3 이내', { ...weak, math: 2 }), 'fail');
+  assert.equal(status('수학·과학탐구 필수 응시, 국어·영어 중 선택 영역 포함 3개 영역 등급 합 7 이내', { ...weak, math: 1 }), 'fail');
+  const half = { korean: 1, math: 1, english: 5, social: 1, science: 2, history: 3 };
+  assert.equal(status('국어, 영어, 수학(필수), 탐구(2과목 평균, 소수점 절사) 중 상위 3개 영역 등급 합 3등급 이내, 한국사 응시 필수(등급 미반영)', half), 'met');
+  assert.equal(status('국어·영어·수학·탐구(2과목 평균, 올림) 중 수학 포함 3개 영역 등급 합 3 이내', half), 'fail');
+  // 절사인지 올림인지 적혀 있지 않고 결과가 갈리면 판정하지 않는다
+  assert.equal(status('국어·수학·영어·탐구(사회/과학탐구 평균) 중 3개 영역 등급 합 3 이내', half), 'check');
+});
+
+test('수능최저: 영어·한국사 조건', () => {
+  const text = '국어, 수학, 사회탐구, 과학탐구 중 2개 과목 등급 합 5 이내(수학 포함), 영어 3등급 이내, 한국사 4등급 이내';
+  assert.equal(status(text, { ...G, english: 4 }), 'fail');
+  assert.equal(status(text, { ...G, history: 5 }), 'fail');
+  assert.match(judgeMinimum(text, G).need, /한국사 4등급/);
+});
+
+test('수능최저: 뜻이 갈리거나 학과마다 다른 문구는 원문 확인으로 남긴다', () => {
+  for (const text of ['', null, '2개 영역 합 7등급 이내(20쪽)', '의예과·약학과만 적용', '적용(모집단위별 기준 / 원문 5쪽 표)', '미적용(4쪽 주석: 간호학과 제외)',
+    '미적용(단, 치의예과는 국·수(필수)·영·통합과학 중 3개 영역 등급 합 6 이내, 원문 25쪽)',
+    '없음(군 가산복무 지원금 지급 대상: 국어, 영어, 수학 3개 영역 중 1과목 5등급 이내, 한국사 응시 필수)',
+    '인문계열 기준(2개 과목 등급 합 4 이내, 국어·수학 중 1개 포함) 또는 자연계열(일반) 기준(2개 과목 등급 합 5 이내, 수학 포함) 중 하나 충족, 영어 3등급 이내, 한국사 4등급 이내',
+    '국어·수학·영어·사회탐구·과학탐구 중 2개 영역 등급 합 6 이내 (국어 또는 수학 반영 시 1개 등급 상향)',
+    '국어, 수학, 영어, 탐구(상위 1개 과목) 중 상위 2개 영역 합 7등급 이내(영어 1·2등급은 모두 1등급으로 반영) 및 한국사 6등급 이내',
+    '국어, 영어, 수학, 탐구(사회/과학 중 1과목) 중 상위 2개 영역 등급 합 7등급 이내(과학 필수), 한국사 응시 필수(등급 미반영)',
+    '국어, 수학, 영어, 탐구(과/사 중 상위 1개) 중 상위 2개 영역 등급 합 8등급 이내; 공학·ICT계열 수학 필수 반영']) assert.equal(status(text), 'check', String(text));
+});
+
+test('전형 구분: 특별전형과 지역 자격', () => {
+  assert.equal(isSpecial({ program_name: '농어촌학생전형' }), true);
+  assert.equal(isSpecial({ program_name: '학생부종합(성균인재)' }), false);
+  assert.equal(regionKind({ program_name: '학생부교과(지역의사선발전형-전주권)' }), '지역의사');
+  assert.equal(regionKind({ program_name: '지역인재교과전형(전북권)', schedule_note: '지역인재; 전북권' }), '지역인재');
+  assert.equal(regionKind({ program_name: '일반전형' }), '');
+});
+
+test('지역의사 권역은 조건이 같을 때만 묶고, 분교는 실제 지역으로 본다', () => {
+  const p = (program_name, quota, csat_minimum = '없음') => ({ program_name, quota, csat_minimum, unit: '의예과', campus: null, method: '교과 100', program_type: 'school_record' });
+  const rows = foldRegionDoctor([p('일반전형', 5), p('지역의사(가권)', 2), p('지역의사(나권)', 3), p('지역의사(다권)', 1, '다른 기준')]);
+  assert.deepEqual(rows.map((r) => [r.program_name, r.quota]), [['일반전형', 5], ['지역의사 전형 (2개 권역)', 5], ['지역의사(다권)', 1]]);
+  assert.equal(foldRegionDoctor([p('지역의사(가권)', 2), p('지역의사(나권)', null)])[0].quota, null);
+  assert.equal(campusRegion({ university: '건국대학교', campus: '글로컬' }, '서울'), '충북');
+  assert.equal(campusRegion({ university: '경희대학교', campus: '국제' }, '서울'), '경기');
+  assert.equal(campusRegion({ university: '전북대학교', campus: null }, '전북'), '전북');
+});
+
+// 아래 입결은 모두 가상 값이다.
+const past = (program_name, final_cut_70, more = {}) => ({ state: 'published', round: 'susi', result_year: 2026, unit: '의예과', campus: null, program_name, final_cut_70, score_basis: '최종등록자 학생부 등급', ...more });
+test('작년 전형은 이름이 같을 때만 잇고, 교과·종합을 모르면 따로 보여 준다', () => {
+  const programs = ['학생부교과(일반학생전형)', '학생부교과(지역인재1유형전형)', '학생부종합(지역인재1유형전형)', '지역인재교과전형(전북권)'].map((program_name) => ({ program_name, unit: '의예과', campus: null }));
+  const results = [past('일반학생', 2.1), past('지역인재1유형', 2.2), past('지역인재교과(전북)', 2.3), past('일반학생', 9, { state: 'draft' }), past('일반학생', 9, { unit: '간호학과' })];
+  const { linked, others } = linkResults(programs, results);
+  assert.deepEqual(linked.map((x) => x.rows.map((r) => r.final_cut_70)), [[2.1], [], [], [2.3]]);
+  assert.deepEqual(others.map((r) => r.program_name), ['지역인재1유형']);
+});
+
+test('등급이 아닌 컷과 평균은 비교하지 않는다', () => {
+  assert.equal(gradeCut(past('가', '2.5')), 2.5);
+  for (const score_basis of ['최종등록자 환산점수', '주요교과 평균 등급 (평균만 공개)', '학생부 등급 평균·최저 (컷 아님)', null]) assert.equal(gradeCut(past('가', 2.5, { score_basis })), null);
+  assert.equal(gradeCut(past('가', 700)), null);
+  assert.equal(gradeCut(past('가', null)), null);
+});
+
+test('9등급제는 차이를, 5등급제는 범위와의 관계만 말한다', () => {
+  assert.equal(compareCut({ low: 1.3, high: 1.3, exact: true }, 1.65).text, '0.35 안쪽');
+  assert.equal(compareCut({ low: 1.3, high: 1.3, exact: true }, 1.21).text, '0.09 부족');
+  const range = { low: 1.3, high: 2.6, exact: false };
+  assert.equal(compareCut(range, 1.65).text, '범위에 걸침 (판단 어려움)');
+  assert.equal(compareCut(range, 2.6).text, '범위 전체가 안쪽');
+  assert.equal(compareCut(range, 1.2).text, '범위 전체가 바깥쪽');
+});

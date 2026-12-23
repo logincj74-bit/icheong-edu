@@ -1,0 +1,218 @@
+// 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, schoolGrade } from './susi-consult.js?v=compass13';
+import { departmentKeywords, sameDepartment } from './compass-consult.js?v=compass13';
+
+const el = (tag, text, cls) => {
+  const n = document.createElement(tag);
+  if (text != null) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+};
+const REGIONS = ['전북', '서울', '경기', '인천', '강원', '대전', '세종', '충북', '충남', '광주', '전남', '대구', '경북', '부산', '울산', '경남', '제주'];
+const NICK = { 의대: '의예과', 치대: '치의예과', 한의대: '한의예과', 수의대: '수의예과', 약대: '약학과', 간호대: '간호학과' };
+const quota = (p) => (p.quota == null ? '인원 원문 확인' : `${p.quota}명`);
+const year = (r) => `${r.result_year}`;
+
+function minimumCell(judged) {
+  const td = el('td');
+  if (judged.status === 'none') td.append(el('span', '최저 없음', 'susi-tag none'));
+  else if (judged.status === 'check') td.append(el('span', '원문 확인', 'susi-tag check'));
+  else {
+    td.append(el('span', judged.status === 'met' ? '충족' : '부족', `susi-tag ${judged.status}`));
+    if (judged.sum != null) td.append(el('small', `${judged.count}개 합 ${judged.sum} / 기준 ${judged.limit}`));
+    if (judged.status === 'met' && judged.margin === 0) td.append(el('small', '여유 없음', 'susi-tight'));
+    else if (judged.margin != null) td.append(el('small', judged.margin > 0 ? `${judged.margin}등급 여유` : `${Math.abs(judged.margin)}등급 부족`));
+  }
+  for (const t of [judged.reason, judged.need]) if (t) td.append(el('small', t));
+  return td;
+}
+function cutCell(rows, grade, hasOther) {
+  const td = el('td');
+  const usable = rows.map((r) => ({ r, cut: gradeCut(r) })).filter((x) => x.cut != null);
+  if (!usable.length) { td.append(el('small', rows.length ? '등급 비공개' : hasOther ? '아래 작년 전형 참고' : '자료 없음')); return td; }
+  usable.forEach(({ r, cut }, i) => {
+    td.append(el(i ? 'small' : 'strong', `${year(r)} ${cut}`));
+    if (!i) td.append(el('small', compareCut(grade, cut).text, 'susi-gap'));
+  });
+  return td;
+}
+
+function universityCard(name, region, programs, results, grade, withSpecial) {
+  const card = el('article', null, 'susi-card');
+  const units = [...new Set(programs.map((p) => p.unit))];
+  const title = el('h4', name);
+  title.append(el('small', ` ${region}${units.length === 1 ? ` · ${units[0]}` : ''}`));
+  card.append(title);
+  const table = el('table', null, 'data-table');
+  const head = el('tr');
+  for (const t of ['2028 전형', '수능최저', '작년 컷']) head.append(el('th', t));
+  table.append(head);
+  const { linked, others } = results ? linkResults(programs, results) : { linked: programs.map((program) => ({ program, rows: [] })), others: [] };
+  const other = others.map((r) => ({ r, cut: gradeCut(r) })).filter((x) => x.cut != null && (withSpecial || !isSpecial(x.r)));
+  // 작년 합격선이 있는 전형을 먼저, 자격이 필요한 지역의사 전형을 나중에 보여 준다
+  const order = ({ program: p, rows }) => (regionKind(p) === '지역의사' ? 2 : rows.some((r) => gradeCut(r) != null) ? 0 : 1);
+  for (const { program: p, rows } of linked.sort((a, b) => order(a) - order(b) || (b.program.quota || 0) - (a.program.quota || 0))) {
+    const tr = el('tr');
+    const first = el('td', p.program_name);
+    const extra = [units.length > 1 && p.unit, p.campus, quota(p), regionKind(p) && `${regionKind(p)} 자격 필요`].filter(Boolean).join(' · ');
+    first.append(el('small', extra));
+    tr.append(first, minimumCell(p.judged), cutCell(rows, grade, other.length > 0 && regionKind(p) !== '지역의사'));
+    table.append(tr);
+  }
+  const wrap = el('div', null, 'data-table-wrap');
+  wrap.append(table);
+  card.append(wrap);
+  if (!results) card.append(el('p', '작년 입결을 불러오지 못했어요. 다시 찾아 주세요.', 'compass-warn'));
+  if (other.length) {
+    card.append(el('p', '이름이 바뀌었거나 교과·종합을 구분할 수 없는 작년 전형', 'susi-other-title'));
+    const list = el('ul', null, 'susi-other');
+    for (const { r, cut } of other) list.append(el('li', `${year(r)} ${r.program_name}${r.campus ? ` (${r.campus})` : ''}: ${cut} → ${compareCut(grade, cut).text}`));
+    card.append(list);
+  }
+  const more = el('details');
+  more.append(el('summary', '전형방법과 수능최저 원문'));
+  for (const p of programs) {
+    const item = el('p');
+    item.append(el('strong', `${p.program_name} `), document.createTextNode(`전형방법: ${p.method || '미확인'} / 수능최저: ${p.csat_minimum || '미확인'}`));
+    more.append(item);
+  }
+  card.append(more);
+  return card;
+}
+
+export function buildSusiView(db, printResult) {
+  const body = el('div', null, 'susi-body');
+  body.append(el('p', '내신과 모의고사 등급으로 2028학년도 수시 전형의 수능최저와 작년 합격선을 함께 봅니다. 입력한 성적은 저장하지 않고, 합격 확률은 제공하지 않습니다.', 'pilot-note'));
+  const form = el('form', null, 'filters');
+  const field = (label, input, parent = form) => { const w = el('label', label); w.append(input); parent.append(w); return input; };
+  const select = (options, value) => {
+    const s = el('select');
+    for (const [v, t] of options) { const o = el('option', t); o.value = v; s.append(o); }
+    s.value = value;
+    return s;
+  };
+  const number = (placeholder, min, max, step = 'any') => {
+    const i = el('input'); i.type = 'number'; i.min = min; if (max) i.max = max; i.step = step; i.placeholder = placeholder; i.inputMode = 'decimal';
+    return i;
+  };
+  const grades = Array.from({ length: 9 }, (_, i) => [String(i + 1), `${i + 1}등급`]);
+  const system = field('내신 등급제', select([['5', '5등급제 (현재 고1·고2)'], ['9', '9등급제 (고3·졸업생)']], '5'));
+  const average = field('내신 평균 등급', number('예: 1.3', 1, 9)); average.required = true;
+  const unit = field('희망 학과', el('input')); unit.type = 'search'; unit.placeholder = '예: 간호학과, 의대'; unit.required = true;
+
+  const rank = el('details', null, 'susi-rank');
+  rank.append(el('summary', '석차를 아는 과목 넣기 (선택)'), el('p', '석차와 수강자 수를 넣으면 5등급제 내신의 범위가 좁아져요. 동점자는 고려하지 않아요.', 'source-note'));
+  const credits = field('내신 평균에 들어간 전체 학점', number('예: 80', 1), rank);
+  const rows = el('div');
+  const addRow = () => {
+    const row = el('div', null, 'susi-rank-row');
+    for (const [label, hint] of [['학점', '4'], ['석차', '8'], ['수강자 수', '200']]) { const i = field(label, number(hint, 1), row); i.dataset.rank = label; }
+    rows.append(row);
+  };
+  addRow();
+  const add = el('button', '과목 추가', 'ghost'); add.type = 'button'; add.addEventListener('click', addRow);
+  rank.append(rows, add);
+  form.append(rank);
+  const syncRank = () => { rank.hidden = system.value !== '5'; average.max = system.value; };
+  system.addEventListener('change', syncRank); syncRank();
+
+  const exam = {};
+  const mockBox = el('fieldset', null, 'susi-mock');
+  mockBox.append(el('legend', '모의고사 등급'));
+  form.append(mockBox);
+  for (const [key, label] of [['korean', '국어'], ['math', '수학'], ['english', '영어'], ['social', '사회탐구'], ['science', '과학탐구']]) exam[key] = field(label, select(grades, '3'), mockBox);
+  exam.history = field('한국사', select([['', '모름'], ...grades], ''), mockBox);
+
+  const regionBox = el('fieldset', null, 'susi-regions');
+  regionBox.append(el('legend', '희망 지역'));
+  for (const name of REGIONS) {
+    const label = el('label'); const box = el('input'); box.type = 'checkbox'; box.value = name; box.checked = name === '전북';
+    label.append(box, document.createTextNode(name)); regionBox.append(label);
+  }
+  form.append(regionBox);
+  const check = (text) => { const label = el('label', null, 'susi-check'); const box = el('input'); box.type = 'checkbox'; label.append(box, document.createTextNode(text)); form.append(label); return box; };
+  const onlyMet = check('수능최저가 부족한 전형은 빼기');
+  const special = check('농어촌·기회균형 같은 특별전형도 보기');
+  const submit = el('button', '수시 전형 찾기');
+  form.append(submit);
+  const result = el('div', null, 'compass-result');
+  result.setAttribute('role', 'status');
+  body.append(form, result);
+
+  const cache = new Map();
+  const once = (key, load) => {
+    if (!cache.has(key)) cache.set(key, load().catch((error) => { cache.delete(key); throw error; }));
+    return cache.get(key);
+  };
+  async function pages(name, args, limit) {
+    const all = [];
+    for (let offset = 0; offset < 3000; offset += limit) {
+      const res = await db.rpc(name, { ...args, p_limit: limit, p_offset: offset });
+      if (res.error) throw res.error;
+      all.push(...(res.data?.records || []));
+      if (!res.data?.has_more) return all;
+    }
+    throw new Error('too_many');
+  }
+  const universities = () => once('universities', () => pages('edu_public_list_universities', { p_query: '' }, 50));
+  const programsOf = (word) => once(`p:${word}`, () => pages('edu_public_list_programs', { p_filter: { admission_year: 2028, round: 'susi', query: word } }, 50));
+  const resultsOf = (name) => once(`r:${name}`, async () => {
+    const res = await db.rpc('edu_member_list_results', { p_university: name, p_year: null });
+    if (res.error) throw res.error;
+    return (res.data || []).filter((r) => r.state === 'published' && r.round === 'susi');
+  });
+
+  let run = 0;
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const mine = ++run;
+    const say = (text) => result.replaceChildren(el('p', text, 'empty-state'));
+    const ranked = system.value === '5' ? [...rows.children].map((row) => {
+      const [credit, place, total] = [...row.querySelectorAll('input')].map((i) => i.value.trim());
+      return { credit, place, total };
+    }).filter((r) => r.credit || r.place || r.total).map((r) => ({ credit: Number(r.credit), rank: Number(r.place), total: Number(r.total) })) : [];
+    const grade = schoolGrade({ system: Number(system.value), average: Number(average.value), ranked, credits: Number(credits.value) });
+    if (grade.error) { say(grade.error); return; }
+    const chosen = [...regionBox.querySelectorAll('input:checked')].map((i) => i.value);
+    if (!chosen.length) { say('희망 지역을 하나 이상 골라 주세요.'); return; }
+    const wanted = unit.value.trim();
+    const keywords = departmentKeywords(NICK[wanted] || wanted);
+    if (!keywords.length) { say('희망 학과를 적어 주세요.'); return; }
+    const mock = Object.fromEntries(Object.entries(exam).map(([k, s]) => [k, s.value ? Number(s.value) : null]));
+    submit.disabled = true;
+    result.replaceChildren(el('p', '전형과 작년 입결을 찾는 중…', 'source-note'));
+    try {
+      const [list, found] = await Promise.all([universities(), Promise.all(keywords.map(programsOf))]);
+      const home = new Map(list.map((u) => [u.name, u.region]));
+      const all = [...new Map(found.flat().map((p) => [p.id, p])).values()]
+        .map((p) => ({ ...p, region: campusRegion(p, home.get(p.university)) }))
+        .filter((p) => chosen.includes(p.region) && !/제외/.test(p.unit) && sameDepartment(p.unit, keywords));
+      const shown = all.filter((p) => special.checked || !isSpecial(p)).map((p) => ({ ...p, judged: judgeMinimum(p.csat_minimum, mock) }));
+      const kept = shown.filter((p) => !onlyMet.checked || p.judged.status !== 'fail');
+      const cards = [...new Map(kept.map((p) => [`${p.region}|${p.university}`, { name: p.university, region: p.region }])).values()]
+        .sort((a, b) => chosen.indexOf(a.region) - chosen.indexOf(b.region) || a.name.localeCompare(b.name, 'ko'));
+      const names = [...new Set(cards.map((c) => c.name))];
+      const loaded = new Map();
+      const queue = [...names];
+      await Promise.all(Array.from({ length: 5 }, async () => {
+        for (let name = queue.shift(); name; name = queue.shift()) loaded.set(name, await resultsOf(name).catch(() => null));
+      }));
+      if (mine !== run) return;
+      result.replaceChildren(el('h3', `${wanted} 수시 상담`));
+      result.append(el('p', `지역 ${chosen.join('·')} / 모의고사 국${mock.korean} 수${mock.math} 영${mock.english} 사${mock.social} 과${mock.science}${mock.history ? ` 한국사${mock.history}` : ''}`));
+      if (grade.exact) result.append(el('p', `내신 ${average.value} (9등급제). 작년 합격선과 같은 등급제로 비교했어요. 2028학년도에는 졸업생이므로 졸업연도 제한과 내신 환산 방법을 모집요강에서 확인하세요.`));
+      else result.append(el('p', `내신 ${average.value} (5등급제) → 9등급제로는 ${grade.low === grade.high ? grade.low : `${grade.low} ~ ${grade.high}`} ${grade.low === grade.high ? '' : '사이'}`, 'compass-total'),
+        el('p', '작년 합격선은 모두 9등급제예요. 5등급제 내신은 정확한 한 값으로 바꿀 수 없어서 가능한 범위로만 비교해요. 석차를 넣으면 범위가 좁아져요.', 'compass-warn'));
+      if (!names.length) { result.append(el('p', all.length ? '조건에 맞는 전형이 없어요. 아래 선택 칸을 바꿔 보세요.' : '이 지역에서 그 학과의 수시 전형을 찾지 못했어요. 학과 이름을 짧게 적어 보세요. (예: 간호)', 'empty-state')); return; }
+      result.append(el('p', `${names.length}개 대학, 전형 ${kept.length}개${all.length > shown.length ? ` (특별전형 ${all.length - shown.length}개는 숨김)` : ''}`, 'source-note'));
+      for (const c of cards) result.append(universityCard(c.name, c.region, foldRegionDoctor(kept.filter((p) => p.university === c.name && p.region === c.region)), loaded.get(c.name), grade, special.checked));
+      for (const t of ['작년 컷은 대학이 발표한 70% 컷이에요. 최종등록자 가운데 위에서 70% 지점 학생의 내신이에요. 숫자가 작을수록 좋은 성적이고, 대학마다 내신 계산 방법이 달라요.', '종합전형은 내신보다 학생부 내용이 중요해요. 합격선만으로 판단하지 마세요.', "'원문 확인'은 수능최저 문장을 자동으로 판정하지 않은 전형이에요. 충족 여부는 원문을 읽고 판단하세요."]) result.append(el('p', `· ${t}`, 'source-note'));
+      const print = el('button', '상담 결과 출력'); print.type = 'button';
+      print.addEventListener('click', () => printResult(result));
+      result.append(print);
+    } catch {
+      if (mine === run) say('자료를 불러오지 못했어요. 인터넷을 확인하고 다시 찾아 주세요.');
+    } finally { if (mine === run) submit.disabled = false; }
+  });
+  return body;
+}
