@@ -215,7 +215,32 @@ const unitKey = (unit) => {
   const pair = PAIRS.findIndex((re) => re.test(text));
   return pair >= 0 ? `#${pair}` : text.replace(/^약학대학.*$/, '약학과').replace(/(학과|학부|전공|과|부)$/, '');
 };
-export const sameUnit = (a, b) => unitKey(a) === unitKey(b);
+// '예술학부 무대미술전공'·'공과대학 건축학과'의 앞 소속을 뗀 이름. 소속마다 따로 뽑는 자유전공·자율전공은 떼지 않는다.
+const withoutParent = (unit) => {
+  const text = String(unit || '').trim();
+  const m = text.match(/^[^\s(]+(?:대학|학부)\s+(.*(?:학과|학부|전공|과|부)(?:\s*\(.*\))?)$/);
+  return m && !/자유|자율|무전공|광역/.test(m[1]) ? m[1] : text;
+};
+// '연극전공 이론'은 '연극전공(이론)'과 같은 표기로 본다.
+const bracketed = (unit) => String(unit || '').trim().replace(/(전공)\s+([^\s()]+)$/, (m, a, b) => (/(전공|학과|학부)$/.test(b) ? m : `${a}(${b})`));
+// 괄호 안 세부 전공·계열. 학제 연수, 지역인재 표시처럼 학과를 가르지 않는 말은 뺀다.
+const detailKey = (text) => (text.match(/\((.*)\)/) || ['', ''])[1].replace(/^.*(교과|종합|추천)전형.*$/, '')
+  .replace(/지역인재(전형)?|(^|[^\d])[56]년제?|^[56]$/g, '$2').replace(/[\s·ㆍ‧∙・*,./&()[\]-]/g, '').replace(/(전공|학과|계열|과)$/, '');
+const splitCache = new Map();
+const splitUnit = (unit) => {
+  if (!splitCache.has(unit)) {
+    const text = bracketed(unit);
+    const own = withoutParent(text);
+    splitCache.set(unit, { whole: unitKey(text), own: unitKey(own), detail: /^약학대학/.test(own) ? '' : detailKey(own) });
+  }
+  return splitCache.get(unit);
+};
+// 같은 학과 이름인지 본다. 앞 소속은 한쪽에만 적혀 있어도 같은 학과로 본다. 세부 전공은 구분하지 않는다.
+export const sameUnit = (a, b) => {
+  const x = splitUnit(a); const y = splitUnit(b);
+  return x.whole === y.whole || x.own === y.whole || x.whole === y.own;
+};
+export const unitDetail = (unit) => splitUnit(unit).detail;
 
 // 9등급제 내신으로 읽을 수 있는 최종등록자·입학자 컷만 비교한다.
 export function gradeCut(row) {
@@ -254,12 +279,17 @@ export function linkResults(programs, results) {
   const used = new Set();
   const linked = programs.map((p) => {
     const mine = programKey(p.program_name, p.program_type);
-    const near = (x) => sameUnit(x.unit, p.unit) && branch(x.campus) === branch(p.campus);
+    const detail = unitDetail(p.unit);
+    // 세부 전공이 서로 다르면 잇지 않는다. 한쪽에만 적혀 있으면 잇고 화면에 작년 학과 이름을 함께 보여 준다.
+    const near = (x) => sameUnit(x.unit, p.unit) && branch(x.campus) === branch(p.campus) && (!detail || !unitDetail(x.unit) || unitDetail(x.unit) === detail);
     const twins = programs.filter((q) => { if (!near(q)) return false; const k = programKey(q.program_name, q.program_type); return k.key === mine.key && k.type !== mine.type; });
-    const rows = usable.filter((r) => {
+    const found = usable.filter((r) => {
       const k = programKey(r.program_name, r.program_type);
       return near(r) && k.key === mine.key && (k.type === mine.type || ((!k.type || !mine.type) && !twins.length));
     }).sort((x, y) => y.result_year - x.result_year);
+    // 같은 해에 세부 전공까지 같은 자료가 있으면 그 해는 그것만 쓴다.
+    const exact = new Set(found.filter((r) => unitDetail(r.unit) === detail).map((r) => r.result_year));
+    const rows = found.filter((r) => !exact.has(r.result_year) || unitDetail(r.unit) === detail);
     rows.forEach((r) => used.add(r));
     return { program: p, rows };
   });

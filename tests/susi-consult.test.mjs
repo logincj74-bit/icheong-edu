@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, sameUnit, schoolGrade, typeName } from '../susi-consult.js';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, sameUnit, schoolGrade, typeName, unitDetail } from '../susi-consult.js';
 
 const G = { korean: 1, math: 1, english: 1, social: 1, science: 2, history: null };
 const status = (text, grades = G) => judgeMinimum(text, grades).status;
@@ -159,4 +159,25 @@ test('이름에 없는 교과·종합 구분과 로마 숫자', () => {
   assert.equal(programKey('지역인재Ⅰ', 'school_record').key, programKey('지역인재1', 'school_record').key);
   assert.notEqual(programKey('지역인재Ⅰ').key, programKey('지역인재Ⅱ').key);
   for (const n of ['간호조무사', '전문대이상 졸업자', '전문대학·대학졸업자(수시1차)', '지역인재수급자(호남권)']) assert.equal(isSpecial({ program_name: n }), true, n);
+});
+
+test('앞에 붙은 단과대학·학부 이름은 떼고 잇되, 자유전공은 소속까지 본다', () => {
+  for (const [a, b] of [['무대미술전공', '예술학부 무대미술전공'], ['건축학과', '공과대학 건축학과'], ['치의예과', '치과대학 치의예과(지역인재전형)'], ['연극전공 이론', '예술학부 연극전공(이론)']]) assert.ok(sameUnit(a, b), `${a} ${b}`);
+  assert.equal(unitDetail('연극전공 이론'), unitDetail('예술학부 연극전공(이론)'));
+  assert.equal(unitDetail('건축학전공(5년제)'), '');
+  assert.equal(unitDetail('사회학과(*)'), '');
+  assert.ok(!sameUnit('자유전공학과', '인문대학 자유전공학과'));
+  assert.ok(!sameUnit('전자공학부', '전자공학부 모바일공학전공'));
+});
+
+test('세부 전공이 다른 작년 합격선은 잇지 않는다', () => {
+  const plan = (unit) => ({ program_name: '일반전형', program_type: 'school_record', unit, campus: null });
+  const old = (unit, cut, year = 2026) => past('일반전형', cut, { unit, program_type: 'school_record', result_year: year });
+  const link = (units, rows) => { const x = linkResults(units.map(plan), rows); return [x.linked.map((l) => l.rows.map((r) => r.final_cut_70)), x.others.map((r) => r.final_cut_70)]; };
+  assert.deepEqual(link(['한의예과(인문)', '한의예과(자연)'], [old('한의예과(인문)', 1.1), old('한의예과(자연)', 1.2)]), [[[1.1], [1.2]], []]);
+  assert.deepEqual(link(['디자인학부(공예)'], [old('디자인학부(패션)', 2.1)]), [[[]], [2.1]]);
+  // 한쪽에만 적혀 있으면 잇는다. 같은 이름이 있으면 그것만 쓴다.
+  assert.deepEqual(link(['한의예과'], [old('한의예과(인문)', 1.1), old('한의예과(자연)', 1.2)]), [[[1.1, 1.2]], []]);
+  assert.deepEqual(link(['경영학과'], [old('경영학과', 3.1), old('경영학과(야)', 4.1)]), [[[3.1]], [4.1]]);
+  assert.deepEqual(link(['간호학부'], [old('간호학부', 2.1), old('간호학부(자연)', 2.2, 2025)]), [[[2.1, 2.2]], []]);
 });

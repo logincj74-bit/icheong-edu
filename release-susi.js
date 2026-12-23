@@ -1,6 +1,6 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, sameUnit, schoolGrade, typeName } from './susi-consult.js?v=compass17';
-import { departmentKeywords, resultSource, sameDepartment } from './compass-consult.js?v=compass17';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass18';
+import { departmentKeywords, resultSource, sameDepartment } from './compass-consult.js?v=compass18';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -26,13 +26,16 @@ function minimumCell(judged) {
   for (const t of [judged.reason, judged.need]) if (t) td.append(el('small', t));
   return td;
 }
-function cutCell(rows, grade, hasOther) {
+// 세부 전공이 한쪽에만 적혀 있으면 작년 학과 이름을 함께 보여 준다.
+const pastUnit = (r, p) => (unitDetail(r.unit) === unitDetail(p.unit) ? '' : r.unit);
+function cutCell(rows, grade, hasOther, program) {
   const td = el('td');
   const usable = rows.map((r) => ({ r, cut: gradeCut(r) })).filter((x) => x.cut != null);
   if (!usable.length) { td.append(el('small', rows.length ? '등급 비공개' : hasOther ? '아래 작년 전형 참고' : '자료 없음')); return td; }
   usable.forEach(({ r, cut }, i) => {
     td.append(el(i ? 'small' : 'strong', `${year(r)} ${cut}`));
     if (!i) td.append(el('small', compareCut(grade, cut).text, 'susi-gap'));
+    if (pastUnit(r, program)) td.append(el('small', `작년 ${r.unit}`));
   });
   return td;
 }
@@ -44,13 +47,15 @@ function overview(cards, grade) {
   for (const { name, programs, results } of cards) {
     if (!results) continue;
     for (const { program: p, rows } of linkResults(programs, results).linked) {
-      const row = rows.find((r) => gradeCut(r) != null);
-      const cut = row ? gradeCut(row) : null;
+      const newest = rows.find((r) => gradeCut(r) != null);
+      for (const row of newest ? rows.filter((r) => r.result_year === newest.result_year && gradeCut(r) != null) : []) {
+      const cut = gradeCut(row);
       const found = compareCut(grade, cut);
       if (!found || p.judged.status === 'fail') continue;
       const kind = typeName(p);
       const plain = p.program_name.replace(/학생부(교과|종합)|전형|위주|수시/g, '').replace(/\(\s*\)/g, '').replace(/^\s*\((.*)\)\s*$/, '$1').trim() || p.program_name;
-      groups[found.side].push({ cut, text: `${name.replace(/대학교$/, '대')} ${plain}${kind && !plain.includes(kind) ? ` (${kind})` : ''} ${cut}${row.result_year < latest ? ` (${row.result_year}년)` : ''}${p.judged.status === 'check' ? ' · 최저 원문 확인' : ''}` });
+      groups[found.side].push({ cut, text: `${name.replace(/대학교$/, '대')} ${plain}${kind && !plain.includes(kind) ? ` (${kind})` : ''} ${cut}${pastUnit(row, p) ? ` [작년 ${row.unit}]` : ''}${row.result_year < latest ? ` (${row.result_year}년)` : ''}${p.judged.status === 'check' ? ' · 최저 원문 확인' : ''}` });
+      }
     }
   }
   if (!groups.in.length && !groups.over.length && !groups.out.length) return null;
@@ -81,6 +86,7 @@ function universityCard(name, region, programs, results, grade, withSpecial) {
   table.append(head);
   const { linked, others } = results ? linkResults(programs, results) : { linked: programs.map((program) => ({ program, rows: [] })), others: [] };
   const seen = others.filter((r) => withSpecial || !isSpecial(r));
+  const named = (r) => (units.length > 1 || unitDetail(r.unit) ? ` · ${r.unit}` : '');
   const other = seen.map((r) => ({ r, cut: gradeCut(r) })).filter((x) => x.cut != null);
   // 등급 기준을 밝히지 않은 자료는 값만 보여 주고 내신과 비교하지 않는다.
   const loose = seen.filter((r) => r.final_cut_70 != null && /미표기/.test(r.score_basis || ''));
@@ -92,7 +98,7 @@ function universityCard(name, region, programs, results, grade, withSpecial) {
     const kind = typeName(p);
     const extra = [kind && !p.program_name.includes(kind) && `${kind}전형`, units.length > 1 && p.unit, p.campus !== '본교' && p.campus, quota(p), regionKind(p) && `${regionKind(p)} 자격 필요`].filter(Boolean).join(' · ');
     first.append(el('small', extra));
-    tr.append(first, minimumCell(p.judged), cutCell(rows, grade, other.length + loose.length > 0 && regionKind(p) !== '지역의사'));
+    tr.append(first, minimumCell(p.judged), cutCell(rows, grade, other.length + loose.length > 0 && regionKind(p) !== '지역의사', p));
     table.append(tr);
   }
   const wrap = el('div', null, 'data-table-wrap');
@@ -100,15 +106,15 @@ function universityCard(name, region, programs, results, grade, withSpecial) {
   card.append(wrap);
   if (!results) card.append(el('p', '작년 입결을 불러오지 못했어요. 다시 찾아 주세요.', 'compass-warn'));
   if (other.length) {
-    card.append(el('p', '이름이 바뀌었거나 교과·종합을 구분할 수 없는 작년 전형', 'susi-other-title'));
+    card.append(el('p', '이름이나 세부 전공이 다르거나 교과·종합을 구분할 수 없는 작년 전형', 'susi-other-title'));
     const list = el('ul', null, 'susi-other');
-    for (const { r, cut } of other) list.append(el('li', `${year(r)} ${r.program_name}${r.campus ? ` (${r.campus})` : ''}: ${cut} → ${compareCut(grade, cut).text}`));
+    for (const { r, cut } of other) list.append(el('li', `${year(r)} ${r.program_name}${named(r)}${r.campus ? ` (${r.campus})` : ''}: ${cut} → ${compareCut(grade, cut).text}`));
     card.append(list);
   }
   if (loose.length) {
     card.append(el('p', '등급 기준이 원문에 없어 비교하지 않은 작년 자료 (70% 컷)', 'susi-other-title'));
     const list = el('ul', null, 'susi-other');
-    for (const r of loose) list.append(el('li', `${year(r)} ${r.program_name}: ${Number(r.final_cut_70)}`));
+    for (const r of loose) list.append(el('li', `${year(r)} ${r.program_name}${named(r)}: ${Number(r.final_cut_70)}`));
     card.append(list);
   }
   const more = el('details');
