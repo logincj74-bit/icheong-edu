@@ -244,13 +244,16 @@ export function setupAdmissions(db,savers){
 
  // 결과는 대학 상세 하나에 한 번만 불러온다(학과 카드·입결 표 공용).
  const resCache=new Map();
- function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp36');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
+ function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp45');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
  // 충원율: 앱이 화면에서 계산(DB에는 넣지 않음). 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원).
  // 대학이 '충원합격 순위·후보 순위'로 발표한 경우 순위를 인원으로 본 근사값(≈).
  const FILL_NOTE='충원율 = 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원), 앱이 계산한 값이에요. ≈ 표시는 대학이 충원을 순위로 발표해 순위를 인원으로 본 근사값이에요.';
  const fillByRank=x=>/칸 ?= ?[^;]*(순위|후보)/.test(x.note||'');
 // 인원이 상한으로만 공개된 전형은 quota를 비우고 비고에 'N명 이내'를 적는다.
- function quotaText(row){if(row.quota!=null&&row.quota!=='')return row.quota;const m=/모집인원 (\d+)명 이내/.exec(row.schedule_note??'');return m?m[1]+'명 이내':null;}
+ function quotaText(row){if(row.quota!=null&&row.quota!=='')return row.quota;const note=row.schedule_note??'',m=/모집인원 (\d+)명 이내/.exec(note);if(m)return m[1]+'명 이내';
+  // 원문이 숫자 대신 문구로 적은 경우: 군별 총원만 공개, 제한 없음, 수시 미충원 시에만 선발
+  const g={ga:'가',na:'나',da:'다'}[row.csat_group],t=g&&/모집인원 군별 총원 내/.test(note)&&new RegExp(g+'군 (\\d+)명').exec(note);if(t)return `${g}군 전체 ${t[1]}명 (학과별 구분 없음)`;
+  if(/모집인원 제한없음/.test(note))return '제한 없음';if(/수시모집 미충원 시 선발/.test(note))return '수시에서 못 채우면 선발';return null;}
  function fillRate(x){const q=x.round==='jeongsi'&&x.final_quota?x.final_quota:x.quota;if(x.extra_admits==null||!q)return '';const r=Math.round(x.extra_admits/q*1000)/10;return (fillByRank(x)?'≈':'')+r+'%';}
  function cutCell(x){if(x.final_cut_70!=null)return String(x.final_cut_70);if(/80% ?cut/.test(x.score_basis||'')){const m=(x.note||'').match(/최종 입학자\)? ?([0-9]+(?:\.[0-9]+)?)/);if(m)return m[1]+' (80%)';}const d=(x.note||'').match(/학과 전체 최종등록자\(전형 구분 없음[^;]*/);if(d){const g=[...d[0].matchAll(/(내신|수능)등급 최고 [^·]+·최저 [^·]+·평균 ([0-9]+(?:\.[0-9]+)?)/g)];if(g.length)return (x.round==='jeongsi'?g.map(v=>v[1]+' 평균 '+v[2]).reverse().join(' · '):'평균 '+g[0][2])+' (학과 전체)';}return '';}
  const CUT_NOTE='합격선은 대학이 공개한 최종 등록자 70% 컷이에요. (80%)처럼 괄호가 붙은 값은 대학이 다른 기준(80% 컷)으로만 공개한 값이에요. (학과 전체)가 붙은 평균은 대학이 전형 구분 없이 학과 전체 최종등록자의 평균 등급(대학 반영등급)만 공개한 값이에요.';
