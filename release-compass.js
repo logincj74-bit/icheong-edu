@@ -2,10 +2,10 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass11';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass11';
-import { referencePosition } from './compass-reference.js?v=compass11';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, subjectGains } from './compass-consult.js?v=compass11';
+import { calculateCompass } from './compass-engine.js?v=compass12';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass12';
+import { referencePosition } from './compass-reference.js?v=compass12';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, subjectGains } from './compass-consult.js?v=compass12';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -258,13 +258,13 @@ export function buildCompassView(db) {
   const inq1 = field('탐구 1 백분위', number(80, 0, 100));
   const inq2Type = field('탐구 2 영역', inquiryType('science'));
   const inq2 = field('탐구 2 백분위', number(75, 0, 100));
-  const koreanStd = field('국어 표준점수 (전남·충남·충북용 가상 입력)', number(120, 0, 300));
-  const mathStd = field('수학 표준점수 (전남·충남·충북용 가상 입력)', number(115, 0, 300));
+  const koreanStd = field('국어 표준점수 (가상 입력)', number(120, 0, 300));
+  const mathStd = field('수학 표준점수 (가상 입력)', number(115, 0, 300));
   const inq1Std = field('탐구 1 표준점수', number(65, 0, 300));
   const inq2Std = field('탐구 2 표준점수', number(60, 0, 300));
-  const koreanMax = field('국어 최고 표준점수 (충북대 산출식 분모)', number(150, 1, 300));
-  const mathMax = field('수학 최고 표준점수 (충북대 산출식 분모)', number(150, 1, 300));
-  const inqMax = field('탐구 최고 표준점수 (충북대 산출식 분모)', number(75, 1, 300));
+  const koreanMax = field('국어 최고 표준점수 (전국 최고점)', number(150, 1, 300));
+  const mathMax = field('수학 최고 표준점수 (전국 최고점)', number(150, 1, 300));
+  const inqMax = field('탐구 최고 표준점수 (전국 최고점)', number(75, 1, 300));
   const submit = el('button', '환산점수 계산');
   form.append(submit);
   body.append(form);

@@ -309,8 +309,8 @@ test('5순위: 산출식 미확인 대학은 총점을 보류한다', () => {
     inquiry: [{ type: 'social', percentile: 90, standard: 70, maxStandard: 75 }, { type: 'science', percentile: 90, standard: 70, maxStandard: 75 }] };
   for (const id of ['korea-2028-natural', 'skku-2028-medical', 'hanyang-2028-seoul-a', 'chungang-2028-natural-a',
     'kyunghee-2028-natural', 'hufs-2028-a', 'uos-2028-natural', 'kookmin-2028-natural', 'konkuk-2028-a',
-    'hongik-2028-natural', 'soongsil-2028-natural', 'dongguk-2028-natural', 'pusan-2028-natural',
-    'kyungpook-2028-natural', 'gnu-2028-natural']) {
+    'hongik-2028-natural', 'soongsil-2028-natural', 'dongguk-2028-natural',
+    'kyungpook-2028-natural']) {
     const r = calculateCompass(scores, rule(id));
     assert.equal(r.status, 'hold', id);
     assert.equal(r.total, null, id);
@@ -358,4 +358,57 @@ test('5순위: 규칙이 없는 캠퍼스·예체능은 고를 수 없고 자동
   assert.equal(track('연세대학교', '의예과'), 'type2-medical');
   assert.equal(track('연세대학교', '경제학부'), 'type3');
   assert.equal(track('서울대학교', '간호대학'), 'integrated');
+});
+
+const pctScores = (k, m, e, h, social, science) => ({ korean: { percentile: k }, math: { percentile: m }, english: { grade: e }, history: { grade: h },
+  inquiry: [{ type: 'social', percentile: social }, { type: 'science', percentile: science }] });
+const near = (actual, expected, id) => assert.ok(Math.abs(actual - expected) < 1e-6, `${id}: ${actual} != ${expected}`);
+
+test('상명대: 원문 계산 예시와 같은 점수가 나온다', () => {
+  // 서울 인문: 국90 수88 영1 사86(5% 가산) 한국사1 → 929.300
+  near(calculateCompass(pctScores(90, 88, 1, 1, 86, 10), rule('sangmyung-2028-seoul-humanities')).total, 929.3, '서울 인문');
+  // 천안 인문: 국75 영4등급(94) 수75 탐85 한국사3 → 855.600
+  near(calculateCompass(pctScores(75, 75, 4, 3, 85, 10), rule('sangmyung-2028-cheonan-humanities')).total, 855.6, '천안 인문');
+});
+
+test('우수한 영역 순 비율: 높은 영역에 큰 비율을 준다', () => {
+  // 가천: 100·95(영어2)·80·60 → (500+380+240+120)/14
+  near(calculateCompass(pctScores(100, 40, 2, 1, 80, 60), rule('gachon-2028-general')).total, 1240 / 14, '가천');
+  // 가톨릭Ⅱ: 국·수 중 높은 쪽 50% + 영어 20% + 탐구 30%
+  near(calculateCompass(pctScores(60, 90, 1, 1, 80, 70), rule('catholic-2028-type2')).total, 45 + 20 + 24, '가톨릭Ⅱ');
+  // 동덕: 수100×35% + 국80×25% + 영어 20 + 탐구 90×20%
+  near(calculateCompass(pctScores(80, 100, 1, 1, 90, 10), rule('dongduk-2028-general')).total, 933, '동덕');
+});
+
+test('최고점 비율식: 아주·이화·경상국립', () => {
+  const s = { korean: { standard: 120, maxStandard: 150 }, math: { standard: 135, maxStandard: 150 }, english: { grade: 2 }, history: { grade: 5 },
+    inquiry: [{ type: 'social', standard: 60, maxStandard: 75 }, { type: 'science', standard: 75, maxStandard: 75 }] };
+  near(calculateCompass(s, rule('ajou-2028-natural')).total, 160 + 360 + 98 + 40 + 250 - 5, '아주');
+  near(calculateCompass(s, rule('ewha-2028-general')).total, 240 + 270 + 96 + 200 + 80 + 9.8, '이화');
+  near(calculateCompass(s, rule('gnu-2028-natural')).total, 160 + 270 + 196 + 80 + 200, '경상국립');
+  const missing = structuredClone(s); delete missing.korean.maxStandard;
+  assert.equal(calculateCompass(missing, rule('ajou-2028-natural')).status, 'hold');
+});
+
+test('부산대: 탐구는 과목별 표준점수 ÷ 100 × 배점', () => {
+  const s = { korean: { standard: 100 }, math: { standard: 100 }, english: { grade: 1 }, history: { grade: 1 },
+    inquiry: [{ type: 'social', standard: 50 }, { type: 'science', standard: 60 }] };
+  const r = calculateCompass(s, rule('pusan-2028-humanities'));
+  assert.equal(r.total, 120 + 100 + 160 + 75 + 30 + 10);
+  assert.equal(r.partial, true);
+});
+
+test('반영비율 방식: 필요한 탐구가 없으면 보류하고 비율 합은 1이다', () => {
+  const s = pctScores(90, 90, 1, 1, 90, 90); s.inquiry = [s.inquiry[0]];
+  assert.equal(calculateCompass(s, rule('koreatech-2028-natural')).status, 'hold');
+  const ranked = COMPASS_RULES.filter((r) => r.kind === 'ranked');
+  assert.equal(new Set(ranked.map((r) => r.university)).size, 12);
+  for (const r of ranked) {
+    const sum = [...Object.values(r.fixed || {}), ...(r.ranked || []).flatMap((g) => g.weights)].reduce((a, b) => a + b, 0);
+    near(sum, 1, r.id);
+    assert.ok(COMPASS_UNITS[r.university].some((u) => u.track === r.track), r.id);
+  }
+  for (const name of new Set(ranked.map((r) => r.university))) {
+    for (const u of COMPASS_UNITS[name]) assert.ok(ranked.some((r) => r.university === name && r.track === u.track), `${name} ${u.unit}`);
+  }
 });

@@ -155,6 +155,41 @@ export function calculateCompass(scores, rule) {
       }
       components.push({ area: spec.area, label, input: input || '입력 없음', converted, weight: totalMax ? spec.maxPoints / totalMax : 0, maxPoints: spec.maxPoints, points });
     }
+  } else if (rule.kind === 'ranked') {
+    // 반영비율 방식: 고정 비율(fixed)과 '우수한 영역 순' 비율(ranked)을 함께 쓴다.
+    // metric이 'ratio'면 표준점수 ÷ 최고점 × 100, 아니면 백분위를 쓴다.
+    const ratio = rule.metric === 'ratio';
+    const isStd = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 300;
+    const scoreOf = (x, label) => {
+      if (!ratio) return isPercentile(x?.percentile) ? { input: `백분위 ${x.percentile}`, converted: x.percentile } : (reasons.push(`${label} 백분위(0~100)가 필요합니다.`), null);
+      if (!isStd(x?.standard)) { reasons.push(`${label} 표준점수가 필요합니다.`); return null; }
+      if (!isStd(x?.maxStandard)) { reasons.push(`${label} 최고 표준점수 입력이 필요합니다.`); return null; }
+      if (x.standard > x.maxStandard) { reasons.push(`${label} 표준점수가 최고점보다 높습니다.`); return null; }
+      return { input: `표준점수 ${x.standard}/${x.maxStandard}`, converted: (x.standard / x.maxStandard) * 100 };
+    };
+    const valueOf = (area) => {
+      if (area === 'english') return areaValue(area);
+      if (!area.startsWith('inquiry')) return scoreOf(s[area], AREA_LABEL[area]);
+      const types = area === 'inquirySocial' ? ['social'] : area === 'inquiryScience' ? ['science'] : rule.inquiryTypes || ['social', 'science'];
+      const list = (Array.isArray(s.inquiry) ? s.inquiry : []).filter((x) => x && types.includes(x.type));
+      if (!list.length) { reasons.push(`${AREA_LABEL[area]} 반영 가능한 과목이 필요합니다.`); return null; }
+      const values = list.map((x) => {
+        const v = scoreOf(x, x.name || AREA_LABEL[area]);
+        const extra = rule.inquiryBonus?.[x.type];
+        return v && { input: `${x.name || x.type} ${v.input}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}`, converted: v.converted * (extra || 1) };
+      });
+      if (values.some((v) => !v)) return null;
+      return values.sort((a, b) => b.converted - a.converted)[0];
+    };
+    for (const [area, weight] of Object.entries(rule.fixed || {})) addComponent(area, weight, valueOf(area));
+    for (const group of rule.ranked || []) {
+      const values = group.areas.map((area) => ({ area, value: valueOf(area) }));
+      if (values.some((x) => !x.value)) continue;
+      values.sort((a, b) => b.value.converted - a.value.converted);
+      group.weights.forEach((weight, i) => addComponent(values[i].area, weight, values[i].value));
+      const dropped = values.slice(group.weights.length);
+      if (dropped.length) bonuses.push({ label: '반영 제외 영역', points: 0, note: dropped.map((x) => AREA_LABEL[x.area]).join(', ') + ' — 우수한 영역 선택 규칙' });
+    }
   } else {
     reasons.push('지원하지 않는 규칙 형식입니다.');
   }
