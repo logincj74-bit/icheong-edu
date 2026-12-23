@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, regionKind, schoolGrade } from '../susi-consult.js';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, schoolGrade } from '../susi-consult.js';
 
 const G = { korean: 1, math: 1, english: 1, social: 1, science: 2, history: null };
 const status = (text, grades = G) => judgeMinimum(text, grades).status;
@@ -109,6 +109,18 @@ test('작년 전형은 이름이 같을 때만 잇고, 교과·종합을 모르�
   const { linked, others } = linkResults(programs, results);
   assert.deepEqual(linked.map((x) => x.rows.map((r) => r.final_cut_70)), [[2.1], [], [], [2.3]]);
   assert.deepEqual(others.map((r) => r.program_name), ['지역인재1유형']);
+});
+
+test('이름에 교과·종합이 없으면 저장된 전형 유형으로 잇는다', () => {
+  const plan = (program_name, program_type) => ({ program_name, program_type, unit: '의예과', campus: null });
+  const programs = [plan('학생부교과(지역인재1유형전형)', 'school_record'), plan('학생부종합(지역인재1유형전형)', 'comprehensive'), plan('학생부교과(지역인재2유형전형)', 'school_record')];
+  const record = { program_type: 'school_record' };
+  const results = [past('지역인재1유형', 2.2, record), past('지역인재1유형(호남권)', 2.4, { ...record, result_year: 2025 }), past('지역인재2유형(전북권)', 2.6, { ...record, result_year: 2025 }), past('지역인재2유형(호남권)', 2.8, record)];
+  const { linked, others } = linkResults(programs, results);
+  assert.deepEqual(linked.map((x) => x.rows.map((r) => r.final_cut_70)), [[2.2, 2.4], [], [2.6]]);
+  assert.deepEqual(others.map((r) => r.final_cut_70), [2.8]);
+  assert.equal(programKey('학생부위주(종합)-참사람전형', 'school_record').type, '종합');
+  assert.equal(programKey('재외국민(중·고교과정)', 'special').type, '');
 });
 
 test('등급이 아닌 컷과 평균은 비교하지 않는다', () => {

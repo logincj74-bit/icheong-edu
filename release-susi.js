@@ -1,6 +1,6 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, schoolGrade } from './susi-consult.js?v=compass13';
-import { departmentKeywords, sameDepartment } from './compass-consult.js?v=compass13';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, schoolGrade } from './susi-consult.js?v=compass14';
+import { departmentKeywords, sameDepartment } from './compass-consult.js?v=compass14';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);

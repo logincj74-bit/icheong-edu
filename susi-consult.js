@@ -195,10 +195,15 @@ export const regionKind = (p) => {
   return REGION_DOCTOR.test(text) ? '지역의사' : REGIONAL.test(text) ? '지역인재' : '';
 };
 // 이름에서 '교과'·'종합' 구분과 나머지 이름을 나눈다. 예: '학생부교과(지역인재1유형전형)' → 교과 + 지역인재1유형
-export function programKey(name) {
-  const text = String(name || '');
-  const type = /교과/.test(text) && !/종합/.test(text) ? '교과' : /종합/.test(text) && !/교과/.test(text) ? '종합' : '';
-  const key = text.replace(/학생부|종합|교과|위주|수시모집|수시|전형|[\s()[\]<>:·,_-]/g, '').replace(/권$/, '');
+export function programKey(name, programType = '') {
+  // '고교과정'의 '교과'는 전형 유형이 아니다.
+  const text = String(name || '').replace(/고교\s*과정/g, '고교');
+  const named = /교과/.test(text) && !/종합/.test(text) ? '교과' : /종합/.test(text) && !/교과/.test(text) ? '종합' : '';
+  // 이름에 구분이 없을 때만 원문 표에서 옮긴 전형 유형을 쓴다.
+  const type = named || { school_record: '교과', comprehensive: '종합' }[programType] || '';
+  const key = text.replace(/학생부|종합|교과|위주|수시모집|수시|전형|[\s()[\]<>:·,_-]/g, '').replace(/권$/, '')
+    // 전북대 2025: 지역인재1유형(호남권)·2유형(전북권). 유형 번호가 지역을 이미 정한다.
+    .replace(/(지역인재1유형)호남$|(지역인재2유형)전북$/, '$1$2');
   return { type, key };
 }
 const PAIRS = [/^(의예|의학|의과대학)/, /^(치의예|치의학)/, /^(한의예|한의학)/, /^(수의예|수의학)/];
@@ -245,11 +250,11 @@ export function linkResults(programs, results) {
   const usable = results.filter((r) => r.state === 'published' && r.round === 'susi');
   const used = new Set();
   const linked = programs.map((p) => {
-    const mine = programKey(p.program_name);
+    const mine = programKey(p.program_name, p.program_type);
     const near = (x) => sameUnit(x.unit, p.unit) && branch(x.campus) === branch(p.campus);
-    const twins = programs.filter((q) => near(q) && programKey(q.program_name).key === mine.key && programKey(q.program_name).type !== mine.type);
+    const twins = programs.filter((q) => { if (!near(q)) return false; const k = programKey(q.program_name, q.program_type); return k.key === mine.key && k.type !== mine.type; });
     const rows = usable.filter((r) => {
-      const k = programKey(r.program_name);
+      const k = programKey(r.program_name, r.program_type);
       return near(r) && k.key === mine.key && (k.type === mine.type || ((!k.type || !mine.type) && !twins.length));
     }).sort((x, y) => y.result_year - x.result_year);
     rows.forEach((r) => used.add(r));
