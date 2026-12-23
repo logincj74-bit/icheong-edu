@@ -58,6 +58,11 @@ module.exports=base.replace("from(name){", `from(name){
    window.releaseCalls.push({name,args});
    return args.p_id==='unknown'?{error:{message:'review_hold',code:'22023'}}:{data:{status:'ok'}};
   }
+  if(name==='edu_admin_import_results'){
+   window.releaseCalls.push({name,args});
+   const conflict=args.p_rows.filter(r=>r.unit==='충돌학과').length;
+   return {data:{status:args.p_dry_run?'dry_run':'ok',counts:{created:args.p_rows.length-conflict,unchanged:0,conflict},errors:[],conflicts:conflict?[{row:1,key:'가상대학교 / 충돌학과'}]:[]}};
+  }
   if(name==='edu_admin_import_admissions'){
    window.releaseCalls.push({name,args});
    return {data:{status:'invalid',errors:[{section:'sources',row:1,message:'source_file_changed',
