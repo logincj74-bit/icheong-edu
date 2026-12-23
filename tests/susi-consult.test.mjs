@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, sameUnit, schoolGrade } from '../susi-consult.js';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, sameUnit, schoolGrade, typeName } from '../susi-consult.js';
 
 const G = { korean: 1, math: 1, english: 1, social: 1, science: 2, history: null };
 const status = (text, grades = G) => judgeMinimum(text, grades).status;
@@ -134,7 +134,7 @@ test('9등급제는 차이를, 5등급제는 범위와의 관계만 말한다', 
   assert.equal(compareCut({ low: 1.3, high: 1.3, exact: true }, 1.65).text, '0.35 안쪽');
   assert.equal(compareCut({ low: 1.3, high: 1.3, exact: true }, 1.21).text, '0.09 부족');
   const range = { low: 1.3, high: 2.6, exact: false };
-  assert.equal(compareCut(range, 1.65).text, '범위에 걸침 (판단 어려움)');
+  assert.equal(compareCut(range, 1.65).text, '걸침 · 범위 대부분이 바깥쪽');
   assert.equal(compareCut(range, 2.6).text, '범위 전체가 안쪽');
   assert.equal(compareCut(range, 1.2).text, '범위 전체가 바깥쪽');
 });
@@ -143,4 +143,20 @@ test('약학대학으로 모집하던 이름을 약학과와 잇는다', () => {
   for (const u of ['약학대학', '약학대학(약학과)', '약학과(6년제)', '약학부']) assert.ok(sameUnit(u, '약학과'), u);
   for (const u of ['제약학과', '한약학과', '첨단융합신약학과']) assert.ok(!sameUnit(u, '약학과'), u);
   assert.ok(sameUnit('초등교육학과', '초등교육과'));
+});
+
+test('걸친 합격선은 범위 안의 자리까지 알려 준다', () => {
+  const range = { low: 1.8, high: 3.6, exact: false };
+  assert.equal(compareCut(range, 3.4).text, '걸침 · 범위 대부분이 안쪽');
+  assert.equal(compareCut(range, 2.7).text, '걸침 · 석차로 확인');
+  assert.equal(compareCut(range, 2.13).text, '걸침 · 범위 대부분이 바깥쪽');
+  assert.deepEqual([3.82, 2.7, 1.5].map((c) => compareCut(range, c).side), ['in', 'over', 'out']);
+});
+
+test('이름에 없는 교과·종합 구분과 로마 숫자', () => {
+  assert.equal(typeName({ program_name: '일반학생', program_type: 'comprehensive' }), '종합');
+  assert.equal(typeName({ program_name: '일반전형', program_type: 'school_record' }), '교과');
+  assert.equal(programKey('지역인재Ⅰ', 'school_record').key, programKey('지역인재1', 'school_record').key);
+  assert.notEqual(programKey('지역인재Ⅰ').key, programKey('지역인재Ⅱ').key);
+  for (const n of ['간호조무사', '전문대이상 졸업자', '전문대학·대학졸업자(수시1차)', '지역인재수급자(호남권)']) assert.equal(isSpecial({ program_name: n }), true, n);
 });
