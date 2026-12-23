@@ -37,7 +37,7 @@ const scoreLink=node('a','현재 성적과 과목별 목표 비교 →');scoreLi
   let authSequence=0;document.addEventListener('edu:auth',e=>{++authSequence;setUser(e.detail);});const initialAuth=authSequence;
   import('./release-compass.js?v=compass9').then(({setupCompass})=>setupCompass(db,$('compass'),$('adminPanel'))).catch(()=>{});
   import('./release-management.js?v=cmp36').then(({setupManagement})=>setupManagement(db,$('adminPanel'))).catch(()=>{});
-  import('./release-admin.js?v=cmp36').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
+  import('./release-admin.js?v=cmp41').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
   import('./release-access.js?v=cmp36').then(({setupAccessAdmin})=>setupAccessAdmin(db,$('adminPanel'))).catch(()=>{});
   import('./release-univ-admin.js?v=cmp36').then(({setupUniversityChangesAdmin})=>setupUniversityChangesAdmin(db,$('adminPanel'))).catch(()=>{});
   import('./release-plans.js?v=cmp36').then(({setupPlans})=>{setupPlans(db,goals);return import('./release-goals.js?v=cmp36');}).then(({setupGoals})=>setupGoals(db,goals)).catch(()=>{});

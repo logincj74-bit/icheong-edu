@@ -1,4 +1,5 @@
 import {node,field,resultBox,empty,programTypes,safeSource,unavailable,admissionReviewLabels,sourceRelationLabels} from './release-data.js?v=cmp36';
+import {setupResultsImport} from './release-results-import.js?v=cmp41';
 import {convert as convertCsv,PROGRAM_COLUMNS} from './admissions-csv.js?v=cmp36';
 const E=(name,label,type='text',required=false,choices)=>({name,label,type,required,choices});
 const choices=values=>values.map(v=>Array.isArray(v)?v:[v,v]);
@@ -64,6 +65,7 @@ export function setupReleaseAdmin(db,parent){
  const reload=node('button','콘텐츠 관리 조회'),create=node('button','새 자료 작성');reload.type=create.type='button';create.disabled=true;section.append(reload,create);const emptyTrash=node('button','휴지통 비우기','danger');emptyTrash.type='button';emptyTrash.id='releaseEmptyTrash';emptyTrash.hidden=true;section.append(emptyTrash);const status=resultBox(section,'releaseManageStatus'),list=resultBox(section,'releaseManageList');
  const editor=node('form');editor.id='releaseContentForm';editor.hidden=true;const heading=node('h4','자료 편집'),fields=node('div');const save=node('button','콘텐츠 초안 저장'),cancel=node('button','편집 취소');cancel.type='button';editor.append(heading,fields,save,cancel);const editorStatus=resultBox(editor,'releaseContentStatus');section.append(editor);
  const importer = setupAdmissionsImport(db, section);
+ const resultsImporter = setupResultsImport(db, section);
  const previous=node('button','이전 콘텐츠 목록'),next=node('button','다음 콘텐츠 목록');previous.type=next.type='button';previous.hidden=next.hidden=true;section.append(previous,next);
  let owner=null,epoch=0,request=0,editRequest=0,offset=0,edit=null,editingKind=null,busy=false,lookups={university:[],source:[]},allowed=false,reviewEnabled=false,activeFields=[];
  function errorText(error){
@@ -169,7 +171,7 @@ export function setupReleaseAdmin(db,parent){
   try{const r=await db.rpc(k==='briefing'?'edu_admin_empty_briefing_trash':'edu_admin_empty_program_trash');if(r.error)throw r.error;
    await load();status.textContent=`휴지통에서 ${r.data?.deleted??0}건을 영구삭제했습니다.`+(r.data?.kept?` 회원이 저장한 전형 ${r.data.kept}건은 남겨 두었습니다.`:'');}
   catch(error){status.textContent=errorText(error);}finally{busy=false;emptyTrash.disabled=false;}};kind.onchange=state.onchange=()=>{if(busy)return;if(window.EduDrafts?.dirty()&&!window.EduDrafts.confirmLeave())return;close();offset=0;load();};next.onclick=()=>{if(!busy){offset+=20;load();}};previous.onclick=()=>{if(!busy){offset=Math.max(0,offset-20);load();}};
- let authSequence=0;function auth(user){++epoch;++request;owner=user?.id||null;allowed=false;reviewEnabled=false;importer.reset();close();list.replaceChildren();status.textContent='';create.disabled=true;}
+ let authSequence=0;function auth(user){++epoch;++request;owner=user?.id||null;allowed=false;reviewEnabled=false;importer.reset();resultsImporter.reset();if(owner)resultsImporter.show();close();list.replaceChildren();status.textContent='';create.disabled=true;}
  document.addEventListener('edu:edit-mbti',async e=>{const id=e.detail?.id;if(!id||busy||!owner)return;const version=epoch;try{const role=await db.rpc('edu_admin_context');if(version!==epoch||role.error||role.data?.is_admin!==true)return;let match=null;for(let at=0;at<1000&&!match;at+=20){const r=await db.rpc('edu_admin_list_mbti',{p_state:'published',p_kind:null,p_limit:20,p_offset:at});if(version!==epoch)return;if(r.error)throw r.error;match=r.data?.records?.find(x=>x.id===id);if(!r.data?.has_more)break;}if(!match)throw {code:'P0002'};window.EduShell.go('my-page');kind.value='mbti';state.value='published';offset=0;allowed=true;await open(match,'mbti');editor.scrollIntoView({block:'start'});}catch(error){status.textContent=errorText(error);window.EduShell.go('my-page');section.scrollIntoView({block:'start'});}});
  document.addEventListener('edu:auth',e=>{++authSequence;auth(e.detail);});const initial=authSequence;db.auth.getUser().then(r=>{if(initial===authSequence)auth(r.data?.user);}).catch(()=>{});
 }
