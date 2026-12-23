@@ -1,6 +1,6 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, schoolGrade } from './susi-consult.js?v=compass15';
-import { departmentKeywords, sameDepartment } from './compass-consult.js?v=compass15';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, schoolGrade, typeName } from './susi-consult.js?v=compass16';
+import { departmentKeywords, sameDepartment } from './compass-consult.js?v=compass16';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -37,6 +37,38 @@ function cutCell(rows, grade, hasOther) {
   return td;
 }
 
+// 결과 맨 위 요약. 이름이 이어진 작년 합격선이 있는 전형만, 최저를 못 맞추면 뺀다.
+function overview(cards, grade) {
+  const groups = { in: [], over: [], out: [] };
+  const latest = Math.max(...cards.flatMap((c) => (c.results || []).filter((r) => gradeCut(r) != null).map((r) => r.result_year)));
+  for (const { name, programs, results } of cards) {
+    if (!results) continue;
+    for (const { program: p, rows } of linkResults(programs, results).linked) {
+      const row = rows.find((r) => gradeCut(r) != null);
+      const cut = row ? gradeCut(row) : null;
+      const found = compareCut(grade, cut);
+      if (!found || p.judged.status === 'fail') continue;
+      const kind = typeName(p);
+      const plain = p.program_name.replace(/학생부(교과|종합)|전형|위주|수시/g, '').replace(/\(\s*\)/g, '').replace(/^\s*\((.*)\)\s*$/, '$1').trim() || p.program_name;
+      groups[found.side].push({ cut, text: `${name.replace(/대학교$/, '대')} ${plain}${kind && !plain.includes(kind) ? ` (${kind})` : ''} ${cut}${row.result_year < latest ? ` (${row.result_year}년)` : ''}${p.judged.status === 'check' ? ' · 최저 원문 확인' : ''}` });
+    }
+  }
+  if (!groups.in.length && !groups.over.length && !groups.out.length) return null;
+  const box = el('section', null, 'susi-overview');
+  box.append(el('h4', '한눈에 보기'));
+  for (const [side, title] of [['in', '작년 합격선 안쪽'], ['over', '걸침 (석차를 넣어 확인)'], ['out', '작년 합격선 바깥쪽']]) {
+    const list = groups[side].sort((a, b) => b.cut - a.cut);
+    if (!list.length) continue;
+    const row = el('div', null, `susi-over-${side}`);
+    row.append(el('strong', `${title} ${list.length}개`));
+    const ul = el('ul'); for (const x of list.slice(0, 15)) ul.append(el('li', x.text));
+    if (list.length > 15) ul.append(el('li', `그 밖의 ${list.length - 15}개는 아래 대학별 표에 있어요`));
+    row.append(ul); box.append(row);
+  }
+  box.append(el('small', '숫자는 가장 최근 합격선(70% 컷)이에요. 수능최저가 부족한 전형과 작년 자료가 없거나 이름이 바뀐 전형은 빠져 있어 아래 대학별 표에서 봐요. 합격 확률이 아니에요.'));
+  return box;
+}
+
 function universityCard(name, region, programs, results, grade, withSpecial) {
   const card = el('article', null, 'susi-card');
   const units = [...new Set(programs.map((p) => p.unit))];
@@ -48,15 +80,19 @@ function universityCard(name, region, programs, results, grade, withSpecial) {
   for (const t of ['2028 전형', '수능최저', '작년 컷']) head.append(el('th', t));
   table.append(head);
   const { linked, others } = results ? linkResults(programs, results) : { linked: programs.map((program) => ({ program, rows: [] })), others: [] };
-  const other = others.map((r) => ({ r, cut: gradeCut(r) })).filter((x) => x.cut != null && (withSpecial || !isSpecial(x.r)));
+  const seen = others.filter((r) => withSpecial || !isSpecial(r));
+  const other = seen.map((r) => ({ r, cut: gradeCut(r) })).filter((x) => x.cut != null);
+  // 등급 기준을 밝히지 않은 자료는 값만 보여 주고 내신과 비교하지 않는다.
+  const loose = seen.filter((r) => r.final_cut_70 != null && /미표기/.test(r.score_basis || ''));
   // 작년 합격선이 있는 전형을 먼저, 자격이 필요한 지역의사 전형을 나중에 보여 준다
   const order = ({ program: p, rows }) => (regionKind(p) === '지역의사' ? 2 : rows.some((r) => gradeCut(r) != null) ? 0 : 1);
   for (const { program: p, rows } of linked.sort((a, b) => order(a) - order(b) || (b.program.quota || 0) - (a.program.quota || 0))) {
     const tr = el('tr');
     const first = el('td', p.program_name);
-    const extra = [units.length > 1 && p.unit, p.campus, quota(p), regionKind(p) && `${regionKind(p)} 자격 필요`].filter(Boolean).join(' · ');
+    const kind = typeName(p);
+    const extra = [kind && !p.program_name.includes(kind) && `${kind}전형`, units.length > 1 && p.unit, p.campus !== '본교' && p.campus, quota(p), regionKind(p) && `${regionKind(p)} 자격 필요`].filter(Boolean).join(' · ');
     first.append(el('small', extra));
-    tr.append(first, minimumCell(p.judged), cutCell(rows, grade, other.length > 0 && regionKind(p) !== '지역의사'));
+    tr.append(first, minimumCell(p.judged), cutCell(rows, grade, other.length + loose.length > 0 && regionKind(p) !== '지역의사'));
     table.append(tr);
   }
   const wrap = el('div', null, 'data-table-wrap');
@@ -67,6 +103,12 @@ function universityCard(name, region, programs, results, grade, withSpecial) {
     card.append(el('p', '이름이 바뀌었거나 교과·종합을 구분할 수 없는 작년 전형', 'susi-other-title'));
     const list = el('ul', null, 'susi-other');
     for (const { r, cut } of other) list.append(el('li', `${year(r)} ${r.program_name}${r.campus ? ` (${r.campus})` : ''}: ${cut} → ${compareCut(grade, cut).text}`));
+    card.append(list);
+  }
+  if (loose.length) {
+    card.append(el('p', '등급 기준이 원문에 없어 비교하지 않은 작년 자료 (70% 컷)', 'susi-other-title'));
+    const list = el('ul', null, 'susi-other');
+    for (const r of loose) list.append(el('li', `${year(r)} ${r.program_name}: ${Number(r.final_cut_70)}`));
     card.append(list);
   }
   const more = el('details');
@@ -205,7 +247,10 @@ export function buildSusiView(db, printResult) {
         el('p', '작년 합격선은 모두 9등급제예요. 5등급제 내신은 정확한 한 값으로 바꿀 수 없어서 가능한 범위로만 비교해요. 석차를 넣으면 범위가 좁아져요.', 'compass-warn'));
       if (!names.length) { result.append(el('p', all.length ? '조건에 맞는 전형이 없어요. 아래 선택 칸을 바꿔 보세요.' : '이 지역에서 그 학과의 수시 전형을 찾지 못했어요. 학과 이름을 짧게 적어 보세요. (예: 간호)', 'empty-state')); return; }
       result.append(el('p', `${names.length}개 대학, 전형 ${kept.length}개${all.length > shown.length ? ` (특별전형 ${all.length - shown.length}개는 숨김)` : ''}`, 'source-note'));
-      for (const c of cards) result.append(universityCard(c.name, c.region, foldRegionDoctor(kept.filter((p) => p.university === c.name && p.region === c.region)), loaded.get(c.name), grade, special.checked));
+      for (const c of cards) { c.programs = foldRegionDoctor(kept.filter((p) => p.university === c.name && p.region === c.region)); c.results = loaded.get(c.name); }
+      const top = overview(cards, grade);
+      if (top) result.append(top);
+      for (const c of cards) result.append(universityCard(c.name, c.region, c.programs, c.results, grade, special.checked));
       for (const t of ['작년 컷은 대학이 발표한 70% 컷이에요. 최종등록자 가운데 위에서 70% 지점 학생의 내신이에요. 숫자가 작을수록 좋은 성적이고, 대학마다 내신 계산 방법이 달라요.', '종합전형은 내신보다 학생부 내용이 중요해요. 합격선만으로 판단하지 마세요.', "'원문 확인'은 수능최저 문장을 자동으로 판정하지 않은 전형이에요. 충족 여부는 원문을 읽고 판단하세요."]) result.append(el('p', `· ${t}`, 'source-note'));
       const print = el('button', '상담 결과 출력'); print.type = 'button';
       print.addEventListener('click', () => printResult(result));

@@ -2,11 +2,11 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass15';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass15';
-import { referencePosition } from './compass-reference.js?v=compass15';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, subjectGains } from './compass-consult.js?v=compass15';
-import { buildSusiView } from './release-susi.js?v=compass15';
+import { calculateCompass } from './compass-engine.js?v=compass16';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass16';
+import { referencePosition } from './compass-reference.js?v=compass16';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, subjectGains } from './compass-consult.js?v=compass16';
+import { buildSusiView } from './release-susi.js?v=compass16';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);

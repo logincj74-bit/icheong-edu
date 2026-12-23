@@ -186,7 +186,7 @@ export function judgeMinimum(source, grades) {
 }
 
 /* ---------- 전형과 작년 입결 ---------- */
-const SPECIAL = /농\s*[·.]?\s*어촌|기초생활|기회|고른|특성화|저소득|차상위|재직|장애|특수교육|배려|보훈|한마음|이웃|사회통합|재외국민|외국인|다문화|북한|서해|만학|성인|평생|군위탁|계약|정원\s*외/;
+const SPECIAL = /농\s*[·.]?\s*어촌|기초생활|기회|고른|특성화|저소득|차상위|재직|장애|특수교육|배려|보훈|한마음|이웃|사회통합|재외국민|외국인|다문화|북한|서해|만학|성인|평생|군위탁|계약|수급자|조무사|전문대|대학\s*졸업|정원\s*외/;
 const REGION_DOCTOR = /지역의사/;
 const REGIONAL = /지역인재|강원인재|지역의사/;
 export const isSpecial = (p) => SPECIAL.test(`${p.program_name} `) || /정원외|재외국민/.test(String(p.schedule_note || ''));
@@ -201,11 +201,14 @@ export function programKey(name, programType = '') {
   const named = /교과/.test(text) && !/종합/.test(text) ? '교과' : /종합/.test(text) && !/교과/.test(text) ? '종합' : '';
   // 이름에 구분이 없을 때만 원문 표에서 옮긴 전형 유형을 쓴다.
   const type = named || { school_record: '교과', comprehensive: '종합' }[programType] || '';
-  const key = text.replace(/학생부|종합|교과|위주|수시모집|수시|전형|[\s()[\]<>:·,_-]/g, '').replace(/권$/, '')
+  // 'Ⅰ'과 '1'은 같은 번호다.
+  const key = text.replace(/Ⅰ/g, '1').replace(/Ⅱ/g, '2').replace(/Ⅲ/g, '3').replace(/학생부|종합|교과|위주|수시모집|수시|전형|[\s()[\]<>:·,_-]/g, '').replace(/권$/, '')
     // 전북대 2025: 지역인재1유형(호남권)·2유형(전북권). 유형 번호가 지역을 이미 정한다.
     .replace(/(지역인재1유형)호남$|(지역인재2유형)전북$/, '$1$2');
   return { type, key };
 }
+// 화면에 붙일 전형 유형. 이름만으로는 '일반학생'(종합)과 '일반전형'(교과)을 구분할 수 없다.
+export const typeName = (p) => programKey(p.program_name, p.program_type).type || { essay: '논술', practical: '실기', special: '특별' }[p.program_type] || '';
 const PAIRS = [/^(의예|의학|의과대학)/, /^(치의예|치의학)/, /^(한의예|한의학)/, /^(수의예|수의학)/];
 const unitKey = (unit) => {
   const text = String(unit || '').replace(/\(.*?\)/g, '').replace(/\s/g, '');
@@ -268,9 +271,11 @@ export function compareCut(grade, cut) {
   if (cut == null || !grade || grade.error) return null;
   if (grade.exact) {
     const diff = round2(cut - grade.low);
-    return { diff, text: diff > 0 ? `${diff} 안쪽` : diff < 0 ? `${Math.abs(diff)} 부족` : '같음' };
+    return { side: diff >= 0 ? 'in' : 'out', diff, text: diff > 0 ? `${diff} 안쪽` : diff < 0 ? `${Math.abs(diff)} 부족` : '같음' };
   }
-  if (grade.high <= cut) return { text: '범위 전체가 안쪽' };
-  if (grade.low > cut) return { text: '범위 전체가 바깥쪽' };
-  return { text: '범위에 걸침 (판단 어려움)' };
+  if (grade.high <= cut) return { side: 'in', text: '범위 전체가 안쪽' };
+  if (grade.low > cut) return { side: 'out', text: '범위 전체가 바깥쪽' };
+  // 범위 안에서 합격선이 놓인 자리만 말한다. 학생이 어디에 있는지는 모르므로 확률이 아니다.
+  const at = (cut - grade.low) / (grade.high - grade.low);
+  return { side: 'over', at, text: at >= 2 / 3 ? '걸침 · 범위 대부분이 안쪽' : at <= 1 / 3 ? '걸침 · 범위 대부분이 바깥쪽' : '걸침 · 석차로 확인' };
 }

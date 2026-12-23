@@ -1,6 +1,6 @@
 // 프로필 카드: 사진·이름·요약을 마이페이지와 더보기 맨 위에 보여 준다(이청Trip과 같은 모양).
 // 사진은 기기에서 256px로 줄여 본인 프로필 행(edu_profiles.avatar_data)에만 저장한다.
-import {node} from './release-data.js?v=cmp48';
+import {node} from './release-data.js?v=cmp49';
 const MAX=256;
 function shrink(file){return new Promise((ok,no)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const s=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=Math.min(MAX,s);const g=c.getContext('2d');g.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',0.82));};img.onerror=()=>{URL.revokeObjectURL(url);no(Error('image'));};img.src=url;});}
 export function setupProfile(db){
