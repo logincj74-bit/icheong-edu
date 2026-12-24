@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, sameUnit, schoolGrade, typeName, unitDetail } from '../susi-consult.js';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from '../susi-consult.js';
 
 const G = { korean: 1, math: 1, english: 1, social: 1, science: 2, history: null };
 const status = (text, grades = G) => judgeMinimum(text, grades).status;
@@ -180,4 +180,31 @@ test('세부 전공이 다른 작년 합격선은 잇지 않는다', () => {
   assert.deepEqual(link(['한의예과'], [old('한의예과(인문)', 1.1), old('한의예과(자연)', 1.2)]), [[[1.1, 1.2]], []]);
   assert.deepEqual(link(['경영학과'], [old('경영학과', 3.1), old('경영학과(야)', 4.1)]), [[[3.1]], [4.1]]);
   assert.deepEqual(link(['간호학부'], [old('간호학부', 2.1), old('간호학부(자연)', 2.2, 2025)]), [[[2.1, 2.2]], []]);
+});
+
+test('소득 자격이 필요한 지역인재 2유형은 특별전형으로 본다', () => {
+  for (const [university, program_name] of [['전주대학교', '학생부교과(지역인재2전형)'], ['국립군산대학교', '지역인재Ⅱ'], ['대전대학교', '지역인재Ⅱ전형']]) assert.equal(isSpecial({ university, program_name }), true, university);
+  for (const [university, program_name] of [['전주대학교', '학생부교과(지역인재1전형)'], ['우석대학교', '지역인재2'], ['인제대학교', '지역인재Ⅱ전형'], ['전북대학교', '학생부교과(지역인재2유형전형)']]) assert.equal(isSpecial({ university, program_name }), false, university);
+});
+
+test('이름이 바뀐 작년 전형은 유형과 지역인재 구분이 같을 때만 최근 해를 고른다', () => {
+  const plan = (program_name, status = 'met') => ({ program_name, program_type: 'school_record', unit: '간호학과', campus: null, judged: { status } });
+  const old = (name, cut, extra) => past(name, cut, { unit: '간호학과', program_type: 'school_record', result_year: 2026, ...extra });
+  const pick = (plans, rows) => { const x = linkResults(plans, rows); return renamedResults(x.linked, x.others).map((r) => r.final_cut_70); };
+  const rows = [old('지역인재', 3.5), old('지역인재', 3.7, { result_year: 2025 }), old('교과중심', 3.1)];
+  assert.deepEqual(pick([plan('지역인재(호남권)')], rows), [3.5]);
+  assert.deepEqual(pick([plan('지역인재(호남권)', 'fail')], rows), []);
+  assert.deepEqual(pick([plan('지역인재')], rows), []);
+  assert.deepEqual(pick([plan('지역인재(호남권)')], [old('지역인재', 3.5, { program_type: 'comprehensive' })]), []);
+});
+
+test('전남대 수능최저: 시행계획 20쪽의 반영 영역을 적은 문장을 판정한다', () => {
+  const g = { korean: 3, math: 3, english: 2, social: 3, science: 4, history: null };
+  const areas = '국어, 수학, 영어, 탐구(1과목) 중 ';
+  assert.equal(judgeMinimum(`${areas}3개 영역 합 9등급 이내(20쪽)`, g).sum, 8);
+  assert.equal(judgeMinimum(`${areas}2개 영역 합 7등급 이내(20쪽)`, g).sum, 5);
+  const pro = judgeMinimum('국어, 수학, 영어, 탐구(2개 과목 평균, 소수점 이하 절사하지 않음) 중 수학 포함 3개 영역 합 8등급 이내(20쪽)', { ...g, korean: 5 });
+  assert.equal(pro.status, 'fail'); assert.equal(pro.sum, 8.5);
+  const med = judgeMinimum('국어, 수학, 영어, 탐구(2개 과목 평균, 소수점 이하 절사하지 않음) 중 수학과 탐구 포함 3개 영역 합 9등급 이내(20쪽)', g);
+  assert.equal(med.status, 'met'); assert.equal(med.sum, 8.5);
 });

@@ -189,7 +189,11 @@ export function judgeMinimum(source, grades) {
 const SPECIAL = /농\s*[·.]?\s*어촌|기초생활|기회|고른|특성화|저소득|차상위|재직|장애|특수교육|배려|보훈|한마음|이웃|사회통합|재외국민|외국인|다문화|북한|서해|만학|성인|평생|군위탁|계약|수급자|조무사|전문대|대학\s*졸업|정원\s*외/;
 const REGION_DOCTOR = /지역의사/;
 const REGIONAL = /지역인재|강원인재|지역의사/;
-export const isSpecial = (p) => SPECIAL.test(`${p.program_name} `) || /정원외|재외국민/.test(String(p.schedule_note || ''));
+// 이름만으로는 알 수 없지만 기초·차상위 같은 자격이 필요한 지역인재 전형(각 대학 2028 시행계획에서 확인).
+// 우석대·인제대·전북대의 지역인재 2는 소득 자격이 없으므로 넣지 않는다.
+const LOW_INCOME_REGIONAL = ['국립군산대학교', '대전대학교', '전주대학교'];
+const needsLowIncome = (p) => LOW_INCOME_REGIONAL.includes(p.university) && /지역인재\s*(?:Ⅱ|2)/.test(String(p.program_name || ''));
+export const isSpecial = (p) => SPECIAL.test(`${p.program_name} `) || needsLowIncome(p) || /정원외|재외국민/.test(String(p.schedule_note || ''));
 export const regionKind = (p) => {
   const text = `${p.program_name} ${p.schedule_note || ''}`;
   return REGION_DOCTOR.test(text) ? '지역의사' : REGIONAL.test(text) ? '지역인재' : '';
@@ -295,6 +299,15 @@ export function linkResults(programs, results) {
   });
   const others = usable.filter((r) => !used.has(r) && programs.some((p) => sameUnit(r.unit, p.unit) && branch(r.campus) === branch(p.campus))).sort((x, y) => y.result_year - x.result_year);
   return { linked, others };
+}
+// 이름이 달라 잇지 못한 작년 전형 가운데, 합격선이 이어지지 않은 2028 전형과 유형·지역인재 구분이 같은 것만 고른다.
+// 같은 전형이라고 단정하지 않으므로 화면에는 작년 이름을 그대로 적는다. 가장 최근 해만 쓴다.
+export function renamedResults(linked, others) {
+  const open = linked.filter(({ program, rows }) => program.judged?.status !== 'fail' && !rows.some((r) => gradeCut(r) != null));
+  const found = others.filter((r) => gradeCut(r) != null && !isSpecial(r)
+    && open.some(({ program: p }) => typeName(p) && typeName(p) === typeName(r) && regionKind(p) === regionKind(r) && sameUnit(p.unit, r.unit)));
+  const newest = Math.max(...found.map((r) => r.result_year));
+  return found.filter((r) => r.result_year === newest);
 }
 // grade: schoolGrade() 결과. 9등급제는 차이를, 5등급제는 범위와의 관계만 돌려준다.
 export function compareCut(grade, cut) {
