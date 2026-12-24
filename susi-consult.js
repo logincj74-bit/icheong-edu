@@ -251,7 +251,12 @@ export const sameUnit = (a, b) => {
 export const unitDetail = (unit) => splitUnit(unit).detail;
 // 계열로 묶어 뽑는 모집단위(p.members)는 그 안의 학과로 따로 뽑던 작년 자료도 같은 줄에 잇는다.
 const memberUnit = (p, r) => (p.members || []).some((m) => sameUnit(r.unit, m) && unitDetail(r.unit) === unitDetail(m));
-export const pastOf = (p, r) => sameUnit(r.unit, p.unit) || memberUnit(p, r);
+// 전공만 따로 뽑는 '융합경영전공'은 작년 '경영학부(융합경영전공)'과 같은 곳이다. '경영학부' 전체와는 잇지 않는다.
+const majorOf = (p, r) => {
+  const m = String(r.unit || '').trim().match(/^[^\s()]+학부\(([^()/,·ㆍ]+전공)\)$/);
+  return !!m && /^[^\s()]+전공$/.test(String(p.unit || '').trim()) && unitKey(m[1]) === unitKey(p.unit);
+};
+export const pastOf = (p, r) => sameUnit(r.unit, p.unit) || majorOf(p, r) || memberUnit(p, r);
 
 // 9등급제 내신으로 읽을 수 있는 최종등록자·입학자 컷만 비교한다.
 export function gradeCut(row) {
@@ -297,7 +302,7 @@ export function linkResults(programs, results) {
     const self = /전공$/.test(base) ? unitDetail(`(${base})`) : '';
     const otherMajor = (x) => self && /학부\(.*전공\)$/.test(x.unit) && unitDetail(x.unit) !== self;
     const near = (x) => branch(x.campus) === branch(p.campus)
-      && ((sameUnit(x.unit, p.unit) && !otherMajor(x) && (!detail || !unitDetail(x.unit) || unitDetail(x.unit) === detail)) || memberUnit(p, x));
+      && ((sameUnit(x.unit, p.unit) && !otherMajor(x) && (!detail || !unitDetail(x.unit) || unitDetail(x.unit) === detail)) || majorOf(p, x) || memberUnit(p, x));
     const twins = programs.filter((q) => { if (!near(q)) return false; const k = programKey(q.program_name, q.program_type); return k.key === mine.key && k.type !== mine.type; });
     const found = usable.filter((r) => {
       const k = programKey(r.program_name, r.program_type);
