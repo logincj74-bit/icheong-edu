@@ -90,3 +90,17 @@ test('보건·경영·경제·기계·전자 분야도 함께 찾고, 닮은 글
   assert.equal(find('전자공학과', '조선대학교', '바이오메디컬대학(통합)'), null);
   assert.equal(find('경영학과', '조선대학교', '라이프케어대학(통합)'), null);
 });
+
+test('전주대 경영대학은 소속 학과로 찾고, 경영학과를 원하면 희망 학과로 본다', () => {
+  assert.deepEqual(find('경영학과', '전주대학교', '경영대학'), { same: true, members: ['경영학과'] });
+  assert.equal(find('경영학과', '가상대학교', '인문콘텐츠대학'), null);
+  assert.ok(find('영어영문학과', '전주대학교', '인문콘텐츠대학').same);
+});
+
+test('전공만 뽑는 곳은 작년 학부(전공)과 잇고 학부 전체와는 잇지 않는다', () => {
+  const p = { id: 'a', university: '가상대학교', campus: '본교', unit: '융합경영전공', program_type: 'school_record', program_name: '학생부교과(일반)' };
+  const r = (id, unit, cut) => ({ id, unit, campus: '본교', round: 'susi', state: 'published', result_year: 2026, program_type: 'school_record', program_name: '학생부교과(일반)', final_cut_70: cut, score_basis: '최종등록자 학생부등급' });
+  const { linked, others } = linkResults([p], [r('x', '경영학부', 5.1), r('y', '경영학부(융합경영전공)', 4.2), r('z', '경영학부(데이터경영전공)', 6.3)]);
+  assert.deepEqual(linked[0].rows.map((x) => x.id), ['y']);
+  assert.deepEqual(others, []);
+});
