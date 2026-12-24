@@ -2,11 +2,11 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass19';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass19';
-import { referencePosition } from './compass-reference.js?v=compass19';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass19';
-import { buildSusiView } from './release-susi.js?v=compass19';
+import { calculateCompass } from './compass-engine.js?v=compass20';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass20';
+import { referencePosition } from './compass-reference.js?v=compass20';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass20';
+import { buildSusiView } from './release-susi.js?v=compass20';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -239,7 +239,7 @@ export function buildCompassView(db) {
   };
 
   const univSelect = el('select');
-  for (const name of Object.keys(COMPASS_UNITS)) { const o = el('option', name); o.value = name; univSelect.append(o); }
+  for (const name of Object.keys(COMPASS_UNITS).sort((a, b) => a.localeCompare(b, 'ko'))) { const o = el('option', name); o.value = name; univSelect.append(o); }
   field('대학', univSelect);
   const unitSearch = el('input'); unitSearch.type = 'search'; unitSearch.placeholder = '모집단위 검색 (예: 간호)';
   field('모집단위 검색', unitSearch);
