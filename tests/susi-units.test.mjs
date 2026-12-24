@@ -72,3 +72,21 @@ test('한국기술교육대 수능최저: 계열마다 꼭 넣는 과목이 다�
   assert.equal(judgeMinimum(`${base}수학 필수 반영 제외(디자인)`, { ...g, korean: 7, math: 7 }).sum, 5);
   assert.equal(judgeMinimum(`${base}처음 보는 조건`, g).status, 'check');
 });
+
+test('보건·경영·경제·기계·전자 분야도 함께 찾고, 닮은 글자만 있는 학과는 넣지 않는다', () => {
+  const rows = {
+    물리치료학과: [['작업치료학과', '방사선학과', '치위생과'], ['간호학과', '보건행정학과']],
+    경영학과: [['회계학과', '경영정보학과', '회계세무학과 [야간]', '데이터경영전공'], ['인문사회계열', '호텔경영학과', '산업경영공학과', '문화예술경영전공', '소프트웨어경영학부']],
+    경제학과: [['무역학과', '국제통상학부', '금융학부'], ['농업경제학과', '식품자원경제학과']],
+    기계공학과: [['미래자동차학과', '로봇공학과', '항공우주공학과'], ['기계공학교육과', '생물산업기계공학과', '항공운항학과', '자동차·운송디자인학과']],
+    전자공학과: [['전기공학과', '반도체공학과', '전기정보공학과'], ['전자상거래학과', '반도체물리학과', '신소재공학부(전자재료공학전공)']],
+  };
+  for (const [wanted, [yes, no]] of Object.entries(rows)) {
+    for (const u of yes) assert.deepEqual(find(wanted, '가상대학교', u), { same: false, members: [] }, `${wanted} ${u}`);
+    for (const u of no) assert.equal(find(wanted, '가상대학교', u), null, `${wanted} ${u}`);
+  }
+  for (const w of ['간호학과', '간호', '의예과', '국어교육과', '기계공학교육과']) assert.equal(familyOf(w), null, w);
+  assert.equal(familyOf('경영'), familyOf('회계학과'));
+  assert.equal(find('전자공학과', '조선대학교', '바이오메디컬대학(통합)'), null);
+  assert.equal(find('경영학과', '조선대학교', '라이프케어대학(통합)'), null);
+});
