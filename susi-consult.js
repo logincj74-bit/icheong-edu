@@ -56,6 +56,10 @@ export function parseMinimum(source) {
     || raw === '응시 제한 없으며, 수능 최저학력기준을 적용하지 않음') return { kind: 'none' };
   let t = raw.replace(/사\/과탐/g, '사탐/과탐').replace(/[·・]/g, ',').replace(/\s+/g, ' ')
     .replace(/\(기본 기준 합 \d에서 1등급 하향 적용\)/, ' ');
+  // 한국기술교육대: 탐구는 과학·사회 중 잘 본 하나, 계열마다 꼭 넣는 과목이 다르다
+  t = t.replace(/탐구\(과\/사 중 상위 1개\)/, '탐구(사회,과학 중 상위 1개)')
+    .replace(/; ?공학,ICT계열 수학 필수 반영$/, ' 수학 필수').replace(/; ?사회계열 국어 필수 반영$/, ' 국어 필수')
+    .replace(/; ?(?:사회계열 필수반영과목 없음|수학 필수 반영 제외\(디자인\))$/, '');
   // '과학 필수'는 과학을 꼭 넣으라는 뜻인지 탐구 과목이 과학이라는 뜻인지 문장만으로 알 수 없다
   if (/과학 필수/.test(t)) return { kind: 'unknown' };
   const take = (re) => { const m = t.match(re); if (m) t = t.replace(re, ' '); return m; };
@@ -94,7 +98,7 @@ export function parseMinimum(source) {
   // 반드시 넣는 영역
   if (/국어, 수학 중 1개 과목 포함/.test(t)) out.oneOfKM = true;
   if (/국어, 수학 모두 포함/.test(t)) out.bothKM = true;
-  if (/국어 포함/.test(t)) out.korean = true;
+  if (/국어 포함|국어 필수$/.test(t)) out.korean = true;
   if (/수학 ?(?:을 )?(?:포함|필수|의무|영역 ?포함|영역 반영 필수)|수학\(필수\)|수학을 포함|수학(?:과|, ?)탐구 ?(?:2개 과목[^;]*)?포함|과 ?수학 ?합산|수학과 탐구|수학 필수/.test(t)) out.math = true;
   if (/탐구\(평균\)를 필수|수학과 탐구|수학, ?탐구 포함/.test(t)) out.inquiryRequired = true;
   if (/필수 응시, 국어,영어 중|응시 필수, 국어,영어 중/.test(t)) { out.math = true; out.inquiryRequired = true; }
@@ -215,9 +219,9 @@ export function programKey(name, programType = '') {
 export const typeName = (p) => programKey(p.program_name, p.program_type).type || { essay: '논술', practical: '실기', special: '특별' }[p.program_type] || '';
 const PAIRS = [/^(의예|의학|의과대학)/, /^(치의예|치의학)/, /^(한의예|한의학)/, /^(수의예|수의학)/];
 const unitKey = (unit) => {
-  const text = String(unit || '').replace(/\(.*?\)/g, '').replace(/\s/g, '');
+  const text = String(unit || '').replace(/\(.*?\)/g, '').replace(/[\s·ㆍ‧∙・]/g, '');
   const pair = PAIRS.findIndex((re) => re.test(text));
-  return pair >= 0 ? `#${pair}` : text.replace(/^약학대학.*$/, '약학과').replace(/(학과|학부|전공|과|부)$/, '');
+  return pair >= 0 ? `#${pair}` : text.replace(/^약학대학.*$/, '약학과').replace(/(학과|학부|학전공|전공|과|부)$/, '');
 };
 // '예술학부 무대미술전공'·'공과대학 건축학과'의 앞 소속을 뗀 이름. 소속마다 따로 뽑는 자유전공·자율전공은 떼지 않는다.
 const withoutParent = (unit) => {
@@ -245,6 +249,9 @@ export const sameUnit = (a, b) => {
   return x.whole === y.whole || x.own === y.whole || x.whole === y.own;
 };
 export const unitDetail = (unit) => splitUnit(unit).detail;
+// 계열로 묶어 뽑는 모집단위(p.members)는 그 안의 학과로 따로 뽑던 작년 자료도 같은 줄에 잇는다.
+const memberUnit = (p, r) => (p.members || []).some((m) => sameUnit(r.unit, m) && unitDetail(r.unit) === unitDetail(m));
+export const pastOf = (p, r) => sameUnit(r.unit, p.unit) || memberUnit(p, r);
 
 // 9등급제 내신으로 읽을 수 있는 최종등록자·입학자 컷만 비교한다.
 export function gradeCut(row) {
@@ -285,27 +292,36 @@ export function linkResults(programs, results) {
     const mine = programKey(p.program_name, p.program_type);
     const detail = unitDetail(p.unit);
     // 세부 전공이 서로 다르면 잇지 않는다. 한쪽에만 적혀 있으면 잇고 화면에 작년 학과 이름을 함께 보여 준다.
-    const near = (x) => sameUnit(x.unit, p.unit) && branch(x.campus) === branch(p.campus) && (!detail || !unitDetail(x.unit) || unitDetail(x.unit) === detail);
+    // '건축학전공'만 뽑는 모집단위에 작년 '건축학부(건축공학전공)'을 잇지 않는다.
+    const base = String(p.unit || '').replace(/\(.*?\)/g, '').trim();
+    const self = /전공$/.test(base) ? unitDetail(`(${base})`) : '';
+    const otherMajor = (x) => self && /학부\(.*전공\)$/.test(x.unit) && unitDetail(x.unit) !== self;
+    const near = (x) => branch(x.campus) === branch(p.campus)
+      && ((sameUnit(x.unit, p.unit) && !otherMajor(x) && (!detail || !unitDetail(x.unit) || unitDetail(x.unit) === detail)) || memberUnit(p, x));
     const twins = programs.filter((q) => { if (!near(q)) return false; const k = programKey(q.program_name, q.program_type); return k.key === mine.key && k.type !== mine.type; });
     const found = usable.filter((r) => {
       const k = programKey(r.program_name, r.program_type);
       return near(r) && k.key === mine.key && (k.type === mine.type || ((!k.type || !mine.type) && !twins.length));
     }).sort((x, y) => y.result_year - x.result_year);
     // 같은 해에 세부 전공까지 같은 자료가 있으면 그 해는 그것만 쓴다.
-    const exact = new Set(found.filter((r) => unitDetail(r.unit) === detail).map((r) => r.result_year));
-    const rows = found.filter((r) => !exact.has(r.result_year) || unitDetail(r.unit) === detail);
+    // '컴퓨터공학전공'을 따로 뽑으면 작년 '컴퓨터공학부(컴퓨터공학전공)'이 '컴퓨터공학부' 전체보다 가깝다.
+    const rank = (r) => { const d = unitDetail(r.unit); return self && d === self ? 2 : d === detail && sameUnit(r.unit, p.unit) ? 1 : 0; };
+    const best = new Map();
+    for (const r of found) best.set(r.result_year, Math.max(best.get(r.result_year) || 0, rank(r)));
+    const rows = found.filter((r) => rank(r) === best.get(r.result_year));
     rows.forEach((r) => used.add(r));
     return { program: p, rows };
   });
-  const others = usable.filter((r) => !used.has(r) && programs.some((p) => sameUnit(r.unit, p.unit) && branch(r.campus) === branch(p.campus))).sort((x, y) => y.result_year - x.result_year);
+  const others = usable.filter((r) => !used.has(r) && programs.some((p) => pastOf(p, r) && branch(r.campus) === branch(p.campus))).sort((x, y) => y.result_year - x.result_year);
   return { linked, others };
 }
 // 이름이 달라 잇지 못한 작년 전형 가운데, 합격선이 이어지지 않은 2028 전형과 유형·지역인재 구분이 같은 것만 고른다.
 // 같은 전형이라고 단정하지 않으므로 화면에는 작년 이름을 그대로 적는다. 가장 최근 해만 쓴다.
+const otherDetail = (p, r) => unitDetail(p.unit) && unitDetail(r.unit) && unitDetail(p.unit) !== unitDetail(r.unit) && !memberUnit(p, r);
 export function renamedResults(linked, others) {
   const open = linked.filter(({ program, rows }) => program.judged?.status !== 'fail' && !rows.some((r) => gradeCut(r) != null));
   const found = others.filter((r) => gradeCut(r) != null && !isSpecial(r)
-    && open.some(({ program: p }) => typeName(p) && typeName(p) === typeName(r) && regionKind(p) === regionKind(r) && sameUnit(p.unit, r.unit)));
+    && open.some(({ program: p }) => typeName(p) && typeName(p) === typeName(r) && regionKind(p) === regionKind(r) && pastOf(p, r) && !otherDetail(p, r)));
   const newest = Math.max(...found.map((r) => r.result_year));
   return found.filter((r) => r.result_year === newest);
 }

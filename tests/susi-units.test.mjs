@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { departmentKeywords } from '../compass-consult.js';
+import { familyOf, matchUnit, searchWords } from '../susi-units.js';
+import { judgeMinimum, linkResults, renamedResults, sameUnit } from '../susi-consult.js';
+
+const find = (wanted, university, unit) => matchUnit(university, unit, departmentKeywords(wanted), familyOf(wanted));
+// 합격선은 모두 가상 값이다.
+const past = (unit, name, cut, more = {}) => ({ unit, program_name: name, program_type: 'school_record', final_cut_70: cut, score_basis: '최종등록자 학생부등급', state: 'published', round: 'susi', result_year: 2026, ...more });
+const plan = (unit, name, more = {}) => ({ unit, program_name: name, program_type: 'school_record', judged: { status: 'none' }, ...more });
+
+test('계열로 묶어 뽑는 대학은 원문의 소속 학과로 찾는다', () => {
+  assert.deepEqual(find('경영학과', '전북대학교', '경상계열'), { same: true, members: ['경영학과'] });
+  assert.deepEqual(find('기계공학과', '원광대학교', '공학2계열'), { same: true, members: ['기계공학전공'] });
+  assert.deepEqual(find('컴퓨터공학과', '조선대학교', '에이지테크대학(통합)'), { same: true, members: ['AIㆍSW학부(컴퓨터공학전공)'] });
+  assert.deepEqual(find('컴퓨터공학과', '전북대학교', '공학계열2'), { same: false, members: ['컴퓨터인공지능학부'] });
+  assert.equal(find('간호학과', '전북대학교', '공학계열2'), null);
+  assert.equal(find('경영학과', '다른대학교', '경상계열'), null);
+  assert.ok(searchWords(departmentKeywords('경영학과'), null).includes('경상계열'));
+  assert.deepEqual(searchWords(departmentKeywords('간호학과'), familyOf('간호학과')), ['간호학']);
+});
+
+test('컴퓨터 관련 학과만 함께 찾고 다른 분야는 넣지 않는다', () => {
+  for (const u of ['소프트웨어학과', '인공지능학부', '정보보안학과', 'AI·소프트웨어전공', 'AI학과', 'SW융합계열광역', '전자컴퓨터공학부(전자공학전공,컴퓨터정보통신공학전공)']) assert.deepEqual(find('컴퓨터공학과', '가상대학교', u), { same: false, members: [] }, u);
+  for (const u of ['컴퓨터교육과', 'AI경영정보학과', 'AI디자인학과', 'AI의공학과', '경호보안학과', '의료인공지능공학과', '컴퓨터통계학과', '기계공학과']) assert.equal(find('컴퓨터공학과', '가상대학교', u), null, u);
+  assert.equal(find('컴퓨터공학과', '가상대학교', '컴퓨터공학전공').same, true);
+  assert.equal(familyOf('컴퓨터교육과'), null);
+  assert.equal(familyOf('간호학과'), null);
+});
+
+test('학부와 전공, 가운뎃점만 다른 이름은 같은 학과로 본다', () => {
+  assert.ok(sameUnit('컴퓨터공학전공', '컴퓨터공학부'));
+  assert.ok(sameUnit('AIㆍSW학부(인공지능공학전공)', 'AI・SW학부(인공지능공학전공)'));
+  assert.ok(!sameUnit('컴퓨터공학전공', '컴퓨터학과'));
+});
+
+test('따로 뽑는 전공은 학부 전체보다 같은 전공의 작년 자료를 쓰고, 다른 전공은 잇지 않는다', () => {
+  const p = plan('컴퓨터공학전공', '학생부교과(일반)');
+  const mine = past('컴퓨터공학부(컴퓨터공학전공)', '학생부교과(일반)', 5.1);
+  const whole = past('컴퓨터공학부', '학생부교과(일반)', 4.1);
+  const { linked, others } = linkResults([p], [whole, mine]);
+  assert.deepEqual(linked[0].rows, [mine]);
+  assert.deepEqual(others, [whole]);
+  assert.deepEqual(linkResults([p], [whole]).linked[0].rows, [whole]);
+  assert.deepEqual(linkResults([plan('건축학전공(5년제)', '일반')], [past('건축학부(건축공학전공)', '일반', 5)]).linked[0].rows, []);
+});
+
+test('묶어 뽑는 모집단위는 그 안의 학과가 따로 뽑던 작년 자료를 잇는다', () => {
+  const p = plan('에이지테크대학(통합)', '학생부교과(일반전형)', { members: ['AIㆍSW학부(컴퓨터공학전공)'] });
+  const mine = past('AI・SW학부(컴퓨터공학전공)', '학생부교과(일반전형)', 5.5);
+  const other = past('AI・SW학부(정보보안전공)', '학생부교과(일반전형)', 6.5);
+  const { linked, others } = linkResults([p], [mine, other]);
+  assert.deepEqual(linked[0].rows, [mine]);
+  assert.deepEqual(others, []);
+});
+
+test('한눈에 보기에는 다른 전공의 작년 합격선을 넣지 않는다', () => {
+  const p = plan('AIㆍSW학부(인공지능공학전공)', '학생부교과(면접전형)');
+  const other = past('AI・SW학부(정보보안전공)', '학생부교과(서류전형)', 6.5);
+  const same = past('AI・SW학부(인공지능공학전공)', '학생부교과(서류전형)', 5.5);
+  const { linked, others } = linkResults([p], [other, same]);
+  assert.deepEqual(renamedResults(linked, others), [same]);
+});
+
+test('한국기술교육대 수능최저: 계열마다 꼭 넣는 과목이 다르다', () => {
+  const base = '국어, 수학, 영어, 탐구(과/사 중 상위 1개) 중 상위 2개 영역 등급 합 8등급 이내; ';
+  const g = { korean: 6, math: 6, english: 2, social: 5, science: 3, history: 3 };
+  assert.deepEqual([judgeMinimum(`${base}공학·ICT계열 수학 필수 반영`, g)].map((x) => [x.status, x.sum]), [['met', 8]]);
+  assert.equal(judgeMinimum(`${base}공학·ICT계열 수학 필수 반영`, { ...g, math: 7 }).status, 'fail');
+  assert.equal(judgeMinimum(`${base}사회계열 국어 필수 반영`, { ...g, korean: 7 }).status, 'fail');
+  assert.equal(judgeMinimum(`${base}사회계열 필수반영과목 없음`, { ...g, korean: 7, math: 7 }).sum, 5);
+  assert.equal(judgeMinimum(`${base}수학 필수 반영 제외(디자인)`, { ...g, korean: 7, math: 7 }).sum, 5);
+  assert.equal(judgeMinimum(`${base}처음 보는 조건`, g).status, 'check');
+});
