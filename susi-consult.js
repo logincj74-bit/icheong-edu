@@ -276,17 +276,20 @@ export function campusRegion(program, home) {
 }
 // 권역만 다른 지역의사 전형은 한 줄로 묶는다. 전형방법이나 수능최저가 다르면 묶지 않는다.
 export function foldRegionDoctor(programs) {
+  // p.members(소속 학과)와 섞이지 않도록 묶은 전형은 따로 둔다.
   const groups = new Map(); const out = [];
   for (const p of programs) {
     if (regionKind(p) !== '지역의사') { out.push(p); continue; }
     const key = [p.unit, p.campus, p.program_type, p.method, p.csat_minimum].join('|');
     const g = groups.get(key);
-    if (g) g.members.push(p); else { const row = { ...p, members: [p] }; groups.set(key, row); out.push(row); }
+    if (g) g.push(p); else { groups.set(key, [p]); out.push(key); }
   }
-  return out.map((p) => {
-    if (!p.members || p.members.length < 2) return p;
-    const known = p.members.every((m) => m.quota != null);
-    return { ...p, program_name: `지역의사 전형 (${p.members.length}개 권역)`, quota: known ? p.members.reduce((n, m) => n + m.quota, 0) : null };
+  return out.map((item) => {
+    if (typeof item !== 'string') return item;
+    const all = groups.get(item);
+    if (all.length < 2) return all[0];
+    const known = all.every((m) => m.quota != null);
+    return { ...all[0], program_name: `지역의사 전형 (${all.length}개 권역)`, quota: known ? all.reduce((n, m) => n + m.quota, 0) : null };
   });
 }
 // 작년 자료에 교과·종합 구분이 없고 2028에 같은 이름이 둘이면 어느 쪽인지 알 수 없으므로 잇지 않는다.

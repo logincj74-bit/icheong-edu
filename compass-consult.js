@@ -1,6 +1,6 @@
 // 합격나침반 상담 보조 (순수 함수). 과목별로 오르는 점수, 같은 학과의 군별 모집·작년 백분위를 정리한다.
 // 백분위는 대학이 공개한 값만 쓴다. 합격 확률이나 판정은 만들지 않는다.
-import { calculateCompass } from './compass-engine.js?v=compass23';
+import { calculateCompass } from './compass-engine.js?v=compass24';
 
 // 정시 백분위를 공개해 원문 대조까지 끝난 대학. 새 대학을 게시하면 여기에 더한다.
 // 목포대·대전대(원문 값이 1)와 상지대(반영 영역 2개라 과목별 컷이 맞지 않음)는 비교에 쓸 수 없어 넣지 않는다.
