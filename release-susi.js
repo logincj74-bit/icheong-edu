@@ -1,7 +1,7 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass22';
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass22';
-import { familyOf, matchUnit, searchWords } from './susi-units.js?v=compass22';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass23';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass23';
+import { familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass23';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -266,15 +266,34 @@ export function buildSusiView(db, printResult) {
         el('p', '작년 합격선은 모두 9등급제예요. 5등급제 내신은 정확한 한 값으로 바꿀 수 없어서 가능한 범위로만 비교해요. 석차를 넣으면 범위가 좁아져요.', 'compass-warn'));
       if (!names.length) { result.append(el('p', all.length ? '조건에 맞는 전형이 없어요. 아래 선택 칸을 바꿔 보세요.' : '이 지역에서 그 학과의 수시 전형을 찾지 못했어요. 학과 이름을 짧게 적어 보세요. (예: 간호)', 'empty-state')); return; }
       result.append(el('p', `${names.length}개 대학, 전형 ${kept.length}개${all.length > shown.length ? ` (특별전형 ${all.length - shown.length}개는 숨김)` : ''}`, 'source-note'));
-      for (const c of cards) { c.programs = foldRegionDoctor(kept.filter((p) => p.university === c.name && p.region === c.region)); c.results = loaded.get(c.name); }
-      if (kept.some((p) => p.same === false)) result.append(el('p', "이름이 다른 비슷한 학과도 '관련 학과'로 함께 보여 줘요. 배우는 내용은 대학마다 달라요.", 'source-note'));
+      const cardsOf = (programs) => cards.map((c) => ({ ...c, results: loaded.get(c.name), programs: foldRegionDoctor(programs.filter((p) => p.university === c.name && p.region === c.region)) })).filter((c) => c.programs.length);
+      const show = (box, list) => {
+        const top = overview(list, grade);
+        if (top) box.append(top);
+        for (const c of list) box.append(universityCard(c.name, c.region, c.programs, c.results, grade, special.checked));
+      };
+      const parts = splitPrograms(kept);
       if (kept.some((p) => p.members.length)) result.append(el('p', "계열이나 단과대학으로 묶어 뽑는 곳은 인원이 여러 학과를 합친 수예요. 합격선도 계열 전체의 값이고, 작년에 학과를 따로 뽑은 곳만 '작년 학과 이름'의 값이에요.", 'source-note'));
-      const top = overview(cards, grade);
-      if (top) result.append(top);
-      for (const c of cards) result.append(universityCard(c.name, c.region, c.programs, c.results, grade, special.checked));
+      if (parts.main.length) show(result, cardsOf(parts.main));
+      else result.append(el('p', `이 지역의 4년제 대학에서는 '${wanted}'라는 이름의 전형을 찾지 못했어요. 아래에서 비슷한 학과나 전문대를 확인하세요.`, 'empty-state'));
+      let folded = false;
+      for (const [programs, title, note] of [
+        [parts.related, '관련 학과', '이름이 다른 비슷한 학과예요. 배우는 내용은 대학마다 달라요.'],
+        [parts.college, '전문대', '전문대의 희망 학과와 관련 학과예요. 합격선 자료가 없는 곳이 많아요.'],
+      ]) {
+        if (!programs.length) continue;
+        const list = cardsOf(programs);
+        const box = el('details', null, 'susi-more');
+        box.open = !parts.main.length && !folded;
+        folded = true;
+        box.append(el('summary', `${title} 보기 (${list.length}개 대학, 전형 ${programs.length}개)`), el('p', note, 'source-note'));
+        show(box, list);
+        result.append(box);
+      }
       for (const t of ['작년 컷은 대학이 발표한 70% 컷이에요. 최종등록자 가운데 위에서 70% 지점 학생의 내신이에요. 숫자가 작을수록 좋은 성적이고, 대학마다 내신 계산 방법이 달라요.', '종합전형은 내신보다 학생부 내용이 중요해요. 합격선만으로 판단하지 마세요.', "'원문 확인'은 수능최저 문장을 자동으로 판정하지 않은 전형이에요. 충족 여부는 원문을 읽고 판단하세요."]) result.append(el('p', `· ${t}`, 'source-note'));
       const used = cards.flatMap((c) => (c.results || []).filter((r) => r.state === 'published' && r.round === 'susi' && c.programs.some((p) => pastOf(p, r))));
       if (used.length) result.append(el('p', resultSource(used), 'source-note'));
+      if (folded) result.append(el('p', '관련 학과와 전문대는 펼쳐 둔 것만 출력돼요.', 'source-note'));
       const print = el('button', '상담 결과 출력'); print.type = 'button';
       print.addEventListener('click', () => printResult(result));
       result.append(print);
