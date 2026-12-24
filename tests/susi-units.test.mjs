@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { departmentKeywords } from '../compass-consult.js';
-import { familyOf, matchUnit, searchWords } from '../susi-units.js';
+import { familyOf, matchUnit, searchWords, splitPrograms } from '../susi-units.js';
 import { judgeMinimum, linkResults, renamedResults, sameUnit } from '../susi-consult.js';
 
 const find = (wanted, university, unit) => matchUnit(university, unit, departmentKeywords(wanted), familyOf(wanted));
@@ -103,4 +103,10 @@ test('전공만 뽑는 곳은 작년 학부(전공)과 잇고 학부 전체와�
   const { linked, others } = linkResults([p], [r('x', '경영학부', 5.1), r('y', '경영학부(융합경영전공)', 4.2), r('z', '경영학부(데이터경영전공)', 6.3)]);
   assert.deepEqual(linked[0].rows.map((x) => x.id), ['y']);
   assert.deepEqual(others, []);
+});
+
+test('희망 학과·관련 학과·전문대를 빠짐없이 한 곳씩 나눈다', () => {
+  const list = [['가상대학교', true], ['가상대학교', false], ['전주비전대학교', true], ['전주비전대학교', false], ['전북대학교', true]].map(([university, same], id) => ({ id, university, same }));
+  const { main, related, college } = splitPrograms(list);
+  assert.deepEqual([main, related, college].map((x) => x.map((p) => p.id)), [[0, 4], [1], [2, 3]]);
 });

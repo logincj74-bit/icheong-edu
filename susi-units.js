@@ -1,7 +1,7 @@
 // 수시 상담에서 희망 학과를 넓게 찾는다 (순수 함수).
 // 1) 계열·단과대학으로 묶어 뽑는 대학: 2028학년도 시행계획에 적힌 소속 학과로 찾는다.
 // 2) 관련 학과: 이름은 다르지만 함께 살펴볼 학과. 화면에는 '관련 학과'라고 적는다.
-import { sameDepartment } from './compass-consult.js?v=compass22';
+import { sameDepartment } from './compass-consult.js?v=compass23';
 
 // 대학 → 모집단위 → 소속 학과. 원문 표의 이름을 그대로 옮긴다.
 export const GROUPED = {
@@ -93,4 +93,14 @@ export function matchUnit(university, unit, keywords, family) {
 export function searchWords(keywords, family) {
   const groups = Object.entries(GROUPED).flatMap(([name, units]) => Object.keys(units).filter((u) => matchUnit(name, u, keywords, family)));
   return [...new Set([...keywords, ...(family?.words || []), ...groups])];
+}
+
+// 자료에 있는 전문대. 4년제와 전형 이름·합격선 자료가 달라 화면에서 따로 접어 둔다.
+const COLLEGES = new Set(['군산간호대학교', '동아방송예술대학교', '서울예술대학교', '전북과학대학교', '전주기전대학', '전주비전대학교']);
+export const isCollege = (university) => COLLEGES.has(university);
+// 희망 학과는 바로 보여 주고 관련 학과와 전문대는 접어 둔다. 전형은 셋 중 한 곳에만 들어간다.
+export function splitPrograms(programs) {
+  const parts = { main: [], related: [], college: [] };
+  for (const p of programs) parts[isCollege(p.university) ? 'college' : p.same === false ? 'related' : 'main'].push(p);
+  return parts;
 }
