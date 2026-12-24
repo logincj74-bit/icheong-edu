@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { departmentKeywords } from '../compass-consult.js';
 import { familyOf, matchUnit, searchWords, splitPrograms } from '../susi-units.js';
-import { judgeMinimum, linkResults, renamedResults, sameUnit } from '../susi-consult.js';
+import { foldRegionDoctor, judgeMinimum, linkResults, renamedResults, sameUnit } from '../susi-consult.js';
 
 const find = (wanted, university, unit) => matchUnit(university, unit, departmentKeywords(wanted), familyOf(wanted));
 // 합격선은 모두 가상 값이다.
@@ -109,4 +109,19 @@ test('희망 학과·관련 학과·전문대를 빠짐없이 한 곳씩 나눈�
   const list = [['가상대학교', true], ['가상대학교', false], ['전주비전대학교', true], ['전주비전대학교', false], ['전북대학교', true]].map(([university, same], id) => ({ id, university, same }));
   const { main, related, college } = splitPrograms(list);
   assert.deepEqual([main, related, college].map((x) => x.map((p) => p.id)), [[0, 4], [1], [2, 3]]);
+});
+
+test('국립군산대 단과대학 모집은 소속 학과로 찾고, 전자 분야는 메카트로닉스도 검색한다', () => {
+  assert.ok(find('소프트웨어학과', '국립군산대학교', '컴퓨터소프트웨어특성화대학').same);
+  assert.ok(find('스마트시티학과', '국립군산대학교', '첨단·에너지대학').same);
+  assert.equal(find('기계공학과', '국립군산대학교', '첨단·에너지대학'), null);
+  assert.ok(searchWords(departmentKeywords('전자공학과'), familyOf('전자공학과')).includes('메카트로닉스'));
+});
+
+test('소속 학과가 여럿인 단과대학 모집을 지역의사 전형으로 바꾸지 않는다', () => {
+  const p = { unit: '가상대학', program_name: '일반전형', quota: 40, members: ['가학과', '나학과'] };
+  const doctor = (name, quota) => ({ unit: '의예과', campus: '본교', program_name: `지역의사전형(${name})`, quota, members: [] });
+  const rows = foldRegionDoctor([p, doctor('갑', 2), doctor('을', 3)]);
+  assert.deepEqual(rows[0], p);
+  assert.deepEqual(rows.slice(1).map((r) => [r.program_name, r.quota, r.members]), [['지역의사 전형 (2개 권역)', 5, []]]);
 });
