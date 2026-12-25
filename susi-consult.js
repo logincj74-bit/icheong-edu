@@ -284,9 +284,11 @@ export function gradeCut(row) {
 const BRANCH = /세종|ERICA|미래|글로벌|글로컬|국제|상주|천안|춘천|강릉|삼척|원주|다빈치|여수/;
 const branch = (c) => (String(c || '').match(BRANCH) || [''])[0];
 // 본교와 다른 지역에 있는 캠퍼스. 희망 지역은 실제 다닐 캠퍼스로 찾는다.
-const CAMPUS_REGION = [[/글로컬/, '충북'], [/미래/, '강원'], [/세종/, '세종'], [/ERICA|글로벌|다빈치/, '경기'], [/천안/, '충남'], [/상주/, '경북'], [/여수/, '전남']];
+const CAMPUS_REGION = [[/^서울/, '서울'], [/진천/, '충북'], [/글로컬/, '충북'], [/미래/, '강원'], [/세종/, '세종'], [/ERICA|글로벌|다빈치/, '경기'], [/천안/, '충남'], [/상주/, '경북'], [/여수/, '전남']];
 export function campusRegion(program, home) {
   if (program.university === '경희대학교' && /국제/.test(program.campus || '')) return '경기';
+  // 가톨릭대 의예과·간호학과는 부천이 아니라 서울 서초구 성의교정이다.
+  if (program.university === '가톨릭대학교' && (/성의/.test(program.campus || '') || /^(?:의예과|간호학과)$/.test(program.unit || ''))) return '서울';
   return (CAMPUS_REGION.find(([re]) => re.test(program.campus || '')) || [0, home])[1];
 }
 // 권역만 다른 지역의사 전형은 한 줄로 묶는다. 전형방법이나 수능최저가 다르면 묶지 않는다.

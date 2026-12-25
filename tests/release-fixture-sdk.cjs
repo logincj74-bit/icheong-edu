@@ -22,10 +22,14 @@ module.exports=base.replace("from(name){", `from(name){
   window.releaseCalls??=[];
   if(name.startsWith('edu_public_')||name.startsWith('edu_admin_save_')||name==='edu_admin_list_mbti')window.releaseCalls.push({name,args});
   if(name==='edu_push_config')return {data:{enabled:false,public_key:null},error:null};
+  if(name==='edu_public_list_universities'&&window.bigUniversity){const all=[{id:'big',name:'가상가톨릭대학교',region:'경기'},{id:'small',name:'대구가상가톨릭대학교',region:'경북'}];return {data:{records:all.filter(u=>u.name.includes(args.p_query||'')),has_more:false}};}
   if(name==='edu_public_list_universities')return {data:{records:[{id:'test-university',name:'가상대학교',region:'전북',homepage_url:null,admission_url:null}],has_more:false}};
   const program=${JSON.stringify(program)};
   if(name==='edu_public_list_programs'){
    window.lastProgramFilter=args?.p_filter;
+   if(window.bigUniversity){const f=args.p_filter,all=Array.from({length:620},(_,i)=>({...program,id:'b'+i,university_id:'big',university:'가상가톨릭대학교',unit:i<600?'가상'+String(Math.floor(i/10)).padStart(2,'0')+'학과':'의예과',program_name:'전형'+i}))
+     .filter(x=>(!f.query||(x.university+' '+x.unit).includes(f.query))&&(!f.track||x.unit==='의예과'));const from=args.p_offset||0,to=from+(args.p_limit||20);
+    return {data:{records:all.slice(from,to),has_more:all.length>to}};}
    const row=window.admissionsLegacy?program:{
     ...program,review_status:'unconfirmed',source_page:'14,31',doc_version:'가상 v2',correction_notice:true,
     source_excerpt:'공개 금지 가상 원문',source:{...program.source,supersede_relation:'unconfirmed'}
