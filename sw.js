@@ -1,6 +1,6 @@
 /* Public shell only. Never cache Supabase calls, credentials, private scores or callback URLs. */
-const CACHE='icheong-edu-public-shell-78';
-const FILES=['./','./index.html','./release.css?v=home47','./release-shell.js?v=home40','./release-runtime.js?v=release1','./draft-guard.js?v=release1','./navigation.js?v=nav2','./icheong-one-id.js?v=2','./icheong-one-id.css?v=2','./icheong-sso.js?v=1','./manifest.webmanifest','./assets/cheongla-icon-192-v2.png','./assets/cheongla-icon-512-v2.png','./support.html','./terms.html','./offline.html'];
+const CACHE='icheong-edu-public-shell-79';
+const FILES=['./','./index.html','./release.css?v=home48','./release-shell.js?v=home40','./release-runtime.js?v=release1','./draft-guard.js?v=release1','./navigation.js?v=nav2','./icheong-one-id.js?v=2','./icheong-one-id.css?v=2','./icheong-sso.js?v=1','./manifest.webmanifest','./assets/cheongla-icon-192-v2.png','./assets/cheongla-icon-512-v2.png','./support.html','./terms.html','./offline.html'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('icheong-edu-public-shell-')&&key!==CACHE).map(key=>caches.delete(key))))));
 self.addEventListener('fetch',event=>{

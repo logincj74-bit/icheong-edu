@@ -13,6 +13,8 @@ begin
     ('가대학교','바이오의학과','학생부교과','school_record',null),
     ('가대학교','제약공학과','학생부교과','school_record',null),
     ('가교육대학교','전체 모집단위(전형 합계)','교직적성','comprehensive','education'),
+    ('가기술교육대학교','기계공학부','학생부교과','school_record',null),
+    ('가대학교','제약학과','학생부교과','school_record','medical_pharm'),
     ('나대학교','초등교육과','학생부종합','comprehensive','education'),
     ('나대학교','체육교육과','실기','practical','arts'),
     ('나대학교','시각디자인학과','학생부교과','school_record','arts'),
@@ -65,3 +67,29 @@ end $$;
 reset role;
 do $$ begin if has_function_privilege('anon','public.edu_program_track(text,text,text,text)','execute') then raise exception '판정 함수가 anon 에 열려 있음'; end if; end $$;
 select 'OK: 계열 판정 13건·공개 검색 계열 필터·판정 함수 비공개';
+
+-- 학교 먼저 찾기: 공개 자료만, 대학·캠퍼스별 전형 수와 모집단위. '제외' 모집은 세지 않는다.
+reset role;
+update public.edu_admission_programs set campus = '미래' where unit = '약학과';
+insert into public.edu_admission_programs select (jsonb_populate_record(p, jsonb_build_object('id', gen_random_uuid(), 'unit', '의예과·간호학과 제외 전체', 'program_name', '합성 제외'))).*
+  from public.edu_admission_programs p where unit = '의예과';
+set role anon;
+do $$
+declare r jsonb;
+begin
+  r := public.edu_public_find_schools('{"admission_year":2028,"track":"medical_md"}')->'records';
+  if jsonb_array_length(r) <> 1 or r->0->>'university' <> '합성대학교' or (r->0->>'programs')::int <> 1 or r->0->'units' <> '["의예과"]' then raise exception '의대 학교 %', r; end if;
+  r := public.edu_public_find_schools('{"admission_year":2028,"track":"medical"}')->'records';
+  if jsonb_array_length(r) <> 2 then raise exception '캠퍼스별 %', r; end if;
+  if jsonb_array_length(public.edu_public_find_schools('{"query":"경영"}')->'records') <> 1 then raise exception '경영'; end if;
+  if jsonb_array_length(public.edu_public_find_schools('{"admission_year":2029}')->'records') <> 0 then raise exception '학년도'; end if;
+  begin perform public.edu_public_find_schools('{"track":"nope"}'); raise exception '잘못된 계열이 통과됨';
+  exception when sqlstate '22023' then null; end;
+end $$;
+reset role;
+update public.edu_admission_programs set state = 'draft', published_at = null;
+set role anon;
+do $$ begin
+  if jsonb_array_length(public.edu_public_find_schools('{}')->'records') <> 0 then raise exception '초안이 보임'; end if;
+end $$;
+reset role;
