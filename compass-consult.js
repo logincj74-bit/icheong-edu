@@ -1,6 +1,6 @@
 // 합격나침반 상담 보조 (순수 함수). 과목별로 오르는 점수, 같은 학과의 군별 모집·작년 백분위를 정리한다.
 // 백분위는 대학이 공개한 값만 쓴다. 합격 확률이나 판정은 만들지 않는다.
-import { calculateCompass } from './compass-engine.js?v=compass29';
+import { calculateCompass } from './compass-engine.js?v=compass30';
 
 // 정시 백분위를 공개해 원문 대조까지 끝난 대학. 새 대학을 게시하면 여기에 더한다.
 // 목포대·대전대(원문 값이 1)와 상지대(반영 영역 2개라 과목별 컷이 맞지 않음)는 비교에 쓸 수 없어 넣지 않는다.
@@ -37,15 +37,18 @@ export function subjectGains(scores, rule) {
   const g = scores.english?.grade;
   if (g > 1) tryWith(`영어 ${g}등급 → ${g - 1}등급`, (n) => { n.english.grade = g - 1; });
   const standard = rule.metric === 'ratio' || (rule.pointAreas || []).some((a) => String(a.metric).startsWith('standard'));
-  const raise = (x) => {
+  const table = rule.kind === 'standardSum'; // 국어·수학은 표준점수, 탐구는 백분위
+  const raise = (x, isInquiry) => {
+    if (table && !isInquiry) { if (x.standard >= 200) return false; x.standard += 1; return true; }
     if (standard) { if (x.standard >= (x.maxStandard || 300)) return false; x.standard += 1; return true; }
     if (x.percentile + 1 > 100) return false;
     x.percentile += 1; return true;
   };
   const unit = standard ? '표준점수 1점' : '백분위 1';
-  tryWith(`국어 ${unit}`, (n) => raise(n.korean));
-  tryWith(`수학 ${unit}`, (n) => raise(n.math));
-  (scores.inquiry || []).forEach((x, i) => tryWith(`${x.name || '탐구'} ${unit}`, (n) => raise(n.inquiry[i])));
+  const mainUnit = table ? '표준점수 1점' : unit;
+  tryWith(`국어 ${mainUnit}`, (n) => raise(n.korean));
+  tryWith(`수학 ${mainUnit}`, (n) => raise(n.math));
+  (scores.inquiry || []).forEach((x, i) => tryWith(`${x.name || '탐구'} ${unit}`, (n) => raise(n.inquiry[i], true)));
   return out.sort((a, b) => b.gain - a.gain);
 }
 

@@ -1,4 +1,4 @@
-import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=cmp66';
+import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=cmp67';
 
 // 입시 주간 브리핑 매거진: 최신호 특집, 카드 목록(하나만 펼침), 통합 검색, 학년도·주제 필터,
 // 월별 아카이브, 전체 화면 읽기, 공유 링크(?b=<id>#briefings), PDF·인쇄.

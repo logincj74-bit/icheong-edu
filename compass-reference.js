@@ -34,7 +34,7 @@ export function referencePosition(rows, university, unit, calculation) {
   const none = (reason) => ({ status: 'none', reason, rows: matched });
   if (!matched.length) return none('이 모집단위의 게시한 정시 입결이 없어요.');
   const rule = COMPARABLE[university];
-  if (!rule) return none('작년 결과의 점수 기준이 2028 계산 방식과 같다고 확인되지 않았어요.');
+  if (!rule) return none('작년 결과의 점수 기준이 이 계산 방식과 같다고 확인되지 않았어요.');
   if (calculation?.status !== 'ok' || !Number.isFinite(calculation.weightedPercentile)) return none('내 점수를 계산할 수 없어요.');
   const usable = matched.filter((r) => r.program_name === rule.program && r.score_basis === rule.basis
     && r.final_cut_70 != null && Number.isFinite(Number(r.final_cut_70)));
