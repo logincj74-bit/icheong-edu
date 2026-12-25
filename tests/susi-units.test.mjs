@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { departmentKeywords } from '../compass-consult.js';
 import { familyOf, matchUnit, searchWords, splitPrograms } from '../susi-units.js';
-import { foldRegionDoctor, judgeMinimum, linkResults, renamedResults, sameUnit } from '../susi-consult.js';
+import { foldRegionDoctor, judgeMinimum, linkResults, pastOf, renamedResults, sameUnit } from '../susi-consult.js';
 
 const find = (wanted, university, unit) => matchUnit(university, unit, departmentKeywords(wanted), familyOf(wanted));
 // 합격선은 모두 가상 값이다.
@@ -17,7 +17,7 @@ test('계열로 묶어 뽑는 대학은 원문의 소속 학과로 찾는다', (
   assert.equal(find('간호학과', '전북대학교', '공학계열2'), null);
   assert.equal(find('경영학과', '다른대학교', '경상계열'), null);
   assert.ok(searchWords(departmentKeywords('경영학과'), null).includes('경상계열'));
-  assert.deepEqual(searchWords(departmentKeywords('간호학과'), familyOf('간호학과')), ['간호학']);
+  assert.deepEqual(searchWords(departmentKeywords('간호학과'), familyOf('간호학과')), ['간호학', '간호대학']);
 });
 
 test('컴퓨터 관련 학과만 함께 찾고 다른 분야는 넣지 않는다', () => {
@@ -124,4 +124,23 @@ test('소속 학과가 여럿인 단과대학 모집을 지역의사 전형으�
   const rows = foldRegionDoctor([p, doctor('갑', 2), doctor('을', 3)]);
   assert.deepEqual(rows[0], p);
   assert.deepEqual(rows.slice(1).map((r) => [r.program_name, r.quota, r.members]), [['지역의사 전형 (2개 권역)', 5, []]]);
+});
+
+test('경영대학처럼 단과대학 이름으로 뽑는 곳을 희망 학과로 본다', () => {
+  assert.ok(find('경영학과', '서울대학교', '경영대학').same);
+  assert.ok(find('경영학과', '한국항공대학교', '항공•경영대학(사회적성)').same);
+  assert.deepEqual(find('회계학과', '경희대학교', '경영회계계열').members, ['회계학과']);
+  assert.ok(find('간호학과', '서울대학교', '간호대학').same);
+  assert.notEqual(find('경영학과', '경기대학교', '소프트웨어경영대학')?.same, true);
+  assert.ok(searchWords(departmentKeywords('간호학과'), null).includes('간호대학'));
+});
+
+test('대학이 이름만 바꾼 학과는 작년 이름과 잇고, 다른 대학에는 적용하지 않는다', () => {
+  assert.ok(pastOf({ university: '성균관대학교', unit: '컴퓨터공학과' }, { unit: '소프트웨어학과' }));
+  assert.ok(!pastOf({ university: '세종대학교', unit: '컴퓨터공학과' }, { unit: '소프트웨어학과' }));
+  assert.ok(pastOf({ university: '고려대학교', unit: '경영학과' }, { unit: '경영대학' }));
+  assert.ok(pastOf({ university: '한국항공대학교', unit: '항공•경영대학' }, { unit: '항공・경영대학' }));
+  const p = { id: 'p', university: '명지대학교', campus: '', unit: 'AI컴퓨터공학전공', program_type: 'comprehensive', program_name: '학생부종합(가상전형)', round: 'susi' };
+  const r = { id: 'r', university: '명지대학교', campus: '', unit: '컴퓨터공학전공', program_type: 'comprehensive', program_name: '학생부종합(가상전형)', round: 'susi', state: 'published', result_year: 2026, final_cut_70: 5, score_basis: '최종등록자 학생부등급' };
+  assert.equal(linkResults([p], [r]).linked[0].rows.length, 1);
 });

@@ -1,7 +1,7 @@
 // 수시 상담에서 희망 학과를 넓게 찾는다 (순수 함수).
 // 1) 계열·단과대학으로 묶어 뽑는 대학: 2028학년도 시행계획에 적힌 소속 학과로 찾는다.
 // 2) 관련 학과: 이름은 다르지만 함께 살펴볼 학과. 화면에는 '관련 학과'라고 적는다.
-import { sameDepartment } from './compass-consult.js?v=compass24';
+import { sameDepartment } from './compass-consult.js?v=compass25';
 
 // 대학 → 모집단위 → 소속 학과. 원문 표의 이름을 그대로 옮긴다.
 export const GROUPED = {
@@ -48,6 +48,10 @@ export const GROUPED = {
     컴퓨터소프트웨어특성화대학: ['컴퓨터정보공학과', '인공지능융합학과', '임베디드소프트웨어학과', '소프트웨어학과', 'IT융합통신공학과'],
     '첨단·에너지대학': ['이차전지·에너지학부', '스마트오션모빌리티공학과', '바이오헬스학과', '스마트시티학과'],
   },
+  // 경희대학교 2028학년도 시행계획 7쪽 '세부전공'
+  경희대학교: { 경영회계계열: ['경영학과', '회계학과'] },
+  // 동국대학교 2026학년도 입학결과 주석 '2026학년도부터 경영대학으로 광역화 실시'
+  동국대학교: { '경영대학(단과대학모집)': ['경영학과', '회계학과', '경영정보학과'] },
   // 조선대학교 2028학년도 시행계획 31쪽 '전공 및 학과'
   조선대학교: {
     '바이오메디컬대학(통합)': ['컴퓨터통계학과', '반도체화학과', '생명과학과', '의생명과학부(의생명과학전공)', '의생명과학부(바이오의약학전공)', '융합수리과학부', '식품영양학과'],
@@ -84,12 +88,17 @@ const FAMILIES = [
 // '경영'처럼 '학과'를 빼고 적어도 찾는다.
 export const familyOf = (wanted) => FAMILIES.find((f) => f.has(wanted) || f.has(`${wanted}학과`)) || null;
 
+// '경영학과'를 찾으면 학과로 나누지 않고 뽑는 '경영대학'·'항공•경영대학'도 희망 학과로 본다.
+const collegeNames = (keywords) => keywords.filter((k) => /[^의약]학$/.test(k)).map((k) => k.slice(0, -1)).filter((k) => k.length >= 2).map((k) => `${k}대학`);
+const inCollege = (unit, keywords) => String(unit || '').split(/[·ㆍ•・]/).some((part) => collegeNames(keywords).some((c) => part.startsWith(c)));
+
 // 이 모집단위가 희망 학과에 맞는지. same: 같은 이름의 학과, members: 계열 안에서 맞는 학과.
 export function matchUnit(university, unit, keywords, family) {
   if (sameDepartment(unit, keywords)) return { same: true, members: [] };
   const inside = GROUPED[university]?.[unit] || [];
   const same = inside.filter((m) => sameDepartment(m, keywords));
   if (same.length) return { same: true, members: same };
+  if (inCollege(unit, keywords)) return { same: true, members: [] };
   if (!family) return null;
   const related = inside.filter(family.has);
   return related.length || family.has(unit) ? { same: false, members: related } : null;
@@ -97,7 +106,7 @@ export function matchUnit(university, unit, keywords, family) {
 // 공개 검색에 넣을 낱말: 학과 이름, 관련 학과 낱말, 그 학과가 들어 있는 계열 이름
 export function searchWords(keywords, family) {
   const groups = Object.entries(GROUPED).flatMap(([name, units]) => Object.keys(units).filter((u) => matchUnit(name, u, keywords, family)));
-  return [...new Set([...keywords, ...(family?.words || []), ...groups])];
+  return [...new Set([...keywords, ...collegeNames(keywords), ...(family?.words || []), ...groups])];
 }
 
 // 자료에 있는 전문대. 4년제와 전형 이름·합격선 자료가 달라 화면에서 따로 접어 둔다.
