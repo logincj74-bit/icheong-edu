@@ -260,15 +260,18 @@ const majorOf = (p, r) => {
 const RENAMED = {
   // 2028학년도 시행계획 '학과(모집단위) 명칭 변경' 표
   성균관대학교: { 컴퓨터공학과: '소프트웨어학과', 전자전기정보공학부: '전자전기공학부', 글로벌AI융합학부: '글로벌융합학부' },
-  // 2028학년도 시행계획 '학사구조 개편에 따른 모집단위 변경사항' 표의 명칭 변경
-  명지대학교: { AI경영정보학과: '경영정보학과', AI컴퓨터공학전공: '컴퓨터공학전공', AI응용시스템전공: '정보통신공학전공' },
+  // 2028학년도 시행계획 '학사구조 개편에 따른 모집단위 변경사항' 표의 명칭 변경(전기전자공학부는 두 전공으로 나누어 모집)
+  명지대학교: { AI경영정보학과: '경영정보학과', AI컴퓨터공학전공: '컴퓨터공학전공', AI응용시스템전공: '정보통신공학전공', 전기정보공학전공: '전기전자공학부', 전자공학전공: '전기전자공학부' },
   // 2028학년도 시행계획 모집인원 표에서 경영대학은 경영학과, 간호대학은 간호학과 하나뿐이다.
   고려대학교: { 경영학과: '경영대학', 간호학과: '간호대학' },
   // 2028학년도 시행계획 모집인원 표
   인하대학교: { '경영학부(파이낸스경영학과)': '파이낸스경영학과' },
 };
 const renamedUnit = (p, r) => { const old = RENAMED[p.university]?.[p.unit]; return !!old && unitKey(old) === unitKey(r.unit); };
-export const pastOf = (p, r) => sameUnit(r.unit, p.unit) || renamedUnit(p, r) || majorOf(p, r) || memberUnit(p, r);
+// '학부(전공)'·'학부 전공'·'학부-전공'은 같은 곳을 다르게 적은 이름이다.
+const majorParts = (unit) => { const m = String(unit || '').trim().match(/^([^\s()-]+학부)(?:\(|\s+|-)([^()]+전공)\)?$/); return m && `${unitKey(m[1])}|${unitKey(m[2])}`; };
+const sameMajor = (p, r) => { const a = majorParts(p.unit); return !!a && a === majorParts(r.unit); };
+export const pastOf = (p, r) => sameUnit(r.unit, p.unit) || sameMajor(p, r) || renamedUnit(p, r) || majorOf(p, r) || memberUnit(p, r);
 
 // 9등급제 내신으로 읽을 수 있는 최종등록자·입학자 컷만 비교한다.
 export function gradeCut(row) {
@@ -317,7 +320,7 @@ export function linkResults(programs, results) {
     const self = /전공$/.test(base) ? unitDetail(`(${base})`) : '';
     const otherMajor = (x) => self && /학부\(.*전공\)$/.test(x.unit) && unitDetail(x.unit) !== self;
     const near = (x) => branch(x.campus) === branch(p.campus)
-      && ((sameUnit(x.unit, p.unit) && !otherMajor(x) && (!detail || !unitDetail(x.unit) || unitDetail(x.unit) === detail)) || majorOf(p, x) || renamedUnit(p, x) || memberUnit(p, x));
+      && ((sameUnit(x.unit, p.unit) && !otherMajor(x) && (!detail || !unitDetail(x.unit) || unitDetail(x.unit) === detail)) || sameMajor(p, x) || majorOf(p, x) || renamedUnit(p, x) || memberUnit(p, x));
     const twins = programs.filter((q) => { if (!near(q)) return false; const k = programKey(q.program_name, q.program_type); return k.key === mine.key && k.type !== mine.type; });
     const found = usable.filter((r) => {
       const k = programKey(r.program_name, r.program_type);
@@ -325,7 +328,7 @@ export function linkResults(programs, results) {
     }).sort((x, y) => y.result_year - x.result_year);
     // 같은 해에 세부 전공까지 같은 자료가 있으면 그 해는 그것만 쓴다.
     // '컴퓨터공학전공'을 따로 뽑으면 작년 '컴퓨터공학부(컴퓨터공학전공)'이 '컴퓨터공학부' 전체보다 가깝다.
-    const rank = (r) => { const d = unitDetail(r.unit); return self && d === self ? 2 : d === detail && sameUnit(r.unit, p.unit) ? 1 : 0; };
+    const rank = (r) => { if (sameMajor(p, r)) return 2; const d = unitDetail(r.unit); return self && d === self ? 2 : d === detail && sameUnit(r.unit, p.unit) ? 1 : 0; };
     const best = new Map();
     for (const r of found) best.set(r.result_year, Math.max(best.get(r.result_year) || 0, rank(r)));
     const rows = found.filter((r) => rank(r) === best.get(r.result_year));
@@ -337,7 +340,7 @@ export function linkResults(programs, results) {
 }
 // 이름이 달라 잇지 못한 작년 전형 가운데, 합격선이 이어지지 않은 2028 전형과 유형·지역인재 구분이 같은 것만 고른다.
 // 같은 전형이라고 단정하지 않으므로 화면에는 작년 이름을 그대로 적는다. 가장 최근 해만 쓴다.
-const otherDetail = (p, r) => unitDetail(p.unit) && unitDetail(r.unit) && unitDetail(p.unit) !== unitDetail(r.unit) && !renamedUnit(p, r) && !memberUnit(p, r);
+const otherDetail = (p, r) => unitDetail(p.unit) && unitDetail(r.unit) && unitDetail(p.unit) !== unitDetail(r.unit) && !sameMajor(p, r) && !renamedUnit(p, r) && !memberUnit(p, r);
 export function renamedResults(linked, others) {
   const open = linked.filter(({ program, rows }) => program.judged?.status !== 'fail' && !rows.some((r) => gradeCut(r) != null));
   const found = others.filter((r) => gradeCut(r) != null && !isSpecial(r)

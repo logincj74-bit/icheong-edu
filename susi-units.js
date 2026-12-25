@@ -1,7 +1,7 @@
 // 수시 상담에서 희망 학과를 넓게 찾는다 (순수 함수).
 // 1) 계열·단과대학으로 묶어 뽑는 대학: 2028학년도 시행계획에 적힌 소속 학과로 찾는다.
 // 2) 관련 학과: 이름은 다르지만 함께 살펴볼 학과. 화면에는 '관련 학과'라고 적는다.
-import { sameDepartment } from './compass-consult.js?v=compass25';
+import { sameDepartment } from './compass-consult.js?v=compass26';
 
 // 대학 → 모집단위 → 소속 학과. 원문 표의 이름을 그대로 옮긴다.
 export const GROUPED = {
@@ -92,13 +92,26 @@ export const familyOf = (wanted) => FAMILIES.find((f) => f.has(wanted) || f.has(
 const collegeNames = (keywords) => keywords.filter((k) => /[^의약]학$/.test(k)).map((k) => k.slice(0, -1)).filter((k) => k.length >= 2).map((k) => `${k}대학`);
 const inCollege = (unit, keywords) => String(unit || '').split(/[·ㆍ•・]/).some((part) => collegeNames(keywords).some((c) => part.startsWith(c)));
 
+// '전기전자공학부'·'기계·로봇·자동차공학부'처럼 희망 분야를 이름에 나란히 적은 공학 학부도 희망 학과로 본다.
+const FIELDS = /^(?:전기|전자|컴퓨터|기계|정보|통신|시스템)+$/;
+const inCombined = (unit, keywords) => keywords.some((k) => {
+  const base = (k.match(/^(전기|전자|컴퓨터|기계)공학$/) || [])[1];
+  const [, name, detail] = String(unit || '').match(/^([^()\s]+?)공학(?:부|과)?(?:\((.*)\))?$/) || [];
+  if (!base || !name || (detail && !detail.includes(base))) return false;
+  const parts = name.split(/[·ㆍ•・]/);
+  return parts.length > 1 ? parts.includes(base) : FIELDS.test(name) && name.includes(base) && !name.endsWith('시스템');
+});
+// '의예과·간호학과 제외 전체 모집단위'에서 빼고 뽑는 학과 이름은 읽지 않는다.
+const withoutExcluded = (unit) => String(unit || '').replace(/[^()]*제외/g, '');
+
 // 이 모집단위가 희망 학과에 맞는지. same: 같은 이름의 학과, members: 계열 안에서 맞는 학과.
-export function matchUnit(university, unit, keywords, family) {
+export function matchUnit(university, rawUnit, keywords, family) {
+  const unit = withoutExcluded(rawUnit);
   if (sameDepartment(unit, keywords)) return { same: true, members: [] };
   const inside = GROUPED[university]?.[unit] || [];
   const same = inside.filter((m) => sameDepartment(m, keywords));
   if (same.length) return { same: true, members: same };
-  if (inCollege(unit, keywords)) return { same: true, members: [] };
+  if (inCollege(unit, keywords) || inCombined(unit, keywords)) return { same: true, members: [] };
   if (!family) return null;
   const related = inside.filter(family.has);
   return related.length || family.has(unit) ? { same: false, members: related } : null;
