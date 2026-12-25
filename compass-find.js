@@ -1,0 +1,176 @@
+// 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
+// 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
+// 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
+import { calculateCompass } from './compass-engine.js?v=compass37';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass37';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass37';
+
+export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
+const REGIONS = {
+  전북: ['전북대학교', '원광대학교', '전주대학교', '국립군산대학교', '우석대학교'],
+  '광주·전남': ['전남대학교', '조선대학교'],
+  충청: ['충남대학교', '충북대학교', '한국기술교육대학교', '고려대학교 세종캠퍼스'],
+  '경기·인천': ['가천대학교', '경기대학교', '가톨릭대학교', '아주대학교', '단국대학교'],
+  강원: ['강원대학교', '연세대학교 미래캠퍼스'],
+  경상: ['경상국립대학교', '부산대학교', '경북대학교'],
+  제주: ['제주대학교'],
+};
+// 작년 결과가 환산점수뿐인 대학. 만점과 기본점수가 올해와 같은 곳만 넣고, 계산 방식이 같은지는 미확인으로 표시한다.
+const RAW_SCORE = ['전북대학교', '원광대학교', '국립군산대학교', '충남대학교', '충북대학교', '전남대학교', '전주대학교', '가천대학교'];
+// 과목별 컷을 올해 방식으로 다시 계산하면 발표한 환산점수가 거의 그대로 나온 대학. 크게 어긋나는 학과만 미확인으로 돌린다.
+const SAME_SCALE = ['상명대학교', '경기대학교', '강원대학교', '성신여자대학교', '제주대학교', '경북대학교', '단국대학교', '동덕여자대학교', '명지대학교', '한국기술교육대학교'];
+const SPECIAL = /농\s*[·.]?\s*어촌|기초생활|기회|특성화|저소득|재직|장애|배려|보훈|한마음|이웃|정원\s*외|서해|만학|지역|고른|국가|단원고|성신특별|실기/;
+const PRACTICAL = /미술|음악|체육|무용|디자인|회화|조소|조각|조형|공예|연극|영화|연기|성악|피아노|건반|관현악|작곡|기악|국악|스포츠|뷰티|모델|연희|애니|만화|사진|실용|도예|패션|뮤지컬|예술|Fine Arts|동양화|서양화|판화|영상/;
+const CAMPUS = /세종|ERICA|미래|글로컬|글로벌|국제|상주|천안|춘천|강릉|삼척|도계|원주|여수|다빈치/;
+const METHOD = /교과우수|지역균형|지역인재|일반전형\s*[ⅠⅡ\d]|교차/;
+const INQUIRY = { 사탐: 'social', 과탐: 'science', 직탐: 'vocational' };
+const round1 = (v) => Math.round(v * 10) / 10;
+
+export function regionOf(university, unit = '') {
+  if (/\((천안|세종)/.test(unit)) return '충청';
+  return Object.keys(REGIONS).find((r) => REGIONS[r].includes(university)) || '서울';
+}
+
+const strip = (name) => String(name || '').replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/[\s·・,ㆍ/-]/g, '').replace(/통합선발$/, '');
+const stem = (name) => strip(name).replace(/(학과|학부|전공|과|부)$/, '');
+const campusOf = (text) => (String(text || '').match(CAMPUS) || [''])[0];
+
+// 같은 대학·캠퍼스·학과의 작년 일반전형 결과 한 줄. 이름이 애매하면 붙이지 않는다.
+export function lastYearRow(rows, university, unit) {
+  const [school, campusName] = university.split(' ');
+  const home = /국제|글로벌|다빈치/;
+  const campus = campusOf(campusName) || campusOf((unit.unit.match(/\([^)]*\)/g) || []).join(' '));
+  const method = unit.unit.match(METHOD)?.[0].replace(/\s/g, '');
+  const pool = rows.filter((r) => r.state === 'published' && r.round === 'jeongsi' && r.result_year === PERCENTILE_YEAR && r.university === school
+    && !SPECIAL.test(r.program_name) && !/지역인재/.test(r.unit)
+    && (campusOf(r.campus) === campus || (!campus && (home.test(campusOf(r.campus)) || (school === '강원대학교' && campusOf(r.campus) === '춘천'))) || (campus && !r.campus && new RegExp(campus).test(r.unit)))
+    && (method ? String(r.program_name).replace(/\s/g, '').includes(method) : !/교과우수|지역균형/.test(r.program_name))
+    && (r.final_cut_70 != null || publishedPercentile(r)));
+  for (const key of [strip, stem]) {
+    const wanted = key(unit.unit);
+    const last = (name) => key(String(name).replace(/\([^)]*\)/g, '').trim().split(/\s+/).pop());
+    let hit = pool.filter((r) => key(r.unit) === wanted);
+    if (!hit.length) hit = pool.filter((r) => /대학 /.test(r.unit) && last(r.unit) === wanted);
+    if (!hit.length && /학부 /.test(unit.unit) && last(unit.unit).length >= 4) hit = pool.filter((r) => key(r.unit) === last(unit.unit));
+    if (!hit.length) continue;
+    const group = hit.filter((r) => ({ ga: '가', na: '나', da: '다' })[r.csat_group] === unit.group);
+    if (group.length) hit = group;
+    // 같은 이름이 여러 줄이면 '일반' 전형 하나만 남을 때만 쓴다.
+    if (hit.length > 1) { const plain = hit.filter((r) => /일반/.test(r.program_name)); if (plain.length) hit = plain; }
+    if (hit.length > 1) { const first = hit.filter((r) => /일반전형1/.test(r.program_name)); if (first.length) hit = first; }
+    return hit.length === 1 ? hit[0] : null;
+  }
+  return null;
+}
+
+// 공개된 70% 컷의 과목별 백분위·등급. 대학 자료마다 적는 방법이 셋이다.
+export function areaCuts(row) {
+  const note = String(row?.note || '');
+  let m = note.match(/70% 학생 ([\d.]+)\/([\d.]+)\/(사|과)([\d.]+)\/(사|과)([\d.]+)\/(\d)\/(\d)/);
+  if (m) return { korean: +m[1], math: +m[2], inquiry: [[INQUIRY[`${m[3]}탐`], +m[4]], [INQUIRY[`${m[5]}탐`], +m[6]]], english: +m[7], history: +m[8] };
+  m = note.match(/백분위 70% cut 국어 ([\d.]+).*?백분위 70% cut 수학 ([\d.]+).*?백분위 70% cut 탐구\(평균\) ([\d.]+)/);
+  if (m) return { korean: +m[1], math: +m[2], inquiry: [[null, +m[3]], [null, +m[3]]], english: Math.round(+note.match(/영어 평균등급 ([\d.]+)/)?.[1]) || null, history: null };
+  const text = note.match(/백분위 70% (국어 [^;]*)/)?.[1];
+  if (!text) return null;
+  const read = (name) => { const v = text.match(new RegExp(`${name} ([\\d.]+)`)); return v ? Number(v[1]) : null; };
+  // 탐구1이 사탐·과탐으로 나뉘어 있으면(학과 전체 컷) 순서마다 첫 값만 쓴다.
+  const inquiry = [];
+  for (const [, n, type, value] of text.matchAll(/탐구(\d) (사탐|과탐|직탐) ([\d.]+)/g)) if (!inquiry[n - 1]) inquiry[n - 1] = [INQUIRY[type], Number(value)];
+  const list = inquiry.filter(Boolean);
+  if (list.length === 1) list.push(list[0]);
+  const korean = read('국어'); const math = read('수학');
+  if (!(korean > 1) || !(math > 1) || list.length < 2) return null;
+  return { korean, math, inquiry: list, english: read('영어등급'), history: read('한국사등급') };
+}
+
+// 정규분포에서 백분위에 해당하는 위치. 백분위만 공개된 컷을 표준점수 산식에 넣을 때 쓴다.
+function spot(percentile) {
+  const p = Math.min(99.7, Math.max(0.3, percentile)) / 100;
+  let low = -4; let high = 4;
+  for (let i = 0; i < 40; i++) {
+    const z = (low + high) / 2;
+    const t = 1 / (1 + 0.2316419 * Math.abs(z));
+    const tail = (Math.exp((-z * z) / 2) / 2.506628) * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+    if ((z > 0 ? 1 - tail : tail) < p) low = z; else high = z;
+  }
+  return (low + high) / 2;
+}
+function moved(x, percentile, spread) {
+  const p = Math.min(100, Math.max(0, Math.round(percentile)));
+  const standard = x.standard + spread * (spot(p) - spot(x.percentile));
+  return { ...x, percentile: p, standard: Math.max(0, x.maxStandard > 0 ? Math.min(x.maxStandard, standard) : standard) };
+}
+function cutScores(mine, cut) {
+  return {
+    ...mine,
+    korean: moved(mine.korean, cut.korean, 20),
+    math: moved(mine.math, cut.math, 20),
+    english: { grade: cut.english || mine.english.grade },
+    history: { grade: cut.history || mine.history.grade },
+    inquiry: cut.inquiry.map(([type, value], i) => ({ ...moved(mine.inquiry[i], value, 10), type: type || mine.inquiry[i].type, subject: '' })),
+  };
+}
+
+// 국어·수학·탐구 백분위가 모두 1씩 바뀔 때 총점이 바뀌는 정도
+function perPercentile(scores, rule, total) {
+  const step = 4;
+  const down = (x, spread) => moved(x, x.percentile > step ? x.percentile - step : x.percentile + step, spread);
+  const next = calculateCompass({ ...scores, korean: down(scores.korean, 20), math: down(scores.math, 20), inquiry: scores.inquiry.map((x) => down(x, 10)) }, rule);
+  const change = next.status === 'ok' ? Math.abs(total - next.rawTotal) / step : 0;
+  return change > 0 ? change : null;
+}
+
+function plainAverage(scores) {
+  return (scores.korean.percentile + scores.math.percentile + (scores.inquiry[0].percentile + scores.inquiry[1].percentile) / 2) / 3;
+}
+
+// how: area 과목별 백분위 / average 평균 백분위 / score 환산점수(작년 계산 방식 미확인) / changed 작년과 계산 방식이 달라 보임
+export function compareUnit(scores, rule, calculation, row) {
+  if (!row || calculation?.status !== 'ok') return null;
+  const slope = perPercentile(scores, rule, calculation.rawTotal);
+  const area = areaCuts(row);
+  if (area && slope) {
+    const cut = calculateCompass(cutScores(scores, area), rule);
+    if (cut.status === 'ok') {
+      const gap = SAME_SCALE.includes(rule.university) && row.final_cut_70 != null ? Math.abs(cut.rawTotal - Number(row.final_cut_70)) / slope : 0;
+      return { how: gap > 4 ? 'changed' : 'area', diff: round1((calculation.rawTotal - cut.rawTotal) / slope) };
+    }
+  }
+  if (RAW_SCORE.includes(rule.university) && row.final_cut_70 != null && slope) {
+    const cut = Number(row.final_cut_70);
+    if (row.score_basis === '최종등록자 수능 백분위') {
+      if (!Number.isFinite(calculation.weightedPercentile)) return null;
+      return { how: 'score', diff: round1(calculation.weightedPercentile - cut), mine: calculation.weightedPercentile, cut };
+    }
+    return { how: 'score', diff: round1((calculation.rawTotal - cut) / slope), mine: calculation.total, cut };
+  }
+  const found = publishedPercentile(row);
+  if (!found) return null;
+  const mine = plainAverage(scores);
+  return { how: 'average', diff: round1(mine - found.value), mine: round1(mine), cut: found.value, kind: found.kind };
+}
+
+export function bandOf(diff) { return REFERENCE_BANDS.find((b) => diff >= b.min).label; }
+
+// 모든 학과를 계산해 구간별로 나눈다. 가까운 순서로 정렬한다.
+export function findPlaces(scores, rules, units, rows) {
+  const bySchool = Map.groupBy ? Map.groupBy(rows, (r) => r.university) : rows.reduce((m, r) => m.set(r.university, [...(m.get(r.university) || []), r]), new Map());
+  const found = []; const noData = []; const held = []; let practical = 0;
+  for (const [university, list] of Object.entries(units)) {
+    const own = bySchool.get(university.split(' ')[0]) || [];
+    const done = new Map();
+    for (const unit of list) {
+      if (PRACTICAL.test(unit.unit)) { practical += 1; continue; }
+      const rule = rules.find((r) => r.university === university && r.track === unit.track);
+      if (!done.has(unit.track)) done.set(unit.track, calculateCompass(scores, rule));
+      const calculation = done.get(unit.track);
+      const item = { university, unit: unit.unit, group: unit.group, quota: unit.quota, region: regionOf(university, unit.unit), track: unit.track };
+      if (calculation.status !== 'ok') { held.push({ ...item, reason: calculation.reasons.join(' ') }); continue; }
+      const compared = compareUnit(scores, rule, calculation, lastYearRow(own, university, unit));
+      if (compared) found.push({ ...item, total: calculation.total, ...compared, band: bandOf(compared.diff) });
+      else noData.push({ ...item, total: calculation.total });
+    }
+  }
+  found.sort((a, b) => b.diff - a.diff || a.university.localeCompare(b.university, 'ko'));
+  return { found, noData, held, practical };
+}
