@@ -39,23 +39,65 @@ const FIELDS = [
 const fieldOf = (word) => FIELDS.find(([re]) => re.test(word))?.[1] || null;
 // '기계공학과'로 찾아도 '기계공학부'가 나오게 끝 글자를 뺀다.
 const stem = (word) => word.replace(/학[과부]$/, '학');
-export function parseField(text) {
-  let track = null; const rest = [];
-  for (const word of String(text || '').trim().split(/\s+/).filter(Boolean)) {
-    const f = fieldOf(word);
-    if (f?.track && !track) track = f.track; else rest.push(word);
+// 부르는 전형 이름 → 전형 유형 또는 전형명에 들어가는 글자. 대학마다 이름이 다른 것은 함께 찾는다.
+const PROGRAMS = [
+  [/^(지균|지역균형)(선발)?(전형)?$/, { any: ['지역균형'] }],
+  [/^(지역인재|지인)(전형)?$/, { any: ['지역인재'] }],
+  [/^지역의사(제|선발)?(전형)?$/, { any: ['지역의사'] }],
+  [/^(기균|기회균형|기회균등|고른기회)(선발)?(전형)?$/, { any: ['기회균형', '고른기회', '기회균등'] }],
+  [/^(학추|교추|학교장추천|고교추천|추천)(전형)?$/, { any: ['추천'] }],
+  [/^농어촌(학생)?(전형)?$/, { any: ['농어촌'] }],
+  [/^특성화고(졸|졸업자)?(전형)?$/, { any: ['특성화고'] }],
+  [/^일반(학생)?(전형)?$/, { any: ['일반'] }],
+  [/^(학종|종합|학생부종합)(전형)?$/, { type: 'comprehensive' }],
+  [/^(교과|학생부교과)(전형)?$/, { type: 'school_record' }],
+  [/^논술(전형)?$/, { type: 'essay' }],
+];
+const programOf = (word) => PROGRAMS.find(([re]) => re.test(word))?.[1] || null;
+// 붙여 쓴 '의대지균', '지역인재교과', '간호지역인재'를 낱말로 나눈다. 뜻이 여럿인 짧은 말은 앞말도 아는 말일 때만 나눈다.
+const LOOSE = /^(종합|교과|일반|추천)/;
+function pieces(word) {
+  if (fieldOf(word) || programOf(word)) return [word];
+  for (let i = 2; i <= word.length - 2; i++) {
+    const a = word.slice(0, i), b = word.slice(i), known = fieldOf(a) || programOf(a);
+    if (known) { const rest = pieces(b); if (rest.every((w) => fieldOf(w) || programOf(w))) return [a, ...rest]; }
+    if (programOf(b) && !LOOSE.test(b)) return [a, b];
   }
-  // 두 낱말 넘게 쓰면 '경영학과 지역균형'처럼 원문 순서 그대로 찾는다.
-  return { track, text: rest.length === 1 ? fieldOf(rest[0])?.text || stem(rest[0]) : rest.join(' ') };
+  return [word];
+}
+// text는 서버가 찾는 말 하나, also는 그 결과에서 더 골라야 하는 조건들(각 조건은 그중 하나만 들어 있으면 된다).
+export function parseField(text) {
+  let track = null, type = null; const units = [], names = [];
+  for (const word of String(text || '').trim().split(/\s+/).filter(Boolean).flatMap(pieces)) {
+    const f = fieldOf(word), p = programOf(word);
+    if (f?.track && !track) track = f.track;
+    else if (p?.type && !type) type = p.type;
+    else if (p?.any) names.push(p.any);
+    else units.push(f?.text || stem(word));
+  }
+  const also = [...units.map((w) => [w]), ...names];
+  const first = also.findIndex((a) => a.length === 1), out = { track, type, text: '', also };
+  if (first >= 0) out.text = also.splice(first, 1)[0][0];
+  return out;
+}
+export const matchesAlso = (row, also) => {
+  const hay = [row.university, row.unit, row.program_name, row.campus].join(' ').toLowerCase();
+  return also.every((any) => any.some((w) => hay.includes(w.toLowerCase())));
+};
+// 입력에서 전형을 가리키는 말만 떼어 낸다: '의대 지균' → 지균 / 의대
+export function splitProgram(text) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean).flatMap(pieces);
+  return { names: words.filter(programOf).join(' '), rest: words.filter((w) => !programOf(w)).join(' ') };
 }
 const isUniversity = (t) => /(대|대학|대학교|대학교\(WISE\))$/.test(t) && !fieldOf(t);
 export function splitWords(input) {
   const univ = [], field = [];
   for (const t of String(input || '').trim().split(/\s+/).filter(Boolean)) {
-    if (field.length) { field.push(t); continue; }
-    // 띄어쓰기 없이 붙여 쓴 '전북대의대', '서울대간호학과'
+    // '의대 지균 서울대'처럼 학교를 뒤에 써도 된다.
+    if (field.length) { (!univ.length && isUniversity(t) ? univ : field).push(t); continue; }
+    // 띄어쓰기 없이 붙여 쓴 '전북대의대', '서울대간호학과', '서울대의대지균'
     const m = !fieldOf(t) && t.match(/^(.+?(?:대학교|대))([^학(].+)$/);
-    if (m) { univ.push(m[1]); field.push(m[2]); } else (isUniversity(t) ? univ : field).push(t);
+    if (m && !fieldOf(m[1])) { univ.push(m[1]); field.push(m[2]); } else (!m && isUniversity(t) ? univ : field).push(t);
   }
   return { university: univ.join(' '), field: field.join(' ') };
 }

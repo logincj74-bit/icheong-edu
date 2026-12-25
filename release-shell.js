@@ -32,7 +32,7 @@
   const depts=[['의예','의예과'],['약학','약학'],['간호','간호'],['교육','교육'],['컴퓨터','컴퓨터'],['행정','행정']];
   home.innerHTML=`<section class="welcome">
     <div class="welcome-head"><h2>대학·학과 찾기</h2></div>
-    <form class="home-search" role="search"><label class="sr-only" for="homeSearch">대학·학과 검색</label><input id="homeSearch" type="search" maxlength="100" placeholder="예: 전북대 간호" autocomplete="off"><button type="submit">${icon('university')}검색</button></form>
+    <form class="home-search" role="search"><label class="sr-only" for="homeSearch">대학·학과 검색</label><input id="homeSearch" type="search" maxlength="100" placeholder="예: 전북대 의대 지역인재" autocomplete="off"><button type="submit">${icon('university')}검색</button></form>
     <div class="home-region"><strong>전북 대학 바로 보기</strong><div class="home-chips">${univs.map(([s,n])=>`<button type="button" data-home-univ="${n}">${s}</button>`).join('')}</div></div>
     <div class="home-region"><strong>학과로 찾기</strong><div class="home-chips">${depts.map(([s,q])=>`<button type="button" data-home-dept="${q}">${s}</button>`).join('')}</div></div>
   </section>`;
