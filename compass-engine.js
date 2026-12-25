@@ -30,6 +30,7 @@ export function calculateCompass(scores, rule) {
   const reasons = [];
   const components = [];
   const bonuses = [];
+  let pending = false;
   if (!rule || rule.status !== 'confirmed') {
     return { status: 'hold', reasons: ['환산 규칙이 원문으로 확인되지 않았습니다.'], components, bonuses, total: null };
   }
@@ -233,6 +234,7 @@ export function calculateCompass(scores, rule) {
     // 2027 수능 방식(대학별): 영역마다 활용지표(metric)와 곱하는 수(factor)를 두고 더한다.
     // metric: percentile 백분위 / standard 표준점수 / mix 0.5×(표준점수+백분위) / ratio 기본점수+취득÷전국 최고×실질점수 / table 백분위→변환표준점수
     const mathNames = { calculus: '미적분', geometry: '기하' };
+    let usedInquiry = [];
     const isStandard = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 200;
     if (rule.mathTypes && !rule.mathTypes.includes(s.math?.type)) reasons.push(`이 학과는 수학에서 ${rule.mathTypes.map((t) => mathNames[t]).join('이나 ')}를 봐야 지원할 수 있어요.`);
     const read = (x, metric, label) => {
@@ -240,6 +242,8 @@ export function calculateCompass(scores, rule) {
       const needS = metric !== 'percentile' && metric !== 'table';
       if (needP && !isPercentile(x?.percentile)) { reasons.push(`${label} 백분위(0~100)가 필요합니다.`); return null; }
       if (needS && !isStandard(x?.standard)) { reasons.push(`${label} 표준점수(0~200)가 필요합니다.`); return null; }
+      // topStandard: 공식 자료에 나온 그해 국어·수학 전국 최고 표준점수
+      if (needS && rule.topStandard && x.standard > rule.topStandard) { reasons.push(`${label} 표준점수가 전국 최고점(${rule.topStandard}점)보다 높습니다.`); return null; }
       if (metric === 'ratio') {
         if (!isStandard(x.maxStandard) || x.maxStandard <= 0) { reasons.push(`${label} 전국 최고 표준점수가 필요합니다.`); return null; }
         if (x.standard > x.maxStandard) { reasons.push(`${label} 표준점수가 전국 최고점보다 높습니다.`); return null; }
@@ -248,7 +252,9 @@ export function calculateCompass(scores, rule) {
         // 사탐·과탐 공통 표(배열) 또는 과목 종류별 표({ social, science, vocational })
         const converted = (rule.inquiryTable[x.type] || rule.inquiryTable)[x.percentile];
         if (converted == null) { reasons.push('탐구 백분위는 0~100 사이의 정수로 넣어 주세요.'); return null; }
-        return { input: `백분위 ${x.percentile} → 변환표준점수 ${converted}`, value: converted };
+        // inquiryMax: 변환표준점수를 그 표의 최고점으로 나누는 대학(공통이면 숫자, 과목 종류별이면 객체)
+        const top = rule.inquiryMax?.[x.type] ?? rule.inquiryMax;
+        return { input: `백분위 ${x.percentile} → 변환표준점수 ${converted}${top ? `/${top}` : ''}`, value: converted, max: top };
       }
       const input = [needS && `표준점수 ${x.standard}${metric === 'ratio' ? `/${x.maxStandard}` : ''}`, needP && `백분위 ${x.percentile}`].filter(Boolean).join('·');
       return { input, value: metric === 'percentile' ? x.percentile : metric === 'mix' ? 0.5 * (x.standard + x.percentile) : x.standard, max: x.maxStandard };
@@ -277,27 +283,32 @@ export function calculateCompass(scores, rule) {
         return null;
       }
       if (rule.needSocial && !list.some((x) => x.type === 'social')) { reasons.push('이 학과는 사회탐구를 1과목 이상 봐야 해요.'); return null; }
+      if (rule.needScience && !list.some((x) => x.type === 'science')) { reasons.push('이 학과는 과학탐구를 1과목 이상 봐야 해요.'); return null; }
       const values = list.map((x) => {
         const v = read(x, spec.metric, x.name || '탐구');
         // bothScience: 과탐만 2과목 본 학생에게만 더한다.
-        const extra = rule.inquiryBonus?.[x.type] || (rule.bothScience && list.every((y) => y.type === 'science') ? rule.bothScience : null);
+        const extra = rule.inquiryBonus?.[x.type] || (rule.bothScience && list.every((y) => y.type === 'science') ? rule.bothScience : null)
+          || (rule.bothSocial && list.every((y) => y.type === 'social') ? rule.bothSocial : null);
         // inquiryAdd: 과목마다 정해진 점수를 더하는 대학
         const add = rule.inquiryAdd?.[x.type] || 0;
-        return v && { ...v, raw: v.value, value: v.value * (extra || 1) + add, input: `${x.name || x.type} ${v.input}${add ? ` (+${add}점)` : ''}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}` };
+        return v && { ...v, type: x.type, percentile: x.percentile, raw: v.value, value: v.value * (extra || 1) + add, input: `${x.name || x.type} ${v.input}${add ? ` (+${add}점)` : ''}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}` };
       });
       if (values.some((v) => !v)) return null;
       // pickRaw: 가산 전 점수로 높은 과목을 고른 뒤 가산한다.
       const used = values.sort((x, y) => (rule.pickRaw && y.raw - x.raw) || y.value - x.value).slice(0, rule.inquiryCount);
       // inquiryWeights: 높은 과목부터 다른 비중을 준다. (예: 1.2, 0.8)
       if (rule.inquiryWeights) used.forEach((v, i) => { v.value *= rule.inquiryWeights[i]; v.input += ` ×${rule.inquiryWeights[i]}`; });
-      if (spec.metric === 'ratio' && rule.inquiryRatioEach) {
+      usedInquiry = used;
+      if ((spec.metric === 'ratio' && rule.inquiryRatioEach) || rule.inquiryMax) {
         const each = used.reduce((n, v) => n + v.value / v.max, 0) / used.length;
-        const c = { ...finish(area, spec, used.map((v) => v.input).join(' · '), each, 1), converted: each * 100 };
+        const c = { ...finish(area, spec, used.map((v) => v.input).join(' · '), each, 1), converted: each * 100, points: (spec.base || 0) + each * spec.real };
         // truncateEach: 과목마다 배점을 나눠 계산하고 그 자리에서 버림한 뒤 더한다.
         if (rule.truncateEach) c.points = used.reduce((n, v) => n + Math.floor((v.value / v.max) * (spec.real / used.length) * 10 ** rule.truncateEach + 1e-6), 0) / 10 ** rule.truncateEach;
         return c;
       }
       const sum = (key) => used.reduce((n, v) => n + v[key], 0);
+      // inquiryCap: 가산을 더한 변환표준점수 합이 최고점의 2배를 넘지 않게 한다.
+      if (rule.inquiryCap && sum('value') > rule.inquiryCap) return finish(area, spec, `${used.map((v) => v.input).join(' · ')} (탐구 만점으로 계산)`, rule.inquiryCap);
       return finish(area, spec, used.map((v) => v.input).join(' · '), sum('value') / (rule.inquiryAverage ? used.length : 1), sum('max'));
     };
     const found = Object.fromEntries(Object.keys(rule.areas).map((area) => [area, valueOf(area)]));
@@ -326,8 +337,19 @@ export function calculateCompass(scores, rule) {
       }
       if (rule.scienceBonus) {
         const count = Math.min(2, s.inquiry.filter((x) => x.type === 'science').length);
-        if (count) bonuses.push({ label: `과학탐구 ${count}과목 가산점`, points: found.inquiry.converted * rule.scienceBonus[count] });
+        // scienceBonusEach: 과목마다 가산점을 구해 그 자리에서 버린 뒤 더하는 대학
+        const cut = 10 ** (rule.scienceBonusEach || 0);
+        const each = rule.scienceBonusEach && usedInquiry.reduce((n, v) => n + Math.floor(v.raw * rule.scienceBonus[count] * cut + 1e-6), 0) / cut;
+        if (count && rule.scienceBonus[count]) bonuses.push({ label: `과학탐구 ${count}과목 가산점`, points: rule.scienceBonusEach ? each : found.inquiry.converted * rule.scienceBonus[count] });
       }
+      // 취득한 표준점수·백분위의 일정 비율을 총점에 더하는 대학
+      if (rule.mathStandardBonus && ['calculus', 'geometry'].includes(s.math?.type)) bonuses.push({ label: `수학 ${mathNames[s.math.type]} 가산점`, points: s.math.standard * rule.mathStandardBonus });
+      if (rule.inquiryPercentileBonus) {
+        const target = usedInquiry.filter((x) => rule.inquiryPercentileBonus[x.type]);
+        if (target.length) bonuses.push({ label: `탐구 ${target.length}과목 가산점`, points: target.reduce((n, x) => n + x.percentile * rule.inquiryPercentileBonus[x.type], 0) });
+      }
+      // scienceNote: 과탐 가산 방식이 원문만으로 정해지지 않으면 더하지 않고 그 사실을 알린다.
+      if (rule.scienceNote && usedInquiry.some((x) => x.type === 'science')) { bonuses.push({ label: '미반영 요소', points: 0, note: rule.scienceNote }); pending = true; }
     }
     if (rule.englishDeduction) {
       const g = s.english?.grade;
@@ -354,7 +376,10 @@ export function calculateCompass(scores, rule) {
   const weighted = components.reduce((sum, c) => sum + (c.points || 0), 0);
   const bonusPoints = bonuses.reduce((sum, b) => sum + b.points, 0);
   const scale = rule.scale || { base: 0, multiplier: 1, label: '가중 백분위' };
-  const rawTotal = scale.base + weighted * scale.multiplier + bonusPoints;
+  let rawTotal = scale.base + weighted * scale.multiplier + bonusPoints;
+  // truncateTotal: 가산점까지 더한 최종 점수를 그 자리에서 버린다. totalCap: 총점 상한.
+  if (rule.truncateTotal) rawTotal = Math.floor(rawTotal * 10 ** rule.truncateTotal + 1e-6) / 10 ** rule.truncateTotal;
+  if (rule.totalCap && rawTotal > rule.totalCap) rawTotal = rule.totalCap;
   return {
     status: 'ok',
     reasons: [],
@@ -365,6 +390,6 @@ export function calculateCompass(scores, rule) {
     rawTotal,
     scaleLabel: scale.label,
     notes: rule.notes || [],
-    partial: (rule.excludedNotes || []).length > 0,
+    partial: pending || (rule.excludedNotes || []).length > 0,
   };
 }
