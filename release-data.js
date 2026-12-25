@@ -1,4 +1,5 @@
-import { branchOf, exactUniversity, groupSchools, matchingUniversities, parseField, splitWords } from './school-search.js?v=cmp63';
+import { methodLines, minimumLines } from './program-card.js?v=cmp64';
+import { branchOf, exactUniversity, groupSchools, matchingUniversities, parseField, splitWords } from './school-search.js?v=cmp64';
 export const $=id=>document.getElementById(id);
 export const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 export function safeSource(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}}
@@ -66,7 +67,7 @@ export function setupAdmissions(db,savers){
  const label=sel=>sel.selectedOptions?.[0]?.textContent||'';
  function conditions(){return [year.value+'학년도',university.value?label(university):region.value?region.value:'',period.value?label(period):'',type.value?label(type):'',dept.value.trim()?'검색어 '+dept.value.trim():(query.value.trim()&&!university.value?'대학명 '+query.value.trim():'')].filter(Boolean).join(' · ')}
  async function loadAll(){let guard=0;while(!more.hidden&&guard++<40){const before=output.children.length;await search(true);if(output.children.length===before)break;}}
- function printable(){const box=node('div');box.append(node('h3','이청 Edu 대학입시정보'),node('p',conditions()+' · 출력일 '+new Date().toLocaleDateString('ko-KR')),node('p','공식 원문 기준 자료입니다. 미확인 수치는 추정하지 않습니다.'));for(const a of output.querySelectorAll('article')){const c=a.cloneNode(true);c.querySelectorAll('.admission-bookmarks,.favorite-actions,.favorite-note,button').forEach(e=>e.remove());c.querySelectorAll('details').forEach(d=>d.open=true);box.append(c);}return box;}
+ function printable(){const box=node('div');box.append(node('h3','이청 Edu 대학입시정보'),node('p',conditions()+' · 출력일 '+new Date().toLocaleDateString('ko-KR')),node('p','공식 원문 기준 자료입니다. 미확인 수치는 추정하지 않습니다.'));for(const a of output.querySelectorAll('article')){const c=a.cloneNode(true);c.querySelectorAll('.favorite-actions,.favorite-note,button').forEach(e=>e.remove());c.querySelectorAll('details').forEach(d=>d.open=true);box.append(c);}return box;}
  printBtn.onclick=async()=>{printBtn.disabled=pdfBtn.disabled=true;printNote.textContent='결과를 모두 불러오고 있습니다.';try{await loadAll();const box=printable();box.id='admissionPrint';document.getElementById('admissionPrint')?.remove();document.body.append(box);document.body.classList.add('admission-printing');addEventListener('afterprint',()=>{document.body.classList.remove('admission-printing');box.remove();},{once:true});printNote.textContent='';window.print();}finally{printBtn.disabled=pdfBtn.disabled=false;}};
  pdfBtn.onclick=async()=>{printBtn.disabled=pdfBtn.disabled=true;printNote.textContent='결과를 모두 불러오고 있습니다.';try{await loadAll();const blob=coachingPdf(printable()),url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download='이청Edu-입시정보-'+year.value+(dept.value.trim()?'-'+dept.value.replace(/[^가-힣A-Za-z0-9]+/g,''):'')+'.pdf';a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);printNote.textContent='PDF를 만들었습니다. iPhone에서는 공유 메뉴에서 파일에 저장할 수 있습니다.';}catch{printNote.textContent='PDF를 만들지 못했습니다. 인쇄에서 PDF로 저장을 이용해 주세요.';}finally{printBtn.disabled=pdfBtn.disabled=false;}};
  function guide(records){output.replaceChildren();const box=node('div',undefined,'admission-guide');
@@ -139,56 +140,50 @@ export function setupAdmissions(db,savers){
     // '의예과·간호학과 제외 …'는 그 계열을 뽑는 모집이 아니다.
     if(filter.track&&Array.isArray(r.data?.records))r={data:{...r.data,records:r.data.records.filter(x=>!/제외/.test(x.unit||''))}};}
    if(current!==token)return;if(r.error)throw r.error;const records=legacy?r.data:r.data?.records;if(!Array.isArray(records))throw Error('response');if(!append)output.replaceChildren();
-   for(const row of records.filter(x=>!legacy||!query.value.trim()||`${x.university||''} ${x.title||''}`.includes(query.value.trim()))){const article=node('article',undefined,'content-record admission-result-card');article.append(node('h3',legacy?row.title:`${row.university} · ${row.unit}`),node('p',`${row.admission_year}학년도 · ${row.campus||''} ${row.round==='susi'?'수시':row.round==='jeongsi'?'정시':''} · ${row.doc_stage==='plan'?'시행계획':row.doc_stage==='guideline'?'모집요강':''}`));
-    if(!legacy){const p=node('p',undefined,'program-name');p.append(node('span','전형명','program-name-label'),node('strong',row.program_name??'미확인','program-name-value'));article.append(p);}
-    const lead=node('div',undefined,'admission-result-lead');
-    for(const [key,label] of [['quota','모집인원'],['csat_minimum','수능최저']]){
-     if(!legacy)lead.append(node('p',`${label}: ${(key==='quota'?quotaText(row):row[key])??'미확인'}`));
-    }
-    if(lead.childElementCount)article.append(lead);
+   for(const row of records.filter(x=>!legacy||!query.value.trim()||`${x.university||''} ${x.title||''}`.includes(query.value.trim()))){const article=node('article',undefined,'content-record admission-result-card');article.append(node('h3',legacy?row.title:`${String(row.university).replace(/대학교/,'대')} ${row.unit}`));if(legacy)article.append(node('p',`${row.admission_year}학년도`));
+    if(!legacy){const p=node('p',undefined,'program-name');p.append(node('span',row.round==='jeongsi'?'정시':'수시','program-name-label'),node('strong',row.program_name??'미확인','program-name-value'));article.append(p);}
     const src=legacy?row:row.source||{};
-    const visibleActions=node('div',undefined,'admission-result-actions');
-    if(row.university_id&&!legacy){
-     const detail=node('button','대학 상세 보기','alt');detail.type='button';
-     detail.onclick=()=>openDetail(row.university_id,row.university,{unit:row.unit});visibleActions.append(detail);
-    }
-    source(visibleActions,src.source_url);
-    if(visibleActions.childElementCount)article.append(visibleActions);
-    article.append(node('p',`발표일: ${src.announced_on||'미확인'} · 최종 확인: ${row.verified_on||src.verified_at?.slice(0,10)||'미확인'}`,'source-note'));
+    // 카드에는 모집인원·전형방법·수능최저만 크게 보이고, 나머지는 '자세히 보기' 안에 둔다.
+    const details=node('details',undefined,'admission-result-details'),visibleActions=node('div',undefined,'admission-result-actions');
     if(!legacy){
-     const details=node('details',undefined,'admission-result-details');
-     details.append(node('summary','전형방법 · 일정 펼치기'));
-     for(const [key,label] of [['method','전형방법'],['essay_date','논술 일정'],['interview_date','면접 일정']])details.append(node('p',`${label}: ${row[key]??'미확인'}`));
+     const lead=node('div',undefined,'admission-result-lead'),fact=(label,text)=>{const p=node('p');p.append(node('span',label+': ','fact-label'),node('span',text,'fact-value'));lead.append(p);};
+     const quota=quotaText(row);fact('모집인원',quota==null?'미확인':typeof quota==='number'?quota+'명':String(quota));
+     fact('전형방법',methodLines(row.method).join('\n'));fact('수능최저',minimumLines(row.csat_minimum).join('\n'));
+     article.append(lead);
+     // 확인이 덜 됐거나 정정된 자료는 접지 않고 바로 알린다.
+     const review=admissionReviewLabels[row.review_status],confirmed=row.verified_on||src.verified_at?.slice(0,10);
+     article.append(node('p',row.review_status==='verified'?`✓ 대학 공식 자료와 맞춰 봄${confirmed?' · '+confirmed:''}`:!review||row.review_status==='unconfirmed'?'공식 원문 확인 중':review,row.review_status==='verified'?'source-note card-verified':'source-note card-caution'));
+     if(row.correction_notice===true||src.corrected_on)article.append(node('p',src.corrected_on?'정정 발표일 '+src.corrected_on:'정정 공지 있음','source-note card-caution'));
+     const relation=sourceRelationLabels[src.supersede_relation];if(relation)article.append(node('p',relation,'source-note card-caution'));
+     details.append(node('summary','자세히 보기'));
+     details.append(node('p',`${row.admission_year}학년도${row.campus?' · '+row.campus:''}${row.doc_stage==='plan'?' · 시행계획':row.doc_stage==='guideline'?' · 모집요강':''}`));
+     for(const [key,label,re] of [['essay_date','논술 일정',/논술/],['interview_date','면접 일정',/면접/]])if(row[key]||re.test(row.method||''))details.append(node('p',`${label}: ${row[key]??'미확인'}`));
      const note=String(row.schedule_note??'').split(/;\s*/).map(t=>t.trim()).filter(t=>t&&!/Claude|ChatGPT|원문 (대조|인용|직접 추출)/.test(t)).join(' · ');
      if(note)details.append(node('p',`비고: ${note}`));
-     article.append(details);
+     const documentVersion=row.doc_version||src.doc_version;
+     details.append(node('p',[src.announced_on?'발표일 '+src.announced_on:'',row.source_page?'원문 '+row.source_page+'쪽':'',documentVersion?'문서 버전 '+documentVersion:''].filter(Boolean).join(' · '),'source-note'));
+     source(details,src.source_url);
+    }else source(visibleActions,src.source_url);
+    if(row.university_id&&!legacy){
+     const detail=node('button','대학 전체 보기','alt');detail.type='button';
+     detail.onclick=()=>openDetail(row.university_id,row.university,{unit:row.unit});visibleActions.append(detail);
     }
-    if(!legacy){
-     const review = admissionReviewLabels[row.review_status];
-     article.append(node('p', !review || row.review_status === 'unconfirmed' ? '공식 원문 확인 중' : review, 'source-note'));
-     if(row.source_page)article.append(node('p','원문 쪽 '+row.source_page,'source-note'));
-     const documentVersion = row.doc_version || src.doc_version;
-     if(documentVersion)article.append(node('p','문서 버전 '+documentVersion,'source-note'));
-     if(row.correction_notice === true || src.corrected_on){
-      article.append(node('p',src.corrected_on ? '정정 발표일 '+src.corrected_on : '정정 공지 있음','source-note'));
-     }
-     const relation = sourceRelationLabels[src.supersede_relation];
-     if(relation)article.append(node('p',relation,'source-note'));
-    }
+    if(legacy)article.append(node('p',`발표일: ${src.announced_on||'미확인'} · 최종 확인: ${src.verified_at?.slice(0,10)||'미확인'}`,'source-note'));
+    if(visibleActions.childElementCount)article.append(visibleActions);
     for(const change of row.changes||[]){const d=node('details');d.append(node('summary','변경 전후 · '+change.field),node('p','변경 전: '+(change.before_value??'미확인')),node('p','변경 후: '+(change.after_value??'미확인')));if(change.announced_on)d.append(node('p','발표일: '+change.announced_on));if(change.note)d.append(node('p',change.note));source(d,change.source?.source_url,'변경 공식 출처');article.append(d);}
     if(row.university){
      // 관심 대학 / 관심 전형 / 관심 학과: each saves to the signed-in account and confirms below the buttons.
      const actions=node('div',undefined,'favorite-actions'),note=node('p',undefined,'favorite-note');note.setAttribute('aria-live','polite');
      const add=(label,run)=>{const b=node('button',label,'alt');b.type='button';b.onclick=async()=>{note.replaceChildren();const result=await run(b);if(result==='saved'||result==='exists'){const a=node('a','목표 대학에서 보기 →');a.href='#universities';note.append(node('span',(result==='exists'?'이미 저장되어 있습니다. ':'저장했습니다. ')),a);}else if(result==='failed')note.textContent='저장하지 못했습니다. 다시 시도해 주세요.';};actions.append(b);};
      const base={university:row.university,admission_year:row.admission_year};
-     {const unit0=String(row.unit||'').trim(),dep=unit0&&!unit0.startsWith('전체 모집단위')&&[...unit0].length<=80?unit0:null;const g=node('button',dep?'☆ 이 학과 내 목표에 추가':'☆ 이 대학 내 목표에 추가','goal-add');g.type='button';const gn=node('p',undefined,'favorite-note');gn.setAttribute('aria-live','polite');g.onclick=async()=>{gn.replaceChildren();const r=await savers.goal({...base,university_id:row.university_id||null,department:dep},g);if(r==='saved'||r==='exists'){const a=node('a','내 목표 보기 →');a.href='#universities';gn.append(node('span',r==='exists'?'이미 내 목표에 있어요. ':'내 목표에 추가했어요. '),a);}else if(r==='failed')gn.textContent='저장하지 못했어요. 다시 시도해 주세요.';};article.append(g,gn);}
+     {const unit0=String(row.unit||'').trim(),dep=unit0&&!unit0.startsWith('전체 모집단위')&&[...unit0].length<=80?unit0:null;const g=node('button','☆ 내 목표에 추가','goal-add');g.type='button';const gn=node('p',undefined,'favorite-note');gn.setAttribute('aria-live','polite');g.onclick=async()=>{gn.replaceChildren();const r=await savers.goal({...base,university_id:row.university_id||null,department:dep},g);if(r==='saved'||r==='exists'){const a=node('a','내 목표 보기 →');a.href='#universities';gn.append(node('span',r==='exists'?'이미 내 목표에 있어요. ':'내 목표에 추가했어요. '),a);}else if(r==='failed')gn.textContent='저장하지 못했어요. 다시 시도해 주세요.';};visibleActions.prepend(g);visibleActions.after(gn);if(!visibleActions.isConnected&&!visibleActions.parentNode)article.append(visibleActions,gn);}
      add('대학 저장',b=>savers.favorite(base,b));
      if(!legacy){
       add('전형 저장',b=>savers.favorite({...base,program_id:row.id,unit:row.unit,round:row.round,program_name:row.program_name},b));
       const unit=String(row.unit||'').trim();
       if(unit&&!unit.startsWith('전체 모집단위')&&[...unit].length<=80)add('학과 저장',b=>savers.department({...base,university_id:row.university_id||null,department:unit},b));
      }
-     const bookmarks=node('details',undefined,'admission-bookmarks');bookmarks.append(node('summary','관심 항목 저장'),actions,note);article.append(bookmarks);}output.append(article);
+     (legacy?article:details).append(actions,note);}if(!legacy)article.append(details);output.append(article);
    }
    if(!output.children.length)empty(output,'공개된 입시자료가 없습니다. 미확인 수치와 일정은 추정하지 않습니다.');tools.hidden=!output.querySelector('article');offset+=20;more.hidden=legacy?records.length<20:!r.data.has_more;
    const shown=output.querySelectorAll('article').length;count.hidden=!shown;count.textContent=shown?`검색 결과 ${shown.toLocaleString('ko-KR')}건${more.hidden?'':' 표시 · 아래 더보기로 이어서 볼 수 있어요'}`:'';
@@ -300,7 +295,7 @@ export function setupAdmissions(db,savers){
 
  // 결과는 대학 상세 하나에 한 번만 불러온다(학과 카드·입결 표 공용).
  const resCache=new Map();
- function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp63');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
+ function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp64');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
  // 충원율: 앱이 화면에서 계산(DB에는 넣지 않음). 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원).
  // 대학이 '충원합격 순위·후보 순위'로 발표한 경우 순위를 인원으로 본 근사값(≈).
  const FILL_NOTE='충원율 = 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원), 앱이 계산한 값이에요. ≈ 표시는 대학이 충원을 순위로 발표해 순위를 인원으로 본 근사값이에요.';

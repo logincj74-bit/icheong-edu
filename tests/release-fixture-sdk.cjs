@@ -31,7 +31,7 @@ module.exports=base.replace("from(name){", `from(name){
   if(name==='edu_public_list_programs'){
    window.lastProgramFilter=args?.p_filter;
    if(window.bigUniversity&&args.p_filter.university_id==='yon'){const row=(campus,i)=>({...program,id:campus+i,university_id:'yon',university:'연세대학교',unit:'의예과',campus,program_name:campus+i});return {data:{records:[row('서울',1),row('서울',2),row('미래',1)],has_more:false}};}
-   if(window.bigUniversity){const f=args.p_filter,all=Array.from({length:620},(_,i)=>({...program,id:'b'+i,university_id:'big',university:'가상가톨릭대학교',unit:i<600?'가상'+String(Math.floor(i/10)).padStart(2,'0')+'학과':'의예과',program_name:'전형'+i}))
+   if(window.bigUniversity){const f=args.p_filter,all=Array.from({length:620},(_,i)=>({...program,id:'b'+i,university_id:'big',university:'가상가톨릭대학교',unit:i<600?'가상'+String(Math.floor(i/10)).padStart(2,'0')+'학과':'의예과',program_name:'전형'+i,...(i<600?{}:{quota:26,review_status:'verified',method:'[1단계(5배수)] 서류 100%; [2단계] 1단계 70%+면접 30%',csat_minimum:'국어, 수학, 영어, 탐구 중 3개 영역 등급 합 5 이내; 한국사 응시 필수'})}))
      .filter(x=>(!f.query||(x.university+' '+x.unit).includes(f.query))&&(!f.track||x.unit==='의예과'));const from=args.p_offset||0,to=from+(args.p_limit||20);
     return {data:{records:all.slice(from,to),has_more:all.length>to}};}
    const row=window.admissionsLegacy?program:{
