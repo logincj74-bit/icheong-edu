@@ -37,8 +37,8 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert(await page.locator('.today-mine').isVisible());
   await page.waitForFunction(()=>/최근 성적[\s\S]*백분위/.test(document.querySelector(".today-scores").innerText));
   if(process.env.EDU_HOME_SHOT){await page.screenshot({path:process.env.EDU_HOME_SHOT,fullPage:true});}
-  await page.fill('#homeSearch','전북대 간호학과');await page.locator('.home-search button').click();
-  await page.waitForFunction(()=>location.hash==='#admissions'&&document.querySelector('#admissionDepartment')?.value==='간호학과'&&document.querySelector('#universitySearch')?.value==='전북대');
+  await page.fill('#homeSearch','가상대 간호학과');await page.locator('.home-search button').click();
+  await page.waitForFunction(()=>location.hash==='#admissions'&&document.querySelector('#admissionDepartment')?.value==='간호학과'&&document.querySelector('#universitySearch')?.value==='가상대');
   await page.evaluate(()=>window.EduShell.go('home'));assert.equal(await page.locator('[data-home-dept]').count(),6);
   await page.locator('[data-home-dept="의예과"]').click();
   await page.waitForFunction(()=>location.hash==='#admissions'&&document.querySelector('#admissionDepartment')?.value==='의예과'&&document.querySelector('#universitySearch')?.value==='');
@@ -65,11 +65,15 @@ const sdk=require('./release-fixture-sdk.cjs');
   // 처음 열면 전체 목록 대신 대학·계열 선택 안내가 보이고, 고르면 그 대학 자료만 검색한다.
   await page.waitForFunction(()=>document.querySelector('#admissionResults .admission-guide'));
   assert.equal(await page.locator('#admissionResults article').count(),0,'listed results without a choice');
-  assert.equal(await page.locator('.admission-guide .admission-picks button',{hasText:'의학계열 전체'}).count(),1);
+  assert.equal(await page.locator('.admission-guide .admission-picks button',{hasText:/^의대$/}).count(),1);
+  assert.deepEqual(await page.locator('#admissionFilters select:visible').evaluateAll(l=>l.map(e=>e.id)),['admissionRegion','admissionType']);
+  if(process.env.EDU_FORM_SHOT){await page.setViewportSize({width:390,height:844});await page.locator('#admissions').screenshot({path:process.env.EDU_FORM_SHOT});}
+  await page.locator('.admission-guide button',{hasText:/^전북$/}).click();await page.locator('.admission-guide h4',{hasText:'전북 대학 1곳'}).waitFor();
   await page.locator('.admission-guide button',{hasText:'가상대'}).click();
   await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
   assert.equal(await page.locator('#admissionUniversity').inputValue(),'test-university');
-  await page.locator('#admissionUniversity').selectOption('');
+  await page.locator('.admission-reset').click();await page.locator('.admission-guide h4',{hasText:'지역으로 찾기'}).waitFor();
+  assert.equal(await page.locator('#admissionQuery').inputValue(),'');assert.equal(await page.locator('.admission-reset').isVisible(),false);
   // 전형이 수백 개인 대학: 이름이 꼭 맞는 대학으로 좁히고, 학과를 바로 고른다. '의대'는 의예과를 찾는다.
   await page.evaluate(()=>{window.bigUniversity=true;});
   await page.locator('#admissionQuery').fill('가상가톨릭대학');await page.locator('#admissionQuery').press('Enter');
@@ -84,6 +88,26 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('#admissionQuery').fill('가상가톨릭대학 의대');await page.locator('#admissionQuery').press('Enter');
   await page.waitForFunction(()=>window.lastProgramFilter.track==='medical_md'&&window.lastProgramFilter.university_id==='big'&&!window.lastProgramFilter.query);
   await page.waitForFunction(()=>document.querySelector('#admissionResults article h3')?.textContent.includes('의예과'));
+  // 분야만 찾으면 학교가 먼저 나오고, 학교를 누르면 그 학교의 그 분야로 간다. 연세대는 서울·미래를 나눈다.
+  await page.locator('#admissionQuery').fill('의대');await page.locator('#admissionQuery').press('Enter');
+  await page.waitForFunction(()=>document.querySelectorAll('#admissionResults .school-item').length===3);
+  assert.equal(await page.locator('#admissionResults article').count(),0);
+  assert.match(await page.locator('.admission-count').innerText(),/"의대" 학교 3곳/);
+  assert.deepEqual(await page.locator('.school-item strong').allTextContents(),['가상가톨릭대','연세대','연세대 (미래)']);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(process.env.EDU_SCHOOL_SHOT)await page.screenshot({path:process.env.EDU_SCHOOL_SHOT});
+  await page.locator('.school-item',{hasText:'미래'}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('#admissionResults article').length===1);
+  assert.match(await page.locator('#admissionResults article').innerText(),/미래1/);
+  assert.equal(await page.locator('#admissionQuery').inputValue(),'연세대학교 의대');
+  await page.locator('.school-back').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#admissionResults .school-item').length===3);
+  await page.locator('#admissionQuery').fill('가상05학과');await page.locator('#admissionQuery').press('Enter');
+  await page.waitForFunction(()=>document.querySelectorAll('#admissionResults .school-item').length===1);
+  await page.locator('.school-item').click();
+  await page.waitForFunction(()=>document.querySelector('#admissionResults article h3')?.textContent.includes('가상05학과'));
+  await page.locator('#admissionQuery').fill('없는학과');await page.locator('#admissionQuery').press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#admissionResults .empty-state')?.textContent.includes('학교가 없어요'));
   await page.evaluate(()=>{window.bigUniversity=false;});
   const icon=page.locator('#admissionFilters label:has(#admissionQuery) .search-icon-button');
   assert.equal(await icon.getAttribute('aria-label'),'검색');assert.equal(await page.locator('#admissionQuery').getAttribute('enterkeyhint'),'search');
@@ -101,23 +125,22 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.notEqual(await page.locator('#admissionResults .program-name-value').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
   // 계열 필터는 서버 검색 조건으로 전달되고, 인쇄·PDF 버튼은 결과가 있을 때만 보인다.
   assert(await page.locator('.admission-print-tools').isVisible());
-  if(!await page.locator('.admission-more').evaluate(el=>el.open)) await page.locator('.admission-more summary').click();
-  await page.locator('#admissionTrack').selectOption('medical_pharm');
+  await page.locator('#admissionQuery').fill('약대');await page.locator('#admissionQuery').press('Enter');
   await page.waitForFunction(()=>window.lastProgramFilter?.track==='medical_pharm');
   await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
   await page.evaluate(()=>{window.printCalls=0;window.print=()=>{window.printCalls++;window.printedHtml=document.getElementById('admissionPrint')?.innerHTML||'';window.printedVisible=document.body.classList.contains('admission-printing');};});
   await page.locator('.admission-print-tools button',{hasText:'인쇄'}).click();
   await page.waitForFunction(()=>window.printCalls===1);
   const printed=await page.evaluate(()=>({html:window.printedHtml,on:window.printedVisible}));
-  assert(printed.on,'print mode class missing');assert(printed.html.includes('약학 (약대)'),'print header lacks conditions');assert(printed.html.includes('가상대학교'));assert(!printed.html.includes('<button'),'buttons printed');
+  assert(printed.on,'print mode class missing');assert(printed.html.includes('검색어 약대'),'print header lacks conditions');assert(printed.html.includes('가상대학교'));assert(!printed.html.includes('<button'),'buttons printed');
   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('.admission-print-tools button',{hasText:'PDF 저장'}).click()]);
   // 파일 이름은 브라우저마다 다르게 보고되므로(새 창 열기), PDF 내용만 확인한다.
   assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
-  await page.locator('#admissionTrack').selectOption('');
   // 모집단위 칸의 '수시'는 모집 시기 조건으로 옮겨진다.
   await page.locator('#admissionQuery').fill('수시');await page.locator('#admissionFilters button.search-submit').first().click();
   await page.waitForFunction(()=>document.querySelector('#admissionPeriod')?.value==='susi'&&document.querySelector('#admissionDepartment').value==='');
-  await page.locator('#admissionPeriod').selectOption('');
+  assert.equal(await page.locator('[data-period=susi]').getAttribute('aria-pressed'),'true');
+  await page.locator('[data-period=""]').click();await page.waitForFunction(()=>document.querySelector('#admissionResults .admission-guide'));
   // 대학별 비교: 탭 전환 → 대학 추가 → 비교하기 → 대학별 열, 검색 화면 숨김, 합계 없음.
   await page.locator('.admission-tab',{hasText:'여러 대학 비교'}).click();
   assert.equal(await page.locator('#admissionFilters').isVisible(),false);
@@ -491,6 +514,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert(!Object.hasOwn(await lastSave(),'review_status'));
   await page.evaluate(()=>window.EduShell.go('admissions'));
   await page.getByRole('button',{name:'자료 검색',exact:true}).click();
+  await admissions.locator('.admission-guide button',{hasText:/^전북$/}).click();
   await admissions.locator('.admission-guide button',{hasText:'가상대'}).click();
   await admissions.getByText(/모집인원: 0/).waitFor();
   assert.doesNotMatch(await admissions.innerText(),/14,31/);

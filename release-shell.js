@@ -44,7 +44,7 @@
     window.EduShell.go('admissions');
     let n=0;const fill=()=>{const f=document.getElementById('admissionFilters'),q=document.getElementById('admissionQuery');
       if(!f||!q){if(++n<40)setTimeout(fill,100);return;}
-      for(const id of ['admissionTrack','region','admissionUniversity','admissionPeriod','admissionType']){const e=f.querySelector('#'+id);if(e)e.value='';}
+      for(const id of ['admissionRegion','admissionUniversity','admissionPeriod','admissionType']){const e=f.querySelector('#'+id);if(e)e.value='';}
       q.value=t;q.dispatchEvent(new Event('input'));f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true}));};
     fill();
   }

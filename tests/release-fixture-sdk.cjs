@@ -22,11 +22,15 @@ module.exports=base.replace("from(name){", `from(name){
   window.releaseCalls??=[];
   if(name.startsWith('edu_public_')||name.startsWith('edu_admin_save_')||name==='edu_admin_list_mbti')window.releaseCalls.push({name,args});
   if(name==='edu_push_config')return {data:{enabled:false,public_key:null},error:null};
-  if(name==='edu_public_list_universities'&&window.bigUniversity){const all=[{id:'big',name:'가상가톨릭대학교',region:'경기'},{id:'small',name:'대구가상가톨릭대학교',region:'경북'}];return {data:{records:all.filter(u=>u.name.includes(args.p_query||'')),has_more:false}};}
+  if(name==='edu_public_list_universities'&&window.bigUniversity){const all=[{id:'big',name:'가상가톨릭대학교',region:'경기'},{id:'small',name:'대구가상가톨릭대학교',region:'경북'},{id:'yon',name:'연세대학교',region:'서울'}];return {data:{records:all.filter(u=>u.name.includes(args.p_query||'')),has_more:false}};}
   if(name==='edu_public_list_universities')return {data:{records:[{id:'test-university',name:'가상대학교',region:'전북',homepage_url:null,admission_url:null}],has_more:false}};
   const program=${JSON.stringify(program)};
+  if(name==='edu_public_find_schools'){window.lastSchoolFilter=args?.p_filter;if(!window.bigUniversity)return {error:{code:'PGRST202'}};
+   const f=args.p_filter,rows=[{university_id:'big',university:'가상가톨릭대학교',region:'경기',campus:null,programs:20,units:['의예과']},{university_id:'yon',university:'연세대학교',region:'서울',campus:'서울',programs:4,units:['의예과']},{university_id:'yon',university:'연세대학교',region:'서울',campus:'미래',programs:3,units:['의예과']}];
+   return {data:{records:f.track==='medical_md'?rows:f.query==='가상05학'?rows.slice(0,1).map(x=>({...x,programs:10,units:['가상05학과']})):[]}};}
   if(name==='edu_public_list_programs'){
    window.lastProgramFilter=args?.p_filter;
+   if(window.bigUniversity&&args.p_filter.university_id==='yon'){const row=(campus,i)=>({...program,id:campus+i,university_id:'yon',university:'연세대학교',unit:'의예과',campus,program_name:campus+i});return {data:{records:[row('서울',1),row('서울',2),row('미래',1)],has_more:false}};}
    if(window.bigUniversity){const f=args.p_filter,all=Array.from({length:620},(_,i)=>({...program,id:'b'+i,university_id:'big',university:'가상가톨릭대학교',unit:i<600?'가상'+String(Math.floor(i/10)).padStart(2,'0')+'학과':'의예과',program_name:'전형'+i}))
      .filter(x=>(!f.query||(x.university+' '+x.unit).includes(f.query))&&(!f.track||x.unit==='의예과'));const from=args.p_offset||0,to=from+(args.p_limit||20);
     return {data:{records:all.slice(from,to),has_more:all.length>to}};}
