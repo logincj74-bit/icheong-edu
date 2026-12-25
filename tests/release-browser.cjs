@@ -331,6 +331,14 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert(await page.locator('#loginForm').isVisible());
   await page.goto('https://pilot.invalid/?admin=owner#my-page');
   await page.waitForSelector('#releaseManageKind',{state:'attached'});
+  // 시즌권 승인: 수시권·정시권·둘 다 중에서 고르고, 승인 뒤에는 다른 이용권으로 바꿀 수 있다
+  const pass=page.locator('#resultAccessAdmin .access-member');
+  await pass.getByRole('button',{name:'수시권 승인',exact:true}).waitFor({state:'attached'});
+  assert.deepEqual(await pass.locator('button').allTextContents(),['수시권 승인','정시권 승인','수시+정시권 승인','거절']);
+  await pass.locator('button').first().evaluate(b=>b.click());
+  await page.waitForFunction(()=>document.querySelector('#resultAccessAdmin .access-member strong').textContent.includes('수시권 승인됨'));
+  assert.deepEqual(await page.evaluate(()=>window.releaseCalls.find(x=>x.name==='edu_admin_set_result_access').args),{p_user:'u1',p_status:'approved',p_pass:'susi'});
+  assert.deepEqual(await pass.locator('button').allTextContents(),['정시권으로 변경','수시+정시권으로 변경','승인 취소']);
   await page.locator('#releaseManageKind').selectOption('mbti');
   await page.getByRole('button',{name:'콘텐츠 관리 조회',exact:true}).click();
   await page.waitForSelector('#releaseManageList article');

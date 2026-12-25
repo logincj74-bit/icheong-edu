@@ -1,6 +1,6 @@
-import {node,field,resultBox,empty,programTypes,safeSource,unavailable,admissionReviewLabels,sourceRelationLabels} from './release-data.js?v=cmp59';
-import {setupResultsImport} from './release-results-import.js?v=cmp59';
-import {convert as convertCsv,PROGRAM_COLUMNS} from './admissions-csv.js?v=cmp59';
+import {node,field,resultBox,empty,programTypes,safeSource,unavailable,admissionReviewLabels,sourceRelationLabels} from './release-data.js?v=cmp60';
+import {setupResultsImport} from './release-results-import.js?v=cmp60';
+import {convert as convertCsv,PROGRAM_COLUMNS} from './admissions-csv.js?v=cmp60';
 const E=(name,label,type='text',required=false,choices)=>({name,label,type,required,choices});
 const choices=values=>values.map(v=>Array.isArray(v)?v:[v,v]);
 const schema={
