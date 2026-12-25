@@ -2,12 +2,12 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass30';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass30';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass30';
-import { referencePosition } from './compass-reference.js?v=compass30';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass30';
-import { buildSusiView } from './release-susi.js?v=compass30';
+import { calculateCompass } from './compass-engine.js?v=compass31';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass31';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass31';
+import { referencePosition } from './compass-reference.js?v=compass31';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass31';
+import { buildSusiView } from './release-susi.js?v=compass31';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -108,7 +108,7 @@ export function setupCompass(db, parent, adminPanel) {
 }
 
 // 작년 정시 결과 표와 참고 위치
-function showReference(box, university, unit, found) {
+function showReference(box, university, unit, found, year) {
   box.replaceChildren(el('h4', '참고 위치 (원장 시험 중)'));
   if (found.status === 'ok') {
     const verdict = el('p', null, 'compass-verdict');
@@ -117,7 +117,7 @@ function showReference(box, university, unit, found) {
     box.append(verdict);
     if (found.warning) box.append(el('p', `⚠ ${found.warning}`, 'compass-warn'));
     box.append(el('p', `내 백분위 ${fmt(found.mine)} / ${found.latest.result_year}학년도 70% 컷 ${fmt(found.cut)} / 차이 ${found.diff > 0 ? '+' : ''}${fmt(found.diff)}`));
-    box.append(el('p', `비교에 쓴 자료 ${found.years}개년. 구간은 임시 기준(안정 +4 이상, 적정 +1 이상, 소신 −2 이상, 상향 −2 미만)이며 합격 확률이 아니에요. 2028학년도는 수능 체제가 바뀌어 작년과 다를 수 있어요.`, 'source-note'));
+    box.append(el('p', `비교에 쓴 자료 ${found.years}개년. 구간은 임시 기준(안정 +4 이상, 적정 +1 이상, 소신 −2 이상, 상향 −2 미만)이며 합격 확률이 아니에요.${year === '2028' ? ' 2028학년도는 수능 체제가 바뀌어 작년과 다를 수 있어요.' : ''}`, 'source-note'));
   } else {
     box.append(el('p', `비교 불가: ${found.reason}`, 'empty-state'));
   }
@@ -242,7 +242,7 @@ export function buildCompassView(db) {
 
   // 2027은 올해 수능(선택과목), 2028은 통합형 수능이라 규칙과 입력 칸이 다르다.
   const YEARS = {
-    2027: { rules: COMPASS_RULES_2027, units: COMPASS_UNITS_2027, note: '2027학년도 정시 모집요강의 공식 산출식으로 계산해요. 지금은 전북대학교만 넣었고, 합격 확률은 제공하지 않습니다.' },
+    2027: { rules: COMPASS_RULES_2027, units: COMPASS_UNITS_2027, note: `2027학년도 정시 모집요강의 공식 산출식으로 계산해요. 전북·전남·충청권 ${Object.keys(COMPASS_UNITS_2027).length}개 대학을 넣었고, 합격 확률은 제공하지 않습니다.` },
     2028: { rules: COMPASS_RULES, units: COMPASS_UNITS, note: '2028학년도 시행계획의 공식 환산 규칙으로 계산합니다. 모집요강에서 바뀔 수 있으며, 합격 확률은 제공하지 않습니다.' },
   };
   const yearSelect = el('select');
@@ -291,7 +291,8 @@ export function buildCompassView(db) {
   const inq2Std = field('탐구 2 표준점수', number(60, 0, 300));
   const koreanMax = field('국어 최고 표준점수 (전국 최고점)', number(150, 1, 300));
   const mathMax = field('수학 최고 표준점수 (전국 최고점)', number(150, 1, 300));
-  const inqMax = field('탐구 최고 표준점수 (전국 최고점)', number(75, 1, 300));
+  const inqMax = field('탐구 1 최고 표준점수 (전국 최고점)', number(75, 1, 300));
+  const inq2Max = field('탐구 2 최고 표준점수 (전국 최고점)', number(75, 1, 300));
   const submit = el('button', '환산점수 계산');
   form.append(submit);
   pane.append(form);
@@ -397,7 +398,7 @@ export function buildCompassView(db) {
       history: { grade: Number(history.value) },
       inquiry: [
         { name: inq1Type.selectedOptions[0].textContent, type: inq1Type.value, percentile: Number(inq1.value), standard: Number(inq1Std.value), maxStandard: Number(inqMax.value) },
-        { name: inq2Type.selectedOptions[0].textContent, type: inq2Type.value, percentile: Number(inq2.value), standard: Number(inq2Std.value), maxStandard: Number(inqMax.value) },
+        { name: inq2Type.selectedOptions[0].textContent, type: inq2Type.value, percentile: Number(inq2.value), standard: Number(inq2Std.value), maxStandard: Number(inq2Max.value) },
       ],
     };
     const r = calculateCompass(scores, rule);
@@ -439,13 +440,14 @@ export function buildCompassView(db) {
     result.append(reference, compareBox);
     const university = rule.university;
     const unit = unitSelect.value;
+    const year = yearSelect.value;
     const print = el('button', '상담 결과 출력');
     print.type = 'button';
     print.disabled = true;
     print.addEventListener('click', () => printResult(result));
     const compared = compare(compareBox, unit, scores);
     const referred = loadResults(university)
-      .then((rows) => showReference(reference, university, unit, referencePosition(rows, university, unit, r)))
+      .then((rows) => showReference(reference, university, unit, referencePosition(rows, university, unit, r), year))
       .catch(() => reference.replaceChildren(el('p', '지난 입결을 불러오지 못했어요. 다시 계산해 주세요.', 'empty-state')));
     Promise.allSettled([referred, compared]).then(() => { print.disabled = false; });
     for (const note of new Set(rule.notes || [])) result.append(el('p', '· ' + note, 'source-note'));
@@ -462,6 +464,15 @@ export function buildCompassView(db) {
     result.append(src, print);
   });
 
+  // 고른 대학이 쓰지 않는 칸은 숨긴다. 숨긴 칸은 제출 검사에도 걸리지 않게 끈다.
+  function showInputs() {
+    const is2027 = yearSelect.value === '2027';
+    const toggle = (input, on) => { input.closest('label').hidden = !on; input.disabled = !on; };
+    const needs = (name) => !is2027 || COMPASS_RULES_2027.some((r) => r.university === univSelect.value && r.needs?.includes(name));
+    toggle(mathType, is2027);
+    for (const input of [inq1Std, inq2Std]) toggle(input, needs('inquiryStandard'));
+    for (const input of [koreanMax, mathMax, inqMax, inq2Max]) toggle(input, needs('maxStandard'));
+  }
   function fillYear() {
     const is2027 = yearSelect.value === '2027';
     const before = univSelect.value;
@@ -469,18 +480,17 @@ export function buildCompassView(db) {
     univSelect.replaceChildren(...names.map((name) => { const o = el('option', name); o.value = name; return o; }));
     if (names.includes(before)) univSelect.value = before;
     yearNote.textContent = yearData().note;
-    // 쓰지 않는 칸은 숨긴다. 숨긴 칸은 제출 검사에도 걸리지 않게 끈다.
-    const toggle = (input, on) => { input.closest('label').hidden = !on; input.disabled = !on; };
-    toggle(mathType, is2027);
-    for (const input of [inq1Std, inq2Std, koreanMax, mathMax, inqMax]) toggle(input, !is2027);
+    // 2027의 전국 최고점은 과목마다 달라 예시 값을 두지 않고 직접 넣게 한다.
+    for (const [input, value] of [[koreanMax, 150], [mathMax, 150], [inqMax, 75], [inq2Max, 75]]) input.value = is2027 ? '' : value;
     for (const select of [inq1Type, inq2Type]) {
       for (const [value, now, next] of [['social', '사회탐구', '사회/통합사회'], ['science', '과학탐구', '과학/통합과학']]) select.querySelector(`option[value="${value}"]`).textContent = is2027 ? now : next;
     }
     result.replaceChildren();
+    showInputs();
     fillUnits();
   }
   yearSelect.addEventListener('change', fillYear);
-  univSelect.addEventListener('change', fillUnits);
+  univSelect.addEventListener('change', () => { showInputs(); fillUnits(); });
   unitSearch.addEventListener('input', fillUnits);
   unitSelect.addEventListener('change', syncTrack);
   fillYear();

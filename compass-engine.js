@@ -219,6 +219,78 @@ export function calculateCompass(scores, rule) {
       if (!isGrade(g)) reasons.push(`${label} 등급(1~9)이 필요합니다.`);
       else bonuses.push({ label: `${label} ${g}등급 가산점`, points: table[g] * rule.gradeFactor });
     }
+  } else if (rule.kind === 'areaSum') {
+    // 2027 수능 방식(대학별): 영역마다 활용지표(metric)와 곱하는 수(factor)를 두고 더한다.
+    // metric: percentile 백분위 / standard 표준점수 / mix 0.5×(표준점수+백분위) / ratio 기본점수+취득÷전국 최고×실질점수
+    const mathNames = { calculus: '미적분', geometry: '기하' };
+    const isStandard = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 200;
+    if (rule.mathTypes && !rule.mathTypes.includes(s.math?.type)) reasons.push(`이 학과는 수학에서 ${rule.mathTypes.map((t) => mathNames[t]).join('이나 ')}를 봐야 지원할 수 있어요.`);
+    const read = (x, metric, label) => {
+      const needP = metric === 'percentile' || metric === 'mix';
+      const needS = metric !== 'percentile';
+      if (needP && !isPercentile(x?.percentile)) { reasons.push(`${label} 백분위(0~100)가 필요합니다.`); return null; }
+      if (needS && !isStandard(x?.standard)) { reasons.push(`${label} 표준점수(0~200)가 필요합니다.`); return null; }
+      if (metric === 'ratio') {
+        if (!isStandard(x.maxStandard) || x.maxStandard <= 0) { reasons.push(`${label} 전국 최고 표준점수가 필요합니다.`); return null; }
+        if (x.standard > x.maxStandard) { reasons.push(`${label} 표준점수가 전국 최고점보다 높습니다.`); return null; }
+      }
+      const input = [needS && `표준점수 ${x.standard}${metric === 'ratio' ? `/${x.maxStandard}` : ''}`, needP && `백분위 ${x.percentile}`].filter(Boolean).join('·');
+      return { input, value: metric === 'percentile' ? x.percentile : metric === 'mix' ? 0.5 * (x.standard + x.percentile) : x.standard, max: x.maxStandard };
+    };
+    const finish = (area, spec, input, value, max) => ({
+      area, label: AREA_LABEL[area], input, converted: value, weight: spec.share,
+      points: spec.metric === 'ratio' ? spec.base + (value / max) * spec.real : value * spec.factor,
+    });
+    const valueOf = (area) => {
+      const spec = rule.areas[area];
+      if (area === 'english') {
+        const g = s.english?.grade;
+        if (!isGrade(g)) { reasons.push('영어 등급(1~9)이 필요합니다.'); return null; }
+        return finish(area, spec, `${g}등급`, rule.englishGradeTable[g], 10);
+      }
+      if (area !== 'inquiry') {
+        const v = read(s[area], spec.metric, AREA_LABEL[area]);
+        return v && finish(area, spec, v.input, v.value, v.max);
+      }
+      const list = (Array.isArray(s.inquiry) ? s.inquiry : []).filter((x) => x && rule.inquiryTypes.includes(x.type));
+      if (list.length < rule.inquiryCount) {
+        const names = { social: '사회탐구', science: '과학탐구', vocational: '직업탐구' };
+        reasons.push(`이 학과는 ${rule.inquiryTypes.map((t) => names[t]).join('·')} 중 ${rule.inquiryCount}과목이 필요해요.`);
+        return null;
+      }
+      const values = list.map((x) => {
+        const v = read(x, spec.metric, x.name || '탐구');
+        const extra = rule.inquiryBonus?.[x.type];
+        return v && { ...v, value: v.value * (extra || 1), input: `${x.name || x.type} ${v.input}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}` };
+      });
+      if (values.some((v) => !v)) return null;
+      const used = values.sort((x, y) => y.value - x.value).slice(0, rule.inquiryCount);
+      const sum = (key) => used.reduce((n, v) => n + v[key], 0);
+      return finish(area, spec, used.map((v) => v.input).join(' · '), sum('value') / (rule.inquiryAverage ? used.length : 1), sum('max'));
+    };
+    const found = Object.fromEntries(Object.keys(rule.areas).map((area) => [area, valueOf(area)]));
+    if (Object.values(found).every(Boolean)) {
+      let picked = Object.values(found);
+      if (rule.pick) {
+        // 우수한 영역만 반영하는 대학: 필수 영역을 먼저 넣고 나머지는 높은 순서로 채운다.
+        const rest = rule.pick.areas.filter((area) => area !== rule.pick.required).map((area) => found[area]).sort((x, y) => y.points - x.points);
+        const chosen = [...(rule.pick.required ? [found[rule.pick.required]] : []), ...rest].slice(0, rule.pick.count);
+        const dropped = picked.filter((c) => rule.pick.areas.includes(c.area) && !chosen.includes(c));
+        picked = [...chosen, ...picked.filter((c) => !rule.pick.areas.includes(c.area))];
+        bonuses.push({ label: '반영 제외 영역', points: 0, note: `${dropped.map((c) => c.label).join(', ')} — 우수한 영역 선택 규칙` });
+      }
+      components.push(...picked);
+      if (rule.mathBonus && ['calculus', 'geometry'].includes(s.math?.type)) bonuses.push({ label: `수학 ${mathNames[s.math.type]} 가산점`, points: s.math.percentile * rule.mathBonus });
+      if (rule.scienceBonus) {
+        const count = Math.min(2, s.inquiry.filter((x) => x.type === 'science').length);
+        if (count) bonuses.push({ label: `과학탐구 ${count}과목 가산점`, points: found.inquiry.converted * rule.scienceBonus[count] });
+      }
+    }
+    if (rule.englishDeduction) {
+      const g = s.english?.grade;
+      if (!isGrade(g)) reasons.push('영어 등급(1~9)이 필요합니다.');
+      else bonuses.push({ label: `영어 ${g}등급${rule.englishDeduction[g] ? ' 감점' : ''}`, points: rule.englishDeduction[g] });
+    }
   } else {
     reasons.push('지원하지 않는 규칙 형식입니다.');
   }
