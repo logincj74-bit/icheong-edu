@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calculateCompass } from '../compass-engine.js';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from '../compass-rules-2027.js';
+import { subjectGains } from '../compass-consult.js';
+
+const rule = (id) => COMPASS_RULES_2027.find((r) => r.id === id);
+const area = (standard, percentile, maxStandard) => ({ standard, percentile, maxStandard });
+const x = (type, standard, percentile, maxStandard) => ({ name: type, type, standard, percentile, maxStandard });
+const scores = (korean, math, mathType, e, h, inquiry) => ({ korean, math: { ...math, type: mathType }, english: { grade: e }, history: { grade: h }, inquiry });
+const total = (s, id) => { const r = calculateCompass(s, rule(id)); assert.equal(r.status, 'ok', `${id} ${r.reasons}`); return Math.round(r.total * 1e6) / 1e6; };
+
+test('충남대: 모집요강 53쪽 공식 예시 2개와 같다', () => {
+  const s = scores(area(116, 76), area(123, 88), 'calculus', 3, 4, [x('science', 63, 91), x('science', 68, 99)]);
+  assert.equal(total(s, 'cnu-2027-consumer'), 179.475);
+  assert.equal(calculateCompass(s, rule('cnu-2027-sci')).total.toFixed(2), '185.37');
+  assert.equal(calculateCompass({ ...s, inquiry: [x('social', 63, 91), x('science', 68, 99)] }, rule('cnu-2027-medical')).status, 'hold');
+  assert.equal(calculateCompass({ ...s, inquiry: [x('vocational', 63, 91), x('science', 68, 99)] }, rule('cnu-2027-sci')).status, 'hold');
+  // 과탐은 본 과목에만 10%를 더한다.
+  assert.equal(total({ ...s, inquiry: [x('social', 63, 91), x('science', 68, 99)] }, 'cnu-2027-sci'), 182.535);
+});
+
+test('전주대: 모집요강 49쪽 공식 예시와 같다', () => {
+  const s = scores(area(0, 80), area(0, 75), 'calculus', 4, 1, [x('social', 0, 80), x('social', 0, 75)]);
+  assert.equal(total(s, 'jeonju-2027-general'), 963.2);
+  // 수학교육·과학교육은 수학이 필수다: 700 + (75×0.4 + 91×0.4 + 80×0.2)×3 + 10
+  assert.equal(total(s, 'jeonju-2027-math'), 957.2);
+});
+
+test('조선대: 모집요강 58~59쪽 공식 예시와 같다', () => {
+  const s = scores(area(0, 80), area(0, 79), 'probability', 1, 1, [x('social', 0, 76), x('social', 0, 82)]);
+  assert.equal(total(s, 'chosun-2027-natural'), 690.8);
+  assert.equal(calculateCompass(s, rule('chosun-2027-medical')).status, 'hold');
+  assert.equal(total({ ...s, math: { percentile: 79, type: 'calculus' }, inquiry: [x('science', 0, 76), x('science', 0, 82)] }, 'chosun-2027-medical'), 689.6);
+});
+
+test('원광대: 표준점수 합산, 탐구는 (표준점수+백분위)의 절반이다', () => {
+  const s = scores(area(130, 90), area(125, 88), 'probability', 2, 6, [x('science', 64, 90), x('science', 60, 80)]);
+  assert.equal(total(s, 'wku-2027-medical'), 130 + 150 + 97 + 77 + 70 + 4);
+  assert.equal(total(s, 'wku-2027-health'), 130 + 125 + 97 + 77 + 70 + 4);
+  assert.equal(total(s, 'wku-2027-general'), 130 + 97 + 77 + 4);
+  assert.equal(calculateCompass({ ...s, inquiry: [x('social', 64, 90), x('science', 60, 80)] }, rule('wku-2027-medical')).status, 'hold');
+});
+
+test('우석대: 상위 2개 선택과 수학 가산점을 학과별로 적용한다', () => {
+  const s = scores(area(0, 90), area(0, 80), 'calculus', 2, 1, [x('science', 0, 70), x('science', 0, 60)]);
+  assert.equal(total(s, 'wsu-2027-nursing'), 140 * 0.95 + 140 * 0.9 + 120 * 0.7 + 5);
+  const base = 72 + 96 + 76 + 78 + 5;
+  assert.equal(total(s, 'wsu-2027-pharmacy'), base);
+  assert.equal(total(s, 'wsu-2027-herbal'), base + 8);
+  assert.equal(total({ ...s, math: { percentile: 80, type: 'probability' } }, 'wsu-2027-oriental'), base);
+  assert.equal(calculateCompass({ ...s, math: { percentile: 80, type: 'probability' } }, rule('wsu-2027-pharmacy')).status, 'hold');
+});
+
+test('국립군산대: 과탐 과목 수에 따라 탐구 평균의 5%·10%를 더한다', () => {
+  const s = (a, b) => scores(area(0, 80), area(0, 70), 'probability', 3, 2, [x(a, 0, 60), x(b, 0, 80)]);
+  const base = 160 + 210 + 270 + 140 + 4.5;
+  assert.equal(total(s('social', 'vocational'), 'kunsan-2027-natural'), base);
+  assert.equal(total(s('social', 'science'), 'kunsan-2027-natural'), base + 3.5);
+  assert.equal(total(s('science', 'science'), 'kunsan-2027-natural'), base + 7);
+  assert.equal(total(s('science', 'science'), 'kunsan-2027-hum'), 240 + 140 + 270 + 140 + 4.5);
+  assert.equal(total(s('science', 'science'), 'kunsan-2027-art'), 320 + 360 + 140 + 4.5);
+});
+
+test('충북대: 기본점수에 전국 최고점 대비 비율을 더하고 최고점이 없으면 보류한다', () => {
+  const s = scores(area(120, 0, 150), area(110, 0, 140), 'calculus', 2, 3, [x('science', 60, 0, 75), x('science', 65, 0, 70)]);
+  for (const y of [s.korean, s.math, ...s.inquiry]) y.percentile = 50;
+  assert.equal(total(s, 'cbnu-2027-science'), Math.round((160 + 40 * 120 / 150 + 240 + 60 * 110 / 140 + 160 + 9.5 * 40 / 10 + 240 + 60 * 125 / 145) * 100) / 100);
+  assert.equal(calculateCompass({ ...s, korean: area(120, 50, 0) }, rule('cbnu-2027-science')).status, 'hold');
+  assert.equal(calculateCompass({ ...s, korean: area(160, 50, 150) }, rule('cbnu-2027-science')).status, 'hold');
+  const best = scores(area(150, 50, 150), area(140, 50, 140), 'calculus', 1, 1, [x('science', 75, 50, 75), x('science', 70, 50, 70)]);
+  for (const [t, max] of [['hum', 1000], ['natural', 1000], ['hard', 1000], ['pe', 650], ['art', 500]]) assert.equal(total(best, `cbnu-2027-${t}`), max);
+});
+
+test('인원 합이 모집요강 총계와 같고 모든 모집단위에 규칙이 있다', () => {
+  const official = { 충남대학교: { 가: 397, 나: 413 }, 충북대학교: { 가: 196, 나: 329, 다: 40 }, 원광대학교: { 가: 46, 나: 71, 다: 2 }, 전주대학교: { 가: 19, 나: 14, 다: 55 }, 국립군산대학교: { 가: 17, 다: 46 }, 우석대학교: { 나: 43 }, 조선대학교: { 가: 112 } };
+  for (const [name, groups] of Object.entries(official)) {
+    const units = COMPASS_UNITS_2027[name]; const sum = {};
+    for (const u of units) {
+      assert.ok(COMPASS_RULES_2027.some((r) => r.university === name && r.track === u.track), `${name} ${u.unit}`);
+      if (u.quota) sum[u.group] = (sum[u.group] || 0) + u.quota;
+    }
+    assert.deepEqual(sum, groups, name);
+    assert.equal(new Set(units.map((u) => u.unit)).size, units.length, name);
+  }
+  assert.equal(new Set(COMPASS_RULES_2027.map((r) => r.id)).size, COMPASS_RULES_2027.length);
+});
+
+test('과목별 오르는 점수는 대학이 쓰는 지표로 계산한다', () => {
+  const s = scores(area(120, 80), area(120, 80), 'calculus', 2, 1, [x('science', 60, 80), x('science', 60, 80)]);
+  const gain = (id, label) => subjectGains(s, rule(id)).find((y) => y.label.startsWith(label));
+  assert.deepEqual(gain('cnu-2027-sci', '수학'), { label: '수학 표준점수 1점', gain: 0.68 });
+  assert.deepEqual(gain('kunsan-2027-hum', '국어'), { label: '국어 백분위 1', gain: 3 });
+});

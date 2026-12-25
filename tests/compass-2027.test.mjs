@@ -4,7 +4,7 @@ import { calculateCompass } from '../compass-engine.js';
 import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from '../compass-rules-2027.js';
 import { subjectGains } from '../compass-consult.js';
 
-const rule = (track) => COMPASS_RULES_2027.find((r) => r.track === track);
+const rule = (track) => COMPASS_RULES_2027.find((r) => r.id === `jbnu-2027-${track}`);
 const make = (k, m, e, h, inquiry, type = 'calculus') => ({ korean: { standard: k }, math: { standard: m, type }, english: { grade: e }, history: { grade: h }, inquiry });
 const so = (percentile) => ({ name: '사회탐구', type: 'social', percentile });
 const sc = (percentile) => ({ name: '과학탐구', type: 'science', percentile });
@@ -56,7 +56,7 @@ test('모집단위마다 규칙이 있고 인원 합이 모집요강과 같다',
   for (const u of units) assert.ok(rule(u.track), u.unit);
   const sum = (g) => units.filter((u) => u.group === g).reduce((n, u) => n + u.quota, 0);
   assert.deepEqual([sum('가'), sum('나')], [412, 546]);
-  for (const r of COMPASS_RULES_2027) {
+  for (const r of COMPASS_RULES_2027.filter((x) => x.university === '전북대학교')) {
     assert.equal(r.ratio.korean + r.ratio.math + r.ratio.inquiry, 100);
     for (const t of ['social', 'science']) assert.equal(r.inquiryTable[t].length, 101);
   }
