@@ -1,7 +1,7 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass24';
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass24';
-import { familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass24';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass25';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass25';
+import { familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass25';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -55,6 +55,7 @@ function overview(cards, grade) {
     const many = new Set(programs.map((p) => p.unit)).size > 1;
     const label = (x) => `${name.replace(/대학교$/, '대')} ${many || x.members?.length ? `${shortUnit(x.unit)} ` : ''}`;
     for (const r of renamedResults(linked, others)) {
+      if (typeName(r) === '논술' || /논술/.test(r.program_name)) continue;
       const cut = gradeCut(r);
       groups[compareCut(grade, cut).side].push({ cut, related: programs.every((p) => p.same === false), text: `${label(r)}${cut} [작년 이름: ${r.program_name}]${r.result_year < latest ? ` (${r.result_year}년)` : ''}` });
     }
@@ -65,6 +66,8 @@ function overview(cards, grade) {
       const found = compareCut(grade, cut);
       if (!found || p.judged.status === 'fail') continue;
       const kind = typeName(p);
+      // 논술은 내신이 아니라 논술 시험으로 정해지므로 내신 합격선으로 안쪽·바깥쪽을 말하지 않는다.
+      if (kind === '논술' || /논술/.test(p.program_name)) continue;
       const plain = p.program_name.replace(/학생부(교과|종합)|전형|위주|수시/g, '').replace(/\(\s*\)/g, '').replace(/^\s*\((.*)\)\s*$/, '$1').trim() || p.program_name;
       groups[found.side].push({ cut, related: p.same === false, text: `${label(p)}${plain}${kind && !plain.includes(kind) ? ` (${kind})` : ''} ${cut}${pastUnit(row, p) ? ` [작년 ${row.unit}]` : ''}${p.same === false ? ' · 관련 학과' : ''}${row.result_year < latest ? ` (${row.result_year}년)` : ''}${p.judged.status === 'check' ? ' · 최저 원문 확인' : ''}` });
       }
@@ -82,7 +85,7 @@ function overview(cards, grade) {
     if (list.length > 15) ul.append(el('li', `그 밖의 ${list.length - 15}개는 아래 대학별 표에 있어요`));
     row.append(ul); box.append(row);
   }
-  box.append(el('small', '숫자는 가장 최근 합격선(70% 컷)이에요. [작년 이름]은 2028 전형과 이름이 달라 같은 전형인지 표에서 확인해야 해요. 지역인재는 자격이 되는 학생만 지원할 수 있어요. 수능최저가 부족하거나 작년 자료가 없는 전형은 빠져 있어요. 합격 확률이 아니에요.'));
+  box.append(el('small', '숫자는 가장 최근 합격선(70% 컷)이에요. [작년 이름]은 2028 전형과 이름이 달라 같은 전형인지 표에서 확인해야 해요. 지역인재는 자격이 되는 학생만 지원할 수 있어요. 수능최저가 부족하거나 작년 자료가 없는 전형, 논술 시험으로 정해지는 논술전형은 빠져 있어요. 합격 확률이 아니에요.'));
   return box;
 }
 
