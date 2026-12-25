@@ -21,7 +21,7 @@ test('계열로 묶어 뽑는 대학은 원문의 소속 학과로 찾는다', (
 });
 
 test('컴퓨터 관련 학과만 함께 찾고 다른 분야는 넣지 않는다', () => {
-  for (const u of ['소프트웨어학과', '인공지능학부', '정보보안학과', 'AI·소프트웨어전공', 'AI학과', 'SW융합계열광역', '전자컴퓨터공학부(전자공학전공,컴퓨터정보통신공학전공)']) assert.deepEqual(find('컴퓨터공학과', '가상대학교', u), { same: false, members: [] }, u);
+  for (const u of ['소프트웨어학과', '인공지능학부', '정보보안학과', 'AI·소프트웨어전공', 'AI학과', 'SW융합계열광역']) assert.deepEqual(find('컴퓨터공학과', '가상대학교', u), { same: false, members: [] }, u);
   for (const u of ['컴퓨터교육과', 'AI경영정보학과', 'AI디자인학과', 'AI의공학과', '경호보안학과', '의료인공지능공학과', '컴퓨터통계학과', '기계공학과']) assert.equal(find('컴퓨터공학과', '가상대학교', u), null, u);
   assert.equal(find('컴퓨터공학과', '가상대학교', '컴퓨터공학전공').same, true);
   assert.equal(familyOf('컴퓨터교육과'), null);
@@ -143,4 +143,24 @@ test('대학이 이름만 바꾼 학과는 작년 이름과 잇고, 다른 대�
   const p = { id: 'p', university: '명지대학교', campus: '', unit: 'AI컴퓨터공학전공', program_type: 'comprehensive', program_name: '학생부종합(가상전형)', round: 'susi' };
   const r = { id: 'r', university: '명지대학교', campus: '', unit: '컴퓨터공학전공', program_type: 'comprehensive', program_name: '학생부종합(가상전형)', round: 'susi', state: 'published', result_year: 2026, final_cut_70: 5, score_basis: '최종등록자 학생부등급' };
   assert.equal(linkResults([p], [r]).linked[0].rows.length, 1);
+});
+
+test('희망 분야를 이름에 나란히 적은 공학 학부는 희망 학과로 본다', () => {
+  for (const u of ['전기전자공학부', '전자전기공학부', '정보통신전자공학부', '전자컴퓨터공학부(전자공학전공,컴퓨터정보통신공학전공)']) assert.equal(find('전자공학과', '가상대학교', u)?.same, true, u);
+  assert.equal(find('컴퓨터공학과', '가상대학교', '전자컴퓨터공학부(전자공학전공,컴퓨터정보통신공학전공)').same, true);
+  assert.equal(find('기계공학과', '가상대학교', '기계·로봇·자동차공학부').same, true);
+  assert.equal(find('전기공학과', '가상대학교', '전기·생체공학부(전기공학전공)').same, true);
+  assert.notEqual(find('전기공학과', '가상대학교', '전기·생체공학부(바이오메디컬공학전공)')?.same, true);
+  for (const u of ['반도체공학과', '기계공학과', '전자재료공학과']) assert.notEqual(find('전자공학과', '가상대학교', u)?.same, true, u);
+});
+
+test('그 학과를 빼고 뽑는 모집은 희망 학과로 보지 않는다', () => {
+  for (const u of ['의예과·간호학과 제외 전체 모집단위', '전체(의학과, 간호학과, 약학과 제외)', '자연계열(의예과·간호학과 제외)']) assert.equal(find('간호학과', '가상대학교', u), null, u);
+});
+
+test('학부와 전공을 괄호·빈칸·붙임표로 다르게 적어도 같은 전공만 잇는다', () => {
+  const p = { university: '가상대학교', unit: '기계시스템공학부(미래자동차전공)' };
+  for (const u of ['기계시스템공학부 미래자동차전공', '기계시스템공학부-미래자동차전공']) assert.ok(pastOf(p, { unit: u }), u);
+  assert.ok(!pastOf(p, { unit: '기계시스템공학부 지능형로봇전공' }));
+  assert.ok(pastOf({ university: '명지대학교', unit: '전자공학전공' }, { unit: '전기전자공학부' }));
 });
