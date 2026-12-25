@@ -339,6 +339,10 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.waitForFunction(()=>document.querySelector('#resultAccessAdmin .access-member strong').textContent.includes('수시권 승인됨'));
   assert.deepEqual(await page.evaluate(()=>window.releaseCalls.find(x=>x.name==='edu_admin_set_result_access').args),{p_user:'u1',p_status:'approved',p_pass:'susi'});
   assert.deepEqual(await pass.locator('button').allTextContents(),['정시권으로 변경','수시+정시권으로 변경','승인 취소']);
+  // 시즌이 끝난 회원은 감사회원으로 보이고 다시 승인할 수 있다
+  await page.evaluate(()=>{window.accessAlumni=true;document.querySelector('#resultAccessAdmin .access-list').previousElementSibling.previousElementSibling.click();});
+  await page.waitForFunction(()=>document.querySelector('#resultAccessAdmin .access-member strong').textContent.endsWith('감사회원'));
+  assert.deepEqual(await pass.locator('button').allTextContents(),['수시권 승인','정시권 승인','수시+정시권 승인']);
   await page.locator('#releaseManageKind').selectOption('mbti');
   await page.getByRole('button',{name:'콘텐츠 관리 조회',exact:true}).click();
   await page.waitForSelector('#releaseManageList article');

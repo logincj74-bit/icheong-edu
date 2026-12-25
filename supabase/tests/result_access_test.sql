@@ -103,6 +103,40 @@ set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session
 select public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved', 'jeongsi') is not null;
 set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
 do $$ begin assert jsonb_array_length(public.edu_member_list_results(null, null)) = 1, '정시권: 정시 기간'; end $$;
+-- 시즌 끝(2월 말) 계산
+reset role;
+do $$ begin
+  assert public.edu_season_end(date '2027-03-01') = date '2028-02-29' and public.edu_season_end(date '2027-12-31') = date '2028-02-29'
+    and public.edu_season_end(date '2028-02-29') = date '2028-02-29' and public.edu_season_end(date '2028-03-01') = date '2029-02-28', '시즌 끝';
+  assert (select expires_on from public.edu_result_access where user_id = '11111111-1111-1111-1111-111111111111') = public.edu_season_end((now() at time zone 'Asia/Seoul')::date), '승인 때 시즌 끝 저장';
+end $$;
+-- 마지막 날까지는 회원, 지나면 상담 기간이 열려 있어도 자동으로 감사회원이 되어 못 본다
+update public.edu_result_access set expires_on = (now() at time zone 'Asia/Seoul')::date;
+set role authenticated;
+set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin assert public.edu_result_access_state()->>'status' = 'approved' and jsonb_array_length(public.edu_member_list_results(null, null)) = 1, '마지막 날'; end $$;
+reset role;
+update public.edu_result_access set expires_on = (now() at time zone 'Asia/Seoul')::date - 1;
+set role authenticated;
+do $$ declare s jsonb; begin
+  s := public.edu_result_access_state();
+  assert s->>'status' = 'alumni' and s->>'pass' is null and not (s->>'open')::boolean, '감사회원 자동 전환';
+  begin perform public.edu_member_list_results(null, null); raise exception 'FAIL: 감사회원 열람';
+  exception when insufficient_privilege then null; end;
+end $$;
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+do $$ begin assert public.edu_admin_list_result_access()->'members'->0->>'status' = 'alumni', '원장 목록 감사회원'; end $$;
+-- 다시 신청하면 승인 대기, 승인하면 새 시즌 회원
+set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin assert public.edu_request_result_access('학생A', null)->>'status' = 'requested', '감사회원 재신청'; end $$;
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+do $$ declare m jsonb; begin
+  m := public.edu_admin_list_result_access()->'members'->0;
+  assert m->>'status' = 'requested' and (m->>'returning')::boolean, '재신청 표시';
+  perform public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved', 'jeongsi');
+end $$;
+set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin assert jsonb_array_length(public.edu_member_list_results(null, null)) = 1, '재승인 뒤 열람'; end $$;
 -- 원장: 승인 취소하면 바로 닫힌다
 set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 select public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'revoked') is not null;
@@ -119,4 +153,4 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
-select 'OK: 입결 열람 권한(신청·이용권별 승인·상담 기간·취소·비회원 차단)';
+select 'OK: 입결 열람 권한(신청·이용권별 승인·상담 기간·감사회원 전환·취소·비회원 차단)';

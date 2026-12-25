@@ -1,6 +1,6 @@
 // 홈: 오늘 볼 것만 — 수능 D-day, 내 목표(최대 3), 최근 성적, 이번 주 브리핑 1편.
 // 읽기 전용이다. 합격 가능성이나 환산점수는 계산하지 않는다.
-import {node} from './release-data.js?v=cmp60';
+import {node} from './release-data.js?v=cmp61';
 const CSAT={date:'2027-11-18',label:'2028 수능'};
 const fmt=d=>{const t=new Date(d);return isNaN(t)?'':t.toLocaleDateString('ko-KR',{month:'long',day:'numeric'});};
 function dday(iso){const t=new Date(iso+'T00:00:00+09:00'),now=new Date(Date.now()+9*3600e3);const today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())-9*3600e3;const n=Math.round((t-today)/864e5);return n>0?'D-'+n:n===0?'D-day':'';}

@@ -1,7 +1,7 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass27';
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass27';
-import { familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass27';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass28';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass28';
+import { familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass28';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
