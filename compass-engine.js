@@ -15,6 +15,16 @@ export function roundHalfUp(value, decimals) {
   return Math.round(value * f + 1e-6) / f;
 }
 
+// 과탐 과목 이름은 '물리학Ⅰ'처럼 분야와 Ⅰ·Ⅱ를 붙여 쓴다.
+function scienceComboProblem(list, combo) {
+  if (list.some((x) => !x.subject)) return '탐구 1·2의 과학 과목을 골라 주세요.';
+  const [a, b] = list.map((x) => ({ field: x.subject.slice(0, -1), level: x.subject.slice(-1) }));
+  if (a.field === b.field && a.level === b.level) return '탐구 1과 탐구 2는 서로 다른 과목이어야 해요.';
+  if (combo.differentField && a.field === b.field) return '이 학과는 과탐 Ⅰ과 Ⅱ를 함께 볼 때 서로 다른 분야여야 해요.';
+  if (combo.oneOf && ![a, b].some((x) => combo.oneOf.includes(x.field))) return `이 학과는 과탐에서 ${combo.oneOf.join('이나 ')}을 1과목 이상 봐야 지원할 수 있어요.`;
+  return null;
+}
+
 // scores: { korean:{percentile}, math:{percentile}, english:{grade},
 //           history:{grade}, inquiry:[{name,type:'social'|'science'|'vocational',percentile}] }
 export function calculateCompass(scores, rule) {
@@ -26,6 +36,14 @@ export function calculateCompass(scores, rule) {
     const best = results.reduce((a, b) => (b.r.rawTotal > a.r.rawTotal ? b : a));
     const note = results.map((x) => `${x.v.label} ${roundHalfUp(x.r.rawTotal, 3)}점`).join(', ');
     return { ...best.r, bonuses: [...best.r.bonuses, { label: `${best.v.label}으로 계산`, points: 0, note: `${note} 중 높은 점수` }] };
+  }
+  // scienceFirst: 미적분·기하와 과탐 2과목 조건을 채우면 그 기준으로, 아니면 기본 기준으로 계산하는 학과
+  if (rule?.scienceFirst) {
+    const { scienceFirst, ...base } = rule;
+    const list = scores?.inquiry || [];
+    const fits = scienceFirst.mathTypes.includes(scores?.math?.type) && list.length === 2 && list.every((x) => x?.type === 'science')
+      && (list.some((x) => !x.subject) || !scienceComboProblem(list, scienceFirst.scienceCombo));
+    return calculateCompass(scores, fits ? { ...base, secondLanguageTable: null, ...scienceFirst } : base);
   }
   const reasons = [];
   const components = [];
@@ -284,6 +302,10 @@ export function calculateCompass(scores, rule) {
       }
       if (rule.needSocial && !list.some((x) => x.type === 'social')) { reasons.push('이 학과는 사회탐구를 1과목 이상 봐야 해요.'); return null; }
       if (rule.needScience && !list.some((x) => x.type === 'science')) { reasons.push('이 학과는 과학탐구를 1과목 이상 봐야 해요.'); return null; }
+      if (rule.scienceCombo) {
+        const problem = scienceComboProblem(list, rule.scienceCombo);
+        if (problem) { reasons.push(problem); return null; }
+      }
       const values = list.map((x) => {
         const v = read(x, spec.metric, x.name || '탐구');
         // bothScience: 과탐만 2과목 본 학생에게만 더한다.
@@ -348,6 +370,11 @@ export function calculateCompass(scores, rule) {
         const target = usedInquiry.filter((x) => rule.inquiryPercentileBonus[x.type]);
         if (target.length) bonuses.push({ label: `탐구 ${target.length}과목 가산점`, points: target.reduce((n, x) => n + x.percentile * rule.inquiryPercentileBonus[x.type], 0) });
       }
+      // scienceLevelBonus: 과탐 Ⅱ를 본 과목 수에 따라 정해진 점수를 더하는 대학
+      if (rule.scienceLevelBonus) {
+        const count = s.inquiry.filter((x) => String(x.subject).endsWith('Ⅱ')).length;
+        bonuses.push({ label: '과학탐구 조정점수', points: rule.scienceLevelBonus[count], note: ['Ⅰ+Ⅰ', 'Ⅰ+Ⅱ', 'Ⅱ+Ⅱ'][count] });
+      }
       // scienceNote: 과탐 가산 방식이 원문만으로 정해지지 않으면 더하지 않고 그 사실을 알린다.
       if (rule.scienceNote && usedInquiry.some((x) => x.type === 'science')) { bonuses.push({ label: '미반영 요소', points: 0, note: rule.scienceNote }); pending = true; }
     }
@@ -355,6 +382,12 @@ export function calculateCompass(scores, rule) {
       const g = s.english?.grade;
       if (!isGrade(g)) reasons.push('영어 등급(1~9)이 필요합니다.');
       else bonuses.push({ label: `영어 ${g}등급${rule.englishDeduction[g] < 0 ? ' 감점' : rule.englishDeduction[g] > 0 ? ' 가산점' : ''}`, points: rule.englishDeduction[g] });
+    }
+    // 등급만 감점으로 반영하는 영역
+    for (const [label, grade, table] of [['수학', s.math?.grade, rule.mathGradeTable], ['제2외국어/한문', s.secondLanguage?.grade, rule.secondLanguageTable]]) {
+      if (!table) continue;
+      if (!isGrade(grade)) reasons.push(`이 학과는 ${label} 등급이 필요해요.`);
+      else bonuses.push({ label: `${label} ${grade}등급${table[grade] < 0 ? ' 감점' : ''}`, points: table[grade] });
     }
   } else {
     reasons.push('지원하지 않는 규칙 형식입니다.');
