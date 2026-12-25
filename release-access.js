@@ -31,10 +31,11 @@ export async function accessNotice(db,box){
  const wt=windowsText(mine?(st.windows||[]).filter(w=>mine[2].includes(w.id)):st.windows);box.append(node('p',wt?`상담 기간: ${wt}`:'상담 기간은 원장님이 정하면 여기에 보여요.','source-note'));
  if(st.status==='approved'){box.append(node('p',st.open?`${mine?mine[1]:'승인된'} 회원이에요. 화면을 새로 열면 입결이 보여요.`:`${mine?mine[1]:'승인된'} 회원이에요. 상담 기간이 되면 여기에 입결이 보여요.`,'access-state'));return;}
  if(st.status==='requested'){box.append(node('p','유료 상담 신청을 받았어요. 원장님이 승인하면 상담 기간에 입결이 보여요.','access-state'));return;}
+ if(st.status==='alumni')box.append(node('p','감사회원이에요. 지난 시즌에 함께해 주셔서 고맙습니다. 새 시즌 상담은 아래에서 다시 신청해 주세요.','access-state'));
  const form=node('form',undefined,'access-form');
  const name=node('input');name.required=true;name.maxLength=80;name.placeholder='학생 이름 (학부모는 "홍길동 학부모")';name.setAttribute('aria-label','신청자 이름');
  const note=node('input');note.maxLength=200;note.placeholder='메모 (예: 고3, 수시권 희망)';note.setAttribute('aria-label','메모');
- const btn=node('button',st.status==='revoked'?'유료 상담 다시 신청':'유료 상담 신청');btn.type='submit';
+ const btn=node('button',st.status==='revoked'||st.status==='alumni'?'유료 상담 다시 신청':'유료 상담 신청');btn.type='submit';
  const msg=node('p',undefined,'source-note');msg.setAttribute('role','status');
  form.append(name,note,btn,msg);box.append(form);
  form.addEventListener('submit',async e=>{e.preventDefault();btn.disabled=true;msg.textContent='신청하는 중…';
@@ -47,7 +48,7 @@ export async function accessNotice(db,box){
 export function setupAccessAdmin(db,parent){
  if(!parent)return;
  const sec=node('section',undefined,'access-admin');sec.id='resultAccessAdmin';sec.hidden=true;
- sec.append(node('h3','입결 열람 회원 (유료 상담)'),node('p','수시권은 수시 기간에만, 정시권은 정시 기간에만 전체 대학 입결이 보여요. 기간 밖에는 승인 회원도 못 봐요.','source-note'));
+ sec.append(node('h3','입결 열람 회원 (유료 상담)'),node('p','수시권은 수시 기간에만, 정시권은 정시 기간에만 전체 대학 입결이 보여요. 기간 밖에는 승인 회원도 못 봐요. 승인은 2월 말에 끝나고, 3월 1일부터 자동으로 감사회원이 돼요.','source-note'));
  const wbox=node('div',undefined,'access-windows'),status=node('p',undefined,'source-note'),list=node('ul',undefined,'access-list');status.setAttribute('role','status');
  const reload=node('button','새로 고침');reload.type='button';
  sec.append(node('h4','상담 기간'),wbox,node('h4','신청·승인 회원'),reload,status,list);(parent.querySelector('h2')||parent).after(sec);
@@ -62,15 +63,15 @@ export function setupAccessAdmin(db,parent){
    row.append(node('strong',w.label),a,node('span','~'),b,save,close);wbox.append(row);}
   list.replaceChildren();const ms=data.members||[];
   if(!ms.length){list.append(node('li','아직 신청한 회원이 없어요.','empty-state'));return;}
-  const label={requested:'승인 대기',approved:'승인됨',revoked:'승인 취소'};
+  const label={requested:'승인 대기',approved:'승인됨',revoked:'승인 취소',alumni:'감사회원'};
   for(const m of ms){const li=node('li',undefined,'access-member access-'+m.status);
-   li.append(node('strong',`${m.name||'(이름 없음)'} · ${m.status==='approved'&&passOf(m.pass)?passOf(m.pass)[1]+' ':''}${label[m.status]||m.status}`),node('span',[m.email,'신청 '+day(m.requested_at),m.note].filter(Boolean).join(' · ')));
+   li.append(node('strong',`${m.name||'(이름 없음)'} · ${m.status==='approved'&&passOf(m.pass)?passOf(m.pass)[1]+' ':''}${label[m.status]||m.status}${m.returning?' (감사회원 재신청)':''}`),node('span',[m.email,'신청 '+day(m.requested_at),m.status==='approved'&&m.expires_on?day(m.expires_on)+'까지':'',m.note].filter(Boolean).join(' · ')));
    const set=async(st,pass)=>{status.textContent='처리하는 중…';const r=await safe(()=>db.rpc('edu_admin_set_result_access',{p_user:m.user_id,p_status:st,p_pass:pass||null}));
     if(r.error){status.textContent=errText(r.error);return;}status.textContent=st==='approved'?`${m.name||'회원'} ${passOf(pass)[1]}으로 승인했어요.`:`${m.name||'회원'} 승인을 취소했어요.`;draw(r.data);};
    const acts=node('div',undefined,'access-actions');li.append(acts);
    for(const [key,name] of PASSES){if(m.status==='approved'&&m.pass===key)continue;
     const ok=node('button',name+(m.status==='approved'?'으로 변경':' 승인'));ok.type='button';ok.addEventListener('click',()=>set('approved',key));acts.append(ok);}
-   if(m.status!=='revoked'){const no=node('button',m.status==='approved'?'승인 취소':'거절','danger');no.type='button';no.addEventListener('click',()=>{if(confirm(`${m.name||'이 회원'}의 입결 열람을 막을까요?`))set('revoked');});acts.append(no);}
+   if(m.status!=='revoked'&&m.status!=='alumni'){const no=node('button',m.status==='approved'?'승인 취소':'거절','danger');no.type='button';no.addEventListener('click',()=>{if(confirm(`${m.name||'이 회원'}의 입결 열람을 막을까요?`))set('revoked');});acts.append(no);}
    list.append(li);}
  };
  const load=async()=>{const r=await safe(()=>db.rpc('edu_admin_list_result_access'));if(r.error||!r.data){sec.hidden=true;return;}sec.hidden=false;draw(r.data);};

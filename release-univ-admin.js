@@ -1,4 +1,4 @@
-import {node,field,resultBox,empty,safeSource,unavailable} from './release-data.js?v=cmp60';
+import {node,field,resultBox,empty,safeSource,unavailable} from './release-data.js?v=cmp61';
 
 // 학교 단위 입시 변경사항 관리(원장 전용). 삭제 없이 공개 ↔ 비공개 전환으로만 되돌린다.
 export function setupUniversityChangesAdmin(db,parent){

@@ -2170,6 +2170,14 @@
                     "identity": null,
                     "not_null": false,
                     "generated": null
+                },
+                {
+                    "name": "expires_on",
+                    "type": "date",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
                 }
             ],
             "indexes": [
@@ -2196,6 +2204,11 @@
                 {
                     "def": "CHECK (((contact_note IS NULL) OR (char_length(contact_note) <= 200)))",
                     "name": "edu_result_access_contact_note_check",
+                    "type": "c"
+                },
+                {
+                    "def": "CHECK (((status <> 'approved'::text) OR (expires_on IS NOT NULL)))",
+                    "name": "edu_result_access_expires_required",
                     "type": "c"
                 },
                 {
@@ -5005,7 +5018,7 @@
             "security_definer": true
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_result_access()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return jsonb_build_object(\n    'members', coalesce((select jsonb_agg(jsonb_build_object('user_id', a.user_id, 'status', a.status, 'pass', a.pass, 'name', a.requester_name,\n        'note', a.contact_note, 'email', u.email, 'requested_at', a.requested_at, 'decided_at', a.decided_at)\n        order by case a.status when 'requested' then 0 when 'approved' then 1 else 2 end, a.requested_at desc)\n      from public.edu_result_access a left join auth.users u on u.id = a.user_id), '[]'::jsonb),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_result_access()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_today date := (now() at time zone 'Asia/Seoul')::date;\nbegin\n  perform public.edu_admin_require();\n  return jsonb_build_object(\n    'members', coalesce((select jsonb_agg(jsonb_build_object('user_id', a.user_id, 'pass', a.pass,\n        'status', case when a.status = 'approved' and a.expires_on < v_today then 'alumni' else a.status end,\n        'expires_on', a.expires_on, 'returning', coalesce(a.status = 'requested' and a.expires_on < v_today, false), 'name', a.requester_name,\n        'note', a.contact_note, 'email', u.email, 'requested_at', a.requested_at, 'decided_at', a.decided_at)\n        order by case a.status when 'requested' then 0 when 'approved' then case when a.expires_on < v_today then 2 else 1 end else 3 end, a.requested_at desc)\n      from public.edu_result_access a left join auth.users u on u.id = a.user_id), '[]'::jsonb),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
             "name": "edu_admin_list_result_access",
             "config": [
                 "search_path=\"\""
@@ -5189,7 +5202,7 @@
             "security_definer": true
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_set_result_access(p_user uuid, p_status text, p_pass text DEFAULT NULL::text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_admin uuid := public.edu_admin_require();\nbegin\n  if p_status is null or p_status not in ('approved', 'revoked') then raise exception using errcode = '22023', message = 'invalid_status'; end if;\n  if p_status = 'approved' and (p_pass is null or p_pass not in ('susi', 'jeongsi', 'both')) then\n    raise exception using errcode = '22023', message = 'pass_required', hint = '앱을 새로 열고 수시권·정시권·둘 다 중에서 골라 승인해 주세요.';\n  end if;\n  update public.edu_result_access set status = p_status, pass = case when p_status = 'approved' then p_pass else pass end,\n    decided_at = now(), decided_by = v_admin where user_id = p_user;\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  return public.edu_admin_list_result_access();\nend;\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_set_result_access(p_user uuid, p_status text, p_pass text DEFAULT NULL::text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_admin uuid := public.edu_admin_require(); v_today date := (now() at time zone 'Asia/Seoul')::date;\nbegin\n  if p_status is null or p_status not in ('approved', 'revoked') then raise exception using errcode = '22023', message = 'invalid_status'; end if;\n  if p_status = 'approved' and (p_pass is null or p_pass not in ('susi', 'jeongsi', 'both')) then\n    raise exception using errcode = '22023', message = 'pass_required', hint = '앱을 새로 열고 수시권·정시권·둘 다 중에서 골라 승인해 주세요.';\n  end if;\n  update public.edu_result_access set status = p_status, pass = case when p_status = 'approved' then p_pass else pass end,\n    expires_on = case when p_status = 'approved' then public.edu_season_end(v_today) else expires_on end,\n    decided_at = now(), decided_by = v_admin where user_id = p_user;\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  return public.edu_admin_list_result_access();\nend;\n$function$\n",
             "name": "edu_admin_set_result_access",
             "config": [
                 "search_path=\"\""
@@ -5581,7 +5594,7 @@
             "security_definer": true
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_request_result_access(p_name text, p_note text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_uid uuid := auth.uid(); v_name text := nullif(btrim(p_name), ''); v_note text := nullif(btrim(p_note), '');\nbegin\n  if v_uid is null then raise exception using errcode = '42501', message = 'login_required', hint = '로그인 후 신청해 주세요.'; end if;\n  if v_name is null or char_length(v_name) > 80 then raise exception using errcode = '22023', message = 'invalid_name', hint = '이름을 80자 이내로 적어 주세요.'; end if;\n  if v_note is not null and char_length(v_note) > 200 then raise exception using errcode = '22023', message = 'invalid_note', hint = '메모는 200자 이내로 적어 주세요.'; end if;\n  insert into public.edu_result_access(user_id, status, requester_name, contact_note)\n  values (v_uid, 'requested', v_name, v_note)\n  on conflict (user_id) do update\n    set requester_name = excluded.requester_name, contact_note = excluded.contact_note,\n        status = case when public.edu_result_access.status = 'approved' then 'approved' else 'requested' end,\n        requested_at = case when public.edu_result_access.status = 'approved' then public.edu_result_access.requested_at else now() end;\n  return public.edu_result_access_state();\nend;\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_request_result_access(p_name text, p_note text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_uid uuid := auth.uid(); v_name text := nullif(btrim(p_name), ''); v_note text := nullif(btrim(p_note), '');\n  v_today date := (now() at time zone 'Asia/Seoul')::date;\nbegin\n  if v_uid is null then raise exception using errcode = '42501', message = 'login_required', hint = '로그인 후 신청해 주세요.'; end if;\n  if v_name is null or char_length(v_name) > 80 then raise exception using errcode = '22023', message = 'invalid_name', hint = '이름을 80자 이내로 적어 주세요.'; end if;\n  if v_note is not null and char_length(v_note) > 200 then raise exception using errcode = '22023', message = 'invalid_note', hint = '메모는 200자 이내로 적어 주세요.'; end if;\n  insert into public.edu_result_access(user_id, status, requester_name, contact_note)\n  values (v_uid, 'requested', v_name, v_note)\n  on conflict (user_id) do update\n    set requester_name = excluded.requester_name, contact_note = excluded.contact_note,\n        status = case when (public.edu_result_access.status = 'approved' and public.edu_result_access.expires_on >= v_today) then 'approved' else 'requested' end,\n        requested_at = case when (public.edu_result_access.status = 'approved' and public.edu_result_access.expires_on >= v_today) then public.edu_result_access.requested_at else now() end;\n  return public.edu_result_access_state();\nend;\n$function$\n",
             "name": "edu_request_result_access",
             "config": [
                 "search_path=\"\""
@@ -5597,7 +5610,7 @@
             "security_definer": false
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_result_access_open(p_user uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select exists (select 1 from public.edu_result_access a join public.edu_result_windows w\n      on a.pass = 'both' or (a.pass = 'susi' and w.id = 1) or (a.pass = 'jeongsi' and w.id = 2)\n    where a.user_id = p_user and a.status = 'approved'\n      and w.starts_on is not null and w.ends_on is not null\n      and (now() at time zone 'Asia/Seoul')::date between w.starts_on and w.ends_on)\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_result_access_open(p_user uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select exists (select 1 from public.edu_result_access a join public.edu_result_windows w\n      on a.pass = 'both' or (a.pass = 'susi' and w.id = 1) or (a.pass = 'jeongsi' and w.id = 2)\n    where a.user_id = p_user and a.status = 'approved'\n      and a.expires_on >= (now() at time zone 'Asia/Seoul')::date\n      and w.starts_on is not null and w.ends_on is not null\n      and (now() at time zone 'Asia/Seoul')::date between w.starts_on and w.ends_on)\n$function$\n",
             "name": "edu_result_access_open",
             "config": [
                 "search_path=\"\""
@@ -5605,7 +5618,7 @@
             "security_definer": true
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_result_access_state()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_uid uuid := auth.uid(); a public.edu_result_access%rowtype;\nbegin\n  if v_uid is null then return jsonb_build_object('signed_in', false); end if;\n  select * into a from public.edu_result_access where user_id = v_uid;\n  return jsonb_build_object('signed_in', true,\n    'status', coalesce(a.status, 'none'),\n    'pass', case when a.status = 'approved' then a.pass end,\n    'open', public.edu_result_access_open(v_uid),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_result_access_state()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_uid uuid := auth.uid(); a public.edu_result_access%rowtype; v_alumni boolean;\nbegin\n  if v_uid is null then return jsonb_build_object('signed_in', false); end if;\n  select * into a from public.edu_result_access where user_id = v_uid;\n  v_alumni := coalesce(a.status = 'approved' and a.expires_on < (now() at time zone 'Asia/Seoul')::date, false);\n  return jsonb_build_object('signed_in', true,\n    'status', case when v_alumni then 'alumni' else coalesce(a.status, 'none') end,\n    'pass', case when a.status = 'approved' and not v_alumni then a.pass end,\n    'expires_on', case when a.status = 'approved' then a.expires_on end,\n    'open', public.edu_result_access_open(v_uid),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
             "name": "edu_result_access_state",
             "config": [
                 "search_path=\"\""
@@ -5643,6 +5656,14 @@
                 "search_path=\"\""
             ],
             "security_definer": true
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_season_end(p_day date)\n RETURNS date\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\n  select make_date(extract(year from p_day)::int + case when extract(month from p_day) >= 3 then 1 else 0 end, 3, 1) - 1\n$function$\n",
+            "name": "edu_season_end",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": false
         },
         {
             "def": "CREATE OR REPLACE FUNCTION public.edu_source_record(s edu_admission_sources)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n  select case when s.id is null then null else jsonb_build_object(\n    'id', s.id, 'university', s.university, 'admission_year', s.admission_year, 'title', s.title,\n    'source_url', s.source_url, 'announced_on', s.announced_on, 'verified_at', s.verified_at,\n    'publisher', s.publisher, 'doc_kind', s.doc_kind, 'published', s.published,\n    'version', s.version, 'updated_at', s.updated_at,\n    'attachment_id', s.attachment_id, 'doc_version', s.doc_version, 'file_sha256', s.file_sha256,\n    'corrected_on', s.corrected_on, 'supersedes_source_id', s.supersedes_source_id, 'supersede_relation', s.supersede_relation) end\n$function$\n",
