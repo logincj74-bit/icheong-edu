@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from '../susi-consult.js';
@@ -97,6 +98,14 @@ test('지역의사 권역은 조건이 같을 때만 묶고, 분교는 실제 �
   assert.equal(foldRegionDoctor([p('지역의사(가권)', 2), p('지역의사(나권)', null)])[0].quota, null);
   assert.equal(campusRegion({ university: '건국대학교', campus: '글로컬' }, '서울'), '충북');
   assert.equal(campusRegion({ university: '경희대학교', campus: '국제' }, '서울'), '경기');
+  assert.equal(campusRegion({ university: '가톨릭대학교', campus: '본교', unit: '의예과' }, '경기'), '서울');
+  assert.equal(campusRegion({ university: '홍익대학교', campus: '서울캠퍼스' }, '세종'), '서울');
+  assert.equal(campusRegion({ university: '홍익대학교', campus: '세종캠퍼스' }, '세종'), '세종');
+  assert.equal(campusRegion({ university: '경기대학교', campus: '서울캠퍼스' }, '경기'), '서울');
+  assert.equal(campusRegion({ university: '우석대학교', campus: '진천' }, '전북'), '충북');
+  assert.equal(campusRegion({ university: '가톨릭대학교', campus: '성의캠퍼스', unit: '간호학과' }, '경기'), '서울');
+  assert.equal(campusRegion({ university: '가톨릭대학교', campus: '성심캠퍼스', unit: '의예과·간호학과 제외 전체 모집단위' }, '경기'), '경기');
+  assert.equal(campusRegion({ university: '가톨릭대학교', campus: '성심캠퍼스', unit: '약학과' }, '경기'), '경기');
   assert.equal(campusRegion({ university: '전북대학교', campus: null }, '전북'), '전북');
 });
 
@@ -206,4 +215,14 @@ test('전남대 수능최저: 시행계획 20쪽의 반영 영역을 적은 문�
   assert.equal(pro.status, 'fail'); assert.equal(pro.sum, 8.5);
   const med = judgeMinimum('국어, 수학, 영어, 탐구(2개 과목 평균, 소수점 이하 절사하지 않음) 중 수학과 탐구 포함 3개 영역 합 9등급 이내(20쪽)', g);
   assert.equal(med.status, 'met'); assert.equal(med.sum, 8.5);
+});
+
+test('입시정보 지역 검색은 다른 지역 캠퍼스가 있는 대학도 찾는다', () => {
+  const src = readFileSync(new URL('../release-data.js', import.meta.url), 'utf8');
+  const [, map] = src.match(/OTHER_CAMPUS=(\{.*?\});/); const [, fn] = src.match(/inRegion=(.*?);\n/);
+  const inRegion = new Function(`const OTHER_CAMPUS=${map};return ${fn}`)();
+  assert.equal(inRegion({ name: '가톨릭대학교', region: '경기' }, '서울'), true);
+  assert.equal(inRegion({ name: '홍익대학교', region: '세종' }, '서울'), true);
+  assert.equal(inRegion({ name: '홍익대학교', region: '세종' }, '부산'), false);
+  assert.equal(inRegion({ name: '전북대학교', region: '전북' }, ''), true);
 });

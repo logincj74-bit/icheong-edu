@@ -11,6 +11,9 @@ export function resultBox(parent,id){const e=node('div');e.id=id;e.setAttribute(
 export function empty(parent,text){parent.replaceChildren(node('p',text,'empty-state'));}
 export const unavailable=error=>['PGRST202','42883','42P01','PGRST205'].includes(error?.code);
 export const admissionTracks=[['','전체 계열'],['medical','의학계열 전체'],['medical_md','의예 (의대)'],['medical_dent','치의예 (치대)'],['medical_kmd','한의예 (한의대)'],['medical_pharm','약학 (약대)'],['medical_vet','수의예 (수의대)'],['education','교육대학교 · 초등교육'],['arts','예체능']];
+// 등록된 지역 말고 다른 지역에도 캠퍼스가 있는 대학: 그 지역으로 찾아도 대학 목록에 나온다.
+export const OTHER_CAMPUS={'가톨릭대학교':['서울'],'홍익대학교':['서울'],'경기대학교':['서울'],'건국대학교':['충북'],'고려대학교':['세종'],'연세대학교':['강원'],'한양대학교':['경기'],'경희대학교':['경기'],'중앙대학교':['경기'],'한국외국어대학교':['경기'],'명지대학교':['경기'],'성균관대학교':['경기'],'단국대학교':['충남'],'상명대학교':['충남'],'경북대학교':['경북'],'전남대학교':['전남'],'우석대학교':['충북']};
+export const inRegion=(u,region)=>!region||(u.region||'').includes(region)||(OTHER_CAMPUS[u.name]||[]).includes(region);
 export const programTypes=[['','전체 전형'],['school_record','학생부교과'],['comprehensive','학생부종합'],['essay','논술'],['practical','실기'],['special','특별'],['csat','정시 수능'],['other','기타']];
 
 export const admissionReviewLabels = {
@@ -76,7 +79,7 @@ export function setupAdmissions(db,savers){
   if(!append){const words=dept.value.trim().split(/\s+/).filter(Boolean),rest=[];for(const w of words){if(w==='수시'||w==='정시')period.value=w==='수시'?'susi':'jeongsi';else rest.push(w);}if(rest.length!==words.length)dept.value=rest.join(' ');}
   const current=++token;if(track.value||region.value||university.value||period.value||type.value)more_.open=true;more.disabled=true;if(!append){offset=0;tools.hidden=true;count.hidden=true;empty(output,'공식 자료를 확인하고 있습니다.');}
   try{const list=await universities();if(current!==token)return;const legacy=unavailable(list.error);if(list.error&&!legacy)throw list.error;
-   if(!legacy){const old=university.value;university.replaceChildren(new Option('전체 대학',''),...list.records.filter(u=>!region.value||(u.region||'').includes(region.value)).map(u=>new Option(u.name,u.id)));if([...university.options].some(o=>o.value===old))university.value=old;if(region.value&&!university.value){empty(output,'지역에 해당하는 대학을 선택한 뒤 자료 검색을 눌러 주세요.');more.hidden=true;return;}
+   if(!legacy){const old=university.value;university.replaceChildren(new Option('전체 대학',''),...list.records.filter(u=>inRegion(u,region.value)).map(u=>new Option(u.name,u.id)));if([...university.options].some(o=>o.value===old))university.value=old;if(region.value&&!university.value){empty(output,'지역에 해당하는 대학을 선택한 뒤 자료 검색을 눌러 주세요.');more.hidden=true;return;}
     // 아무 조건 없이 열면 전체 목록(가나다순) 대신 대학·계열 선택 안내를 보여 준다.
     if(!append&&!university.value&&!query.value.trim()&&!track.value&&!dept.value.trim()&&!period.value&&!type.value){guide(list.records);more.hidden=true;return;}}
    let r;if(legacy){if(region.value||period.value||type.value||dept.value||track.value){empty(output,'상세 입시 검색은 서버 적용 준비 중입니다. 대학명·학년도로 기존 공식 출처를 확인할 수 있습니다.');more.hidden=true;return;}r=await db.from('edu_admission_sources').select('id,university,admission_year,title,source_url,announced_on,verified_at').eq('published',true).eq('admission_year',Number(year.value)).order('announced_on',{ascending:false}).range(offset,offset+19);}
@@ -244,7 +247,7 @@ export function setupAdmissions(db,savers){
 
  // 결과는 대학 상세 하나에 한 번만 불러온다(학과 카드·입결 표 공용).
  const resCache=new Map();
- function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp61');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
+ function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp62');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
  // 충원율: 앱이 화면에서 계산(DB에는 넣지 않음). 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원).
  // 대학이 '충원합격 순위·후보 순위'로 발표한 경우 순위를 인원으로 본 근사값(≈).
  const FILL_NOTE='충원율 = 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원), 앱이 계산한 값이에요. ≈ 표시는 대학이 충원을 순위로 발표해 순위를 인원으로 본 근사값이에요.';
