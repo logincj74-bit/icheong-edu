@@ -46,6 +46,8 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.equal(await page.evaluate(()=>window.__opened),'전북대학교');
   await page.goto('https://pilot.invalid/?curriculum');await page.reload();await page.waitForFunction(()=>window.EduShell&&document.querySelector('#homeSearch'));
   assert.equal(await page.locator('.home-shortcuts').count(),0);
+  // 홈은 검색창을 먼저 그리고 D-day를 나중에 그리므로 나타날 때까지 기다린다.
+  await page.locator('.today-dday').waitFor({state:'visible'});
   assert(await page.locator('.today-dday').isVisible());
   await page.evaluate(()=>{location.hash='#compare-universities';});
   await page.waitForSelector('#admissionCompare');
