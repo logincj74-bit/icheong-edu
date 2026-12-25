@@ -88,6 +88,11 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('#admissionQuery').fill('가상가톨릭대학 의대');await page.locator('#admissionQuery').press('Enter');
   await page.waitForFunction(()=>window.lastProgramFilter.track==='medical_md'&&window.lastProgramFilter.university_id==='big'&&!window.lastProgramFilter.query);
   await page.waitForFunction(()=>document.querySelector('#admissionResults article h3')?.textContent.includes('의예과'));
+  const medCard=page.locator('#admissionResults article').first();
+  assert.deepEqual(await medCard.locator('.fact-value').allTextContents(),['26명','[1단계(5배수)] 서류 100%\n[2단계] 1단계 70%+면접 30%','국어, 수학, 영어, 탐구 중 3개 영역 등급 합 5 이내\n한국사 응시 필수']);
+  assert.match(await medCard.innerText(),/✓ 대학 공식 자료와 맞춰 봄/);
+  assert.equal(await medCard.locator('button:visible').count(),2,'only the goal and university buttons stay outside the fold');
+  if(process.env.EDU_CARD_SHOT){await page.setViewportSize({width:390,height:844});await medCard.screenshot({path:process.env.EDU_CARD_SHOT});await medCard.locator('.admission-result-details summary').click();await medCard.screenshot({path:process.env.EDU_CARD_SHOT.replace('.png','-open.png')});await medCard.locator('.admission-result-details summary').click();}
   // 분야만 찾으면 학교가 먼저 나오고, 학교를 누르면 그 학교의 그 분야로 간다. 연세대는 서울·미래를 나눈다.
   await page.locator('#admissionQuery').fill('의대');await page.locator('#admissionQuery').press('Enter');
   await page.waitForFunction(()=>document.querySelectorAll('#admissionResults .school-item').length===3);
@@ -115,7 +120,9 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('#admissionQuery').fill('가상');await icon.click();
   await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
   // 전형명 is shown as a highlighted label + value so it stands out from the other lines.
-  assert.equal(await page.locator('#admissionResults .program-name .program-name-label').first().textContent(),'전형명');
+  assert.equal(await page.locator('#admissionResults .program-name .program-name-label').first().textContent(),'수시');
+  assert.deepEqual(await page.locator('#admissionResults article').first().locator('.fact-label').allTextContents(),['모집인원: ','전형방법: ','수능최저: ']);
+  
   const firstCard=page.locator('#admissionResults article').first();
   assert(await firstCard.locator('.admission-result-lead').isVisible());
   assert.equal(await firstCard.locator('details.admission-result-details').evaluate(el=>el.open),false);
@@ -132,7 +139,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('.admission-print-tools button',{hasText:'인쇄'}).click();
   await page.waitForFunction(()=>window.printCalls===1);
   const printed=await page.evaluate(()=>({html:window.printedHtml,on:window.printedVisible}));
-  assert(printed.on,'print mode class missing');assert(printed.html.includes('검색어 약대'),'print header lacks conditions');assert(printed.html.includes('가상대학교'));assert(!printed.html.includes('<button'),'buttons printed');
+  assert(printed.on,'print mode class missing');assert(printed.html.includes('검색어 약대'),'print header lacks conditions');assert(printed.html.includes('가상대 가상학과'));assert(!printed.html.includes('<button'),'buttons printed');
   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('.admission-print-tools button',{hasText:'PDF 저장'}).click()]);
   // 파일 이름은 브라우저마다 다르게 보고되므로(새 창 열기), PDF 내용만 확인한다.
   assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
@@ -257,10 +264,10 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.evaluate(()=>window.EduShell.go('admissions'));
   await page.getByRole('button',{name:'자료 검색',exact:true}).click();
   await page.waitForSelector('#admissionResults article');
-  assert.match(await page.locator('#admissionResults').innerText(),/모집인원: 0/);
+  assert.match(await page.locator('#admissionResults').innerText(),/모집인원:\s*0명/);
   assert.equal(await page.locator('#admissionResults a[href^="javascript:"]').count(),0);
   assert.equal(await page.evaluate(()=>window.releaseCalls.find(x=>x.name==='edu_public_list_programs').args.p_filter.admission_year),2028);
-  const admissions=page.locator('#admissionResults');
+  const admissions=page.locator('#admissionResults');await admissions.locator('.admission-result-details summary').first().click();
   assert.match(await admissions.innerText(),/공식 원문 확인 중/);
   assert.match(await admissions.innerText(),/14,31/);
   assert.match(await admissions.innerText(),/정정 공지 있음/);
@@ -296,8 +303,8 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.evaluate(()=>window.EduShell.go('admissions'));
   await page.locator('#admissionQuery').fill('가상');await page.locator('#admissionFilters button.search-submit').click();
   await page.waitForFunction(()=>document.querySelector('#admissionResults article button'));
-  const first=page.locator('#admissionResults article').first(),note=first.locator('.favorite-note');
-  await first.locator('.admission-bookmarks summary').click();
+  const first=page.locator('#admissionResults article').first(),note=first.locator('.admission-result-details .favorite-note');
+  await first.locator('.admission-result-details summary').click();
   for(const label of ['대학 저장','전형 저장','학과 저장']){await first.getByRole('button',{name:label,exact:true}).click();await note.locator('a[href="#universities"]').waitFor();}
   if(process.env.EDU_SEARCH_SHOT){await page.setViewportSize({width:390,height:844});await first.screenshot({path:process.env.EDU_SEARCH_SHOT.replace('.png','-buttons.png')});await page.setViewportSize({width:1280,height:900});}
   await first.getByRole('button',{name:'대학 저장',exact:true}).click();await note.locator('a').waitFor();
@@ -516,7 +523,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.getByRole('button',{name:'자료 검색',exact:true}).click();
   await admissions.locator('.admission-guide button',{hasText:/^전북$/}).click();
   await admissions.locator('.admission-guide button',{hasText:'가상대'}).click();
-  await admissions.getByText(/모집인원: 0/).waitFor();
+  await admissions.locator('.fact-value',{hasText:/^0명$/}).first().waitFor();
   assert.doesNotMatch(await admissions.innerText(),/14,31/);
   await page.evaluate(()=>window.EduShell.go('my-page'));
   await page.getByRole('button',{name:'로그아웃',exact:true}).click();
