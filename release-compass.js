@@ -2,12 +2,12 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass31';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass31';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass31';
-import { referencePosition } from './compass-reference.js?v=compass31';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass31';
-import { buildSusiView } from './release-susi.js?v=compass31';
+import { calculateCompass } from './compass-engine.js?v=compass32';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass32';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass32';
+import { referencePosition } from './compass-reference.js?v=compass32';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass32';
+import { buildSusiView } from './release-susi.js?v=compass32';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -242,7 +242,7 @@ export function buildCompassView(db) {
 
   // 2027은 올해 수능(선택과목), 2028은 통합형 수능이라 규칙과 입력 칸이 다르다.
   const YEARS = {
-    2027: { rules: COMPASS_RULES_2027, units: COMPASS_UNITS_2027, note: `2027학년도 정시 모집요강의 공식 산출식으로 계산해요. 전북·전남·충청권 ${Object.keys(COMPASS_UNITS_2027).length}개 대학을 넣었고, 합격 확률은 제공하지 않습니다.` },
+    2027: { rules: COMPASS_RULES_2027, units: COMPASS_UNITS_2027, note: `2027학년도 정시 모집요강의 공식 산출식으로 계산해요. ${Object.keys(COMPASS_UNITS_2027).length}개 대학을 넣었고, 합격 확률은 제공하지 않습니다.` },
     2028: { rules: COMPASS_RULES, units: COMPASS_UNITS, note: '2028학년도 시행계획의 공식 환산 규칙으로 계산합니다. 모집요강에서 바뀔 수 있으며, 합격 확률은 제공하지 않습니다.' },
   };
   const yearSelect = el('select');

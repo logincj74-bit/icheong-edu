@@ -17,6 +17,15 @@ export function roundHalfUp(value, decimals) {
 // scores: { korean:{percentile}, math:{percentile}, english:{grade},
 //           history:{grade}, inquiry:[{name,type:'social'|'science'|'vocational',percentile}] }
 export function calculateCompass(scores, rule) {
+  // 산식이 둘인 대학(A·B 중 높은 점수): 각각 계산해 높은 쪽을 쓴다.
+  if (rule?.variants) {
+    const { variants, ...base } = rule;
+    const results = variants.map((v) => ({ v, r: calculateCompass(scores, { ...base, ...v }) }));
+    if (results.some((x) => x.r.status !== 'ok')) return results.find((x) => x.r.status !== 'ok').r;
+    const best = results.reduce((a, b) => (b.r.rawTotal > a.r.rawTotal ? b : a));
+    const note = results.map((x) => `${x.v.label} ${roundHalfUp(x.r.rawTotal, 3)}점`).join(', ');
+    return { ...best.r, bonuses: [...best.r.bonuses, { label: `${best.v.label}으로 계산`, points: 0, note: `${note} 중 높은 점수` }] };
+  }
   const reasons = [];
   const components = [];
   const bonuses = [];
@@ -221,18 +230,23 @@ export function calculateCompass(scores, rule) {
     }
   } else if (rule.kind === 'areaSum') {
     // 2027 수능 방식(대학별): 영역마다 활용지표(metric)와 곱하는 수(factor)를 두고 더한다.
-    // metric: percentile 백분위 / standard 표준점수 / mix 0.5×(표준점수+백분위) / ratio 기본점수+취득÷전국 최고×실질점수
+    // metric: percentile 백분위 / standard 표준점수 / mix 0.5×(표준점수+백분위) / ratio 기본점수+취득÷전국 최고×실질점수 / table 백분위→변환표준점수
     const mathNames = { calculus: '미적분', geometry: '기하' };
     const isStandard = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 200;
     if (rule.mathTypes && !rule.mathTypes.includes(s.math?.type)) reasons.push(`이 학과는 수학에서 ${rule.mathTypes.map((t) => mathNames[t]).join('이나 ')}를 봐야 지원할 수 있어요.`);
     const read = (x, metric, label) => {
-      const needP = metric === 'percentile' || metric === 'mix';
-      const needS = metric !== 'percentile';
+      const needP = metric === 'percentile' || metric === 'mix' || metric === 'table';
+      const needS = metric !== 'percentile' && metric !== 'table';
       if (needP && !isPercentile(x?.percentile)) { reasons.push(`${label} 백분위(0~100)가 필요합니다.`); return null; }
       if (needS && !isStandard(x?.standard)) { reasons.push(`${label} 표준점수(0~200)가 필요합니다.`); return null; }
       if (metric === 'ratio') {
         if (!isStandard(x.maxStandard) || x.maxStandard <= 0) { reasons.push(`${label} 전국 최고 표준점수가 필요합니다.`); return null; }
         if (x.standard > x.maxStandard) { reasons.push(`${label} 표준점수가 전국 최고점보다 높습니다.`); return null; }
+      }
+      if (metric === 'table') {
+        const converted = rule.inquiryTable[x.percentile];
+        if (converted == null) { reasons.push('탐구 백분위는 0~100 사이의 정수로 넣어 주세요.'); return null; }
+        return { input: `백분위 ${x.percentile} → 변환표준점수 ${converted}`, value: converted };
       }
       const input = [needS && `표준점수 ${x.standard}${metric === 'ratio' ? `/${x.maxStandard}` : ''}`, needP && `백분위 ${x.percentile}`].filter(Boolean).join('·');
       return { input, value: metric === 'percentile' ? x.percentile : metric === 'mix' ? 0.5 * (x.standard + x.percentile) : x.standard, max: x.maxStandard };
@@ -250,7 +264,9 @@ export function calculateCompass(scores, rule) {
       }
       if (area !== 'inquiry') {
         const v = read(s[area], spec.metric, AREA_LABEL[area]);
-        return v && finish(area, spec, v.input, v.value, v.max);
+        // 미적분·기하를 본 학생의 수학 점수에 비율로 더하는 대학
+        const extra = area === 'math' && ['calculus', 'geometry'].includes(s.math?.type) ? rule.mathMultiplier : null;
+        return v && finish(area, spec, extra ? `${v.input} (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : v.input, v.value * (extra || 1), v.max);
       }
       const list = (Array.isArray(s.inquiry) ? s.inquiry : []).filter((x) => x && rule.inquiryTypes.includes(x.type));
       if (list.length < rule.inquiryCount) {
@@ -258,18 +274,31 @@ export function calculateCompass(scores, rule) {
         reasons.push(`이 학과는 ${rule.inquiryTypes.map((t) => names[t]).join('·')} 중 ${rule.inquiryCount}과목이 필요해요.`);
         return null;
       }
+      if (rule.needSocial && !list.some((x) => x.type === 'social')) { reasons.push('이 학과는 사회탐구를 1과목 이상 봐야 해요.'); return null; }
       const values = list.map((x) => {
         const v = read(x, spec.metric, x.name || '탐구');
-        const extra = rule.inquiryBonus?.[x.type];
-        return v && { ...v, value: v.value * (extra || 1), input: `${x.name || x.type} ${v.input}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}` };
+        // bothScience: 과탐만 2과목 본 학생에게만 더한다.
+        const extra = rule.inquiryBonus?.[x.type] || (rule.bothScience && list.every((y) => y.type === 'science') ? rule.bothScience : null);
+        return v && { ...v, raw: v.value, value: v.value * (extra || 1), input: `${x.name || x.type} ${v.input}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}` };
       });
       if (values.some((v) => !v)) return null;
-      const used = values.sort((x, y) => y.value - x.value).slice(0, rule.inquiryCount);
+      // pickRaw: 가산 전 점수로 높은 과목을 고른 뒤 가산한다.
+      const used = values.sort((x, y) => (rule.pickRaw && y.raw - x.raw) || y.value - x.value).slice(0, rule.inquiryCount);
+      if (spec.metric === 'ratio' && rule.inquiryRatioEach) {
+        const each = used.reduce((n, v) => n + v.value / v.max, 0) / used.length;
+        return { ...finish(area, spec, used.map((v) => v.input).join(' · '), each, 1), converted: each * 100 };
+      }
       const sum = (key) => used.reduce((n, v) => n + v[key], 0);
       return finish(area, spec, used.map((v) => v.input).join(' · '), sum('value') / (rule.inquiryAverage ? used.length : 1), sum('max'));
     };
     const found = Object.fromEntries(Object.keys(rule.areas).map((area) => [area, valueOf(area)]));
     if (Object.values(found).every(Boolean)) {
+      for (const group of rule.order || []) {
+        // 우수한 영역 순으로 정해진 비율을 준다.
+        const sorted = group.areas.map((area) => found[area]).sort((x, y) => y.converted - x.converted);
+        sorted.forEach((c, i) => { c.weight = group.shares[i]; c.points = c.converted * group.shares[i]; });
+      }
+      if (rule.truncate) for (const c of Object.values(found)) c.points = Math.floor(c.points * 10 ** rule.truncate + 1e-6) / 10 ** rule.truncate;
       let picked = Object.values(found);
       if (rule.pick) {
         // 우수한 영역만 반영하는 대학: 필수 영역을 먼저 넣고 나머지는 높은 순서로 채운다.
@@ -281,6 +310,10 @@ export function calculateCompass(scores, rule) {
       }
       components.push(...picked);
       if (rule.mathBonus && ['calculus', 'geometry'].includes(s.math?.type)) bonuses.push({ label: `수학 ${mathNames[s.math.type]} 가산점`, points: s.math.percentile * rule.mathBonus });
+      if (rule.topScienceBonus) {
+        const best = Math.max(0, ...s.inquiry.filter((x) => x.type === 'science').map((x) => x.percentile));
+        if (best) bonuses.push({ label: '과학탐구 높은 1과목 가산점', points: best * rule.topScienceBonus });
+      }
       if (rule.scienceBonus) {
         const count = Math.min(2, s.inquiry.filter((x) => x.type === 'science').length);
         if (count) bonuses.push({ label: `과학탐구 ${count}과목 가산점`, points: found.inquiry.converted * rule.scienceBonus[count] });
