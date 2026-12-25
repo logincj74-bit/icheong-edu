@@ -25,6 +25,7 @@ module.exports=base.replace("from(name){", `from(name){
   if(name==='edu_public_list_universities'&&window.bigUniversity){const all=[{id:'big',name:'가상가톨릭대학교',region:'경기'},{id:'small',name:'대구가상가톨릭대학교',region:'경북'},{id:'yon',name:'연세대학교',region:'서울'}];return {data:{records:all.filter(u=>u.name.includes(args.p_query||'')),has_more:false}};}
   if(name==='edu_public_list_universities')return {data:{records:[{id:'test-university',name:'가상대학교',region:'전북',homepage_url:null,admission_url:null}],has_more:false}};
   const program=${JSON.stringify(program)};
+  if(name==='edu_public_unit_totals')return window.bigUniversity?{data:{records:args.p_university_id==='big'?[{campus:null,unit:'의예과',susi:80,jeongsi:20,extra:3,unmarked:0,open:0,susi_programs:18,jeongsi_programs:2}]:[]}}:{error:{code:'PGRST202'}};
   if(name==='edu_public_find_schools'){window.lastSchoolFilter=args?.p_filter;if(!window.bigUniversity)return {error:{code:'PGRST202'}};
    const f=args.p_filter,rows=[{university_id:'big',university:'가상가톨릭대학교',region:'경기',campus:null,programs:20,units:['의예과']},{university_id:'yon',university:'연세대학교',region:'서울',campus:'서울',programs:4,units:['의예과']},{university_id:'yon',university:'연세대학교',region:'서울',campus:'미래',programs:3,units:['의예과']}];
    return {data:{records:f.track==='medical_md'?rows:f.query==='가상05학'?rows.slice(0,1).map(x=>({...x,programs:10,units:['가상05학과']})):[]}};}

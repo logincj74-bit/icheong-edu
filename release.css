@@ -163,6 +163,9 @@ header { padding-block: 16px; }
 .admission-result-lead { margin: .6rem 0; border-top: 1px solid var(--line); }
 .admission-result-lead p { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: .6rem; margin: 0; padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .fact-label { color: var(--muted); font-size: .92rem; }
+.admission-result-lead .unit-total-line[hidden] { display: none; }
+.unit-total { margin: .3rem 0 .6rem; font-weight: 700; }
+.unit-total-line small { display: block; color: var(--muted); font-size: .85rem; }
 .fact-value { white-space: pre-line; overflow-wrap: anywhere; font-weight: 650; }
 .admission-result-lead p:first-child .fact-value { font-size: 1.2rem; font-weight: 800; }
 .card-verified { color: var(--accent); }

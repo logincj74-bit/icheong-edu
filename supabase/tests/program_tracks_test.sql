@@ -86,10 +86,26 @@ begin
   begin perform public.edu_public_find_schools('{"track":"nope"}'); raise exception '잘못된 계열이 통과됨';
   exception when sqlstate '22023' then null; end;
 end $$;
+-- 학과별 총 모집인원: 수시·정시 합, 정원 외 따로, 표시 없는 특별전형·미정 인원 개수.
+reset role;
+insert into public.edu_admission_programs select (jsonb_populate_record(p, jsonb_build_object('id', gen_random_uuid(), 'unit', '합계학과', 'campus', null) || x.o)).*
+  from public.edu_admission_programs p, (values
+    ('{"program_name":"교과","round":"susi","csat_group":null,"quota":10,"schedule_note":"정시 기회균형전형(정원 외) 지원 가능"}'::jsonb),
+    ('{"program_name":"농어촌전형","round":"susi","csat_group":null,"quota":3,"schedule_note":null}'),
+    ('{"program_name":"특성화고전형","round":"susi","csat_group":null,"quota":2,"schedule_note":"정원외"}'),
+    ('{"program_name":"수능","round":"jeongsi","quota":7,"schedule_note":null}'),
+    ('{"program_name":"수능2","round":"jeongsi","quota":null,"schedule_note":null}')) x(o)
+  where p.id = (select id from public.edu_admission_programs where unit = '의예과' limit 1);
+set role anon;
+do $$ declare r jsonb; begin
+  select x into r from public.edu_public_list_universities('합성대학교', 1, 0) l, jsonb_array_elements(public.edu_public_unit_totals(2028, (l->'records'->0->>'id')::uuid)->'records') x where x->>'unit' = '합계학과';
+  if r - 'campus' - 'unit' is distinct from '{"susi":13,"jeongsi":7,"extra":2,"unmarked":3,"open":1,"susi_programs":3,"jeongsi_programs":2}'::jsonb then raise exception '학과 합계 %', r; end if;
+end $$;
 reset role;
 update public.edu_admission_programs set state = 'draft', published_at = null;
 set role anon;
 do $$ begin
   if jsonb_array_length(public.edu_public_find_schools('{}')->'records') <> 0 then raise exception '초안이 보임'; end if;
+  if exists (select 1 from public.edu_public_list_universities('합성대학교', 1, 0) l where jsonb_array_length(public.edu_public_unit_totals(2028, (l->'records'->0->>'id')::uuid)->'records') <> 0) then raise exception '초안 합계가 보임'; end if;
 end $$;
 reset role;
