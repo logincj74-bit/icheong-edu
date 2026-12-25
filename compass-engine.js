@@ -11,7 +11,8 @@ function isGrade(v) { return Number.isInteger(v) && v >= 1 && v <= 9; }
 export function roundHalfUp(value, decimals) {
   if (decimals == null) return value;
   const f = 10 ** decimals;
-  return Math.round((value + Number.EPSILON) * f) / f;
+  // 617.07325처럼 딱 중간인 값이 컴퓨터 소수 오차로 내려가지 않게 아주 작은 값을 더한다.
+  return Math.round(value * f + 1e-6) / f;
 }
 
 // scores: { korean:{percentile}, math:{percentile}, english:{grade},
@@ -244,7 +245,8 @@ export function calculateCompass(scores, rule) {
         if (x.standard > x.maxStandard) { reasons.push(`${label} 표준점수가 전국 최고점보다 높습니다.`); return null; }
       }
       if (metric === 'table') {
-        const converted = rule.inquiryTable[x.percentile];
+        // 사탐·과탐 공통 표(배열) 또는 과목 종류별 표({ social, science, vocational })
+        const converted = (rule.inquiryTable[x.type] || rule.inquiryTable)[x.percentile];
         if (converted == null) { reasons.push('탐구 백분위는 0~100 사이의 정수로 넣어 주세요.'); return null; }
         return { input: `백분위 ${x.percentile} → 변환표준점수 ${converted}`, value: converted };
       }
@@ -279,11 +281,15 @@ export function calculateCompass(scores, rule) {
         const v = read(x, spec.metric, x.name || '탐구');
         // bothScience: 과탐만 2과목 본 학생에게만 더한다.
         const extra = rule.inquiryBonus?.[x.type] || (rule.bothScience && list.every((y) => y.type === 'science') ? rule.bothScience : null);
-        return v && { ...v, raw: v.value, value: v.value * (extra || 1), input: `${x.name || x.type} ${v.input}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}` };
+        // inquiryAdd: 과목마다 정해진 점수를 더하는 대학
+        const add = rule.inquiryAdd?.[x.type] || 0;
+        return v && { ...v, raw: v.value, value: v.value * (extra || 1) + add, input: `${x.name || x.type} ${v.input}${add ? ` (+${add}점)` : ''}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}` };
       });
       if (values.some((v) => !v)) return null;
       // pickRaw: 가산 전 점수로 높은 과목을 고른 뒤 가산한다.
       const used = values.sort((x, y) => (rule.pickRaw && y.raw - x.raw) || y.value - x.value).slice(0, rule.inquiryCount);
+      // inquiryWeights: 높은 과목부터 다른 비중을 준다. (예: 1.2, 0.8)
+      if (rule.inquiryWeights) used.forEach((v, i) => { v.value *= rule.inquiryWeights[i]; v.input += ` ×${rule.inquiryWeights[i]}`; });
       if (spec.metric === 'ratio' && rule.inquiryRatioEach) {
         const each = used.reduce((n, v) => n + v.value / v.max, 0) / used.length;
         const c = { ...finish(area, spec, used.map((v) => v.input).join(' · '), each, 1), converted: each * 100 };
@@ -326,7 +332,7 @@ export function calculateCompass(scores, rule) {
     if (rule.englishDeduction) {
       const g = s.english?.grade;
       if (!isGrade(g)) reasons.push('영어 등급(1~9)이 필요합니다.');
-      else bonuses.push({ label: `영어 ${g}등급${rule.englishDeduction[g] ? ' 감점' : ''}`, points: rule.englishDeduction[g] });
+      else bonuses.push({ label: `영어 ${g}등급${rule.englishDeduction[g] < 0 ? ' 감점' : rule.englishDeduction[g] > 0 ? ' 가산점' : ''}`, points: rule.englishDeduction[g] });
     }
   } else {
     reasons.push('지원하지 않는 규칙 형식입니다.');
