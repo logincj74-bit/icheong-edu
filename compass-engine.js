@@ -265,7 +265,7 @@ export function calculateCompass(scores, rule) {
       if (area !== 'inquiry') {
         const v = read(s[area], spec.metric, AREA_LABEL[area]);
         // 미적분·기하를 본 학생의 수학 점수에 비율로 더하는 대학
-        const extra = area === 'math' && ['calculus', 'geometry'].includes(s.math?.type) ? rule.mathMultiplier : null;
+        const extra = area === 'math' && (rule.mathMultiplierAny || ['calculus', 'geometry'].includes(s.math?.type)) ? rule.mathMultiplier : null;
         return v && finish(area, spec, extra ? `${v.input} (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : v.input, v.value * (extra || 1), v.max);
       }
       const list = (Array.isArray(s.inquiry) ? s.inquiry : []).filter((x) => x && rule.inquiryTypes.includes(x.type));
@@ -286,7 +286,10 @@ export function calculateCompass(scores, rule) {
       const used = values.sort((x, y) => (rule.pickRaw && y.raw - x.raw) || y.value - x.value).slice(0, rule.inquiryCount);
       if (spec.metric === 'ratio' && rule.inquiryRatioEach) {
         const each = used.reduce((n, v) => n + v.value / v.max, 0) / used.length;
-        return { ...finish(area, spec, used.map((v) => v.input).join(' · '), each, 1), converted: each * 100 };
+        const c = { ...finish(area, spec, used.map((v) => v.input).join(' · '), each, 1), converted: each * 100 };
+        // truncateEach: 과목마다 배점을 나눠 계산하고 그 자리에서 버림한 뒤 더한다.
+        if (rule.truncateEach) c.points = used.reduce((n, v) => n + Math.floor((v.value / v.max) * (spec.real / used.length) * 10 ** rule.truncateEach + 1e-6), 0) / 10 ** rule.truncateEach;
+        return c;
       }
       const sum = (key) => used.reduce((n, v) => n + v[key], 0);
       return finish(area, spec, used.map((v) => v.input).join(' · '), sum('value') / (rule.inquiryAverage ? used.length : 1), sum('max'));
@@ -298,6 +301,7 @@ export function calculateCompass(scores, rule) {
         const sorted = group.areas.map((area) => found[area]).sort((x, y) => y.converted - x.converted);
         sorted.forEach((c, i) => { c.weight = group.shares[i]; c.points = c.converted * group.shares[i]; });
       }
+      if (rule.roundEach) for (const c of Object.values(found)) c.points = roundHalfUp(c.points, rule.roundEach);
       if (rule.truncate) for (const c of Object.values(found)) c.points = Math.floor(c.points * 10 ** rule.truncate + 1e-6) / 10 ** rule.truncate;
       let picked = Object.values(found);
       if (rule.pick) {

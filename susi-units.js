@@ -1,7 +1,7 @@
 // 수시 상담에서 희망 학과를 넓게 찾는다 (순수 함수).
 // 1) 계열·단과대학으로 묶어 뽑는 대학: 2028학년도 시행계획에 적힌 소속 학과로 찾는다.
 // 2) 관련 학과: 이름은 다르지만 함께 살펴볼 학과. 화면에는 '관련 학과'라고 적는다.
-import { sameDepartment } from './compass-consult.js?v=compass32';
+import { sameDepartment } from './compass-consult.js?v=compass33';
 
 // 대학 → 모집단위 → 소속 학과. 원문 표의 이름을 그대로 옮긴다.
 export const GROUPED = {
