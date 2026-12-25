@@ -2162,6 +2162,14 @@
                     "identity": null,
                     "not_null": false,
                     "generated": null
+                },
+                {
+                    "name": "pass",
+                    "type": "text",
+                    "default": null,
+                    "identity": null,
+                    "not_null": false,
+                    "generated": null
                 }
             ],
             "indexes": [
@@ -2188,6 +2196,16 @@
                 {
                     "def": "CHECK (((contact_note IS NULL) OR (char_length(contact_note) <= 200)))",
                     "name": "edu_result_access_contact_note_check",
+                    "type": "c"
+                },
+                {
+                    "def": "CHECK ((pass = ANY (ARRAY['susi'::text, 'jeongsi'::text, 'both'::text])))",
+                    "name": "edu_result_access_pass_check",
+                    "type": "c"
+                },
+                {
+                    "def": "CHECK (((status <> 'approved'::text) OR (pass IS NOT NULL)))",
+                    "name": "edu_result_access_pass_required",
                     "type": "c"
                 },
                 {
@@ -4987,7 +5005,7 @@
             "security_definer": true
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_result_access()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return jsonb_build_object(\n    'members', coalesce((select jsonb_agg(jsonb_build_object('user_id', a.user_id, 'status', a.status, 'name', a.requester_name,\n        'note', a.contact_note, 'email', u.email, 'requested_at', a.requested_at, 'decided_at', a.decided_at)\n        order by case a.status when 'requested' then 0 when 'approved' then 1 else 2 end, a.requested_at desc)\n      from public.edu_result_access a left join auth.users u on u.id = a.user_id), '[]'::jsonb),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_result_access()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  perform public.edu_admin_require();\n  return jsonb_build_object(\n    'members', coalesce((select jsonb_agg(jsonb_build_object('user_id', a.user_id, 'status', a.status, 'pass', a.pass, 'name', a.requester_name,\n        'note', a.contact_note, 'email', u.email, 'requested_at', a.requested_at, 'decided_at', a.decided_at)\n        order by case a.status when 'requested' then 0 when 'approved' then 1 else 2 end, a.requested_at desc)\n      from public.edu_result_access a left join auth.users u on u.id = a.user_id), '[]'::jsonb),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
             "name": "edu_admin_list_result_access",
             "config": [
                 "search_path=\"\""
@@ -5171,7 +5189,7 @@
             "security_definer": true
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_set_result_access(p_user uuid, p_status text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_admin uuid := public.edu_admin_require();\nbegin\n  if p_status not in ('approved', 'revoked') then raise exception using errcode = '22023', message = 'invalid_status'; end if;\n  update public.edu_result_access set status = p_status, decided_at = now(), decided_by = v_admin where user_id = p_user;\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  return public.edu_admin_list_result_access();\nend;\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_set_result_access(p_user uuid, p_status text, p_pass text DEFAULT NULL::text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_admin uuid := public.edu_admin_require();\nbegin\n  if p_status is null or p_status not in ('approved', 'revoked') then raise exception using errcode = '22023', message = 'invalid_status'; end if;\n  if p_status = 'approved' and (p_pass is null or p_pass not in ('susi', 'jeongsi', 'both')) then\n    raise exception using errcode = '22023', message = 'pass_required', hint = '앱을 새로 열고 수시권·정시권·둘 다 중에서 골라 승인해 주세요.';\n  end if;\n  update public.edu_result_access set status = p_status, pass = case when p_status = 'approved' then p_pass else pass end,\n    decided_at = now(), decided_by = v_admin where user_id = p_user;\n  if not found then raise exception using errcode = 'P0002', message = 'not_found'; end if;\n  return public.edu_admin_list_result_access();\nend;\n$function$\n",
             "name": "edu_admin_set_result_access",
             "config": [
                 "search_path=\"\""
@@ -5579,7 +5597,7 @@
             "security_definer": false
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_result_access_open(p_user uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select exists (select 1 from public.edu_result_access a where a.user_id = p_user and a.status = 'approved')\n    and exists (select 1 from public.edu_result_windows w\n      where w.starts_on is not null and w.ends_on is not null\n        and (now() at time zone 'Asia/Seoul')::date between w.starts_on and w.ends_on)\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_result_access_open(p_user uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select exists (select 1 from public.edu_result_access a join public.edu_result_windows w\n      on a.pass = 'both' or (a.pass = 'susi' and w.id = 1) or (a.pass = 'jeongsi' and w.id = 2)\n    where a.user_id = p_user and a.status = 'approved'\n      and w.starts_on is not null and w.ends_on is not null\n      and (now() at time zone 'Asia/Seoul')::date between w.starts_on and w.ends_on)\n$function$\n",
             "name": "edu_result_access_open",
             "config": [
                 "search_path=\"\""
@@ -5587,7 +5605,7 @@
             "security_definer": true
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_result_access_state()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_uid uuid := auth.uid(); a public.edu_result_access%rowtype;\nbegin\n  if v_uid is null then return jsonb_build_object('signed_in', false); end if;\n  select * into a from public.edu_result_access where user_id = v_uid;\n  return jsonb_build_object('signed_in', true,\n    'status', coalesce(a.status, 'none'),\n    'open', public.edu_result_access_open(v_uid),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_result_access_state()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_uid uuid := auth.uid(); a public.edu_result_access%rowtype;\nbegin\n  if v_uid is null then return jsonb_build_object('signed_in', false); end if;\n  select * into a from public.edu_result_access where user_id = v_uid;\n  return jsonb_build_object('signed_in', true,\n    'status', coalesce(a.status, 'none'),\n    'pass', case when a.status = 'approved' then a.pass end,\n    'open', public.edu_result_access_open(v_uid),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
             "name": "edu_result_access_state",
             "config": [
                 "search_path=\"\""

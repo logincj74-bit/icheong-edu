@@ -19,7 +19,7 @@ do $$ declare s jsonb; begin
   assert s->>'status' = 'requested', '신청됨';
   begin perform public.edu_member_list_results(null, null); raise exception 'FAIL: 미승인 열람';
   exception when insufficient_privilege then null; end;
-  begin perform public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved'); raise exception 'FAIL: 회원 자가 승인';
+  begin perform public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved', 'both'); raise exception 'FAIL: 회원 자가 승인';
   exception when insufficient_privilege then null; end;
   begin perform public.edu_admin_list_result_access(); raise exception 'FAIL: 회원 목록 열람';
   exception when insufficient_privilege then null; end;
@@ -34,8 +34,12 @@ set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session
 do $$ declare r jsonb; begin
   r := public.edu_admin_list_result_access();
   assert jsonb_array_length(r->'members') = 1 and r->'members'->0->>'email' = 'a@test.invalid', '원장 신청 목록';
-  r := public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved');
-  assert r->'members'->0->>'status' = 'approved', '승인';
+  begin perform public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved'); raise exception 'FAIL: 이용권 없는 승인';
+  exception when invalid_parameter_value then null; end;
+  begin perform public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved', 'year'); raise exception 'FAIL: 없는 이용권';
+  exception when invalid_parameter_value then null; end;
+  r := public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved', 'susi');
+  assert r->'members'->0->>'status' = 'approved' and r->'members'->0->>'pass' = 'susi', '수시권 승인';
   begin perform public.edu_admin_set_result_window(1::smallint, date '2027-09-10', date '2027-09-01'); raise exception 'FAIL: 거꾸로 된 기간';
   exception when invalid_parameter_value then null; end;
   assert jsonb_array_length(public.edu_member_list_results(null, null)) = 1, '원장은 기간과 상관없이 열람';
@@ -51,7 +55,7 @@ select public.edu_admin_set_result_window(1::smallint, (now() at time zone 'Asia
 set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
 do $$ declare r jsonb; s jsonb; begin
   s := public.edu_result_access_state();
-  assert (s->>'open')::boolean, '기간 안 열림';
+  assert (s->>'open')::boolean and s->>'pass' = 'susi', '기간 안 열림';
   assert jsonb_array_length(public.edu_member_list_results(null, null)) = 0, '회원에게 초안 비공개';
 end $$;
 reset role;
@@ -69,6 +73,36 @@ do $$ begin
   begin perform public.edu_member_list_results(null, null); raise exception 'FAIL: 미신청 회원 열람';
   exception when insufficient_privilege then null; end;
 end $$;
+-- 이용권과 기간의 짝: 지금은 수시 기간만 열려 있다
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+select public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved', 'jeongsi') is not null;
+set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin
+  assert not (public.edu_result_access_state()->>'open')::boolean, '정시권은 수시 기간에 닫힘';
+  begin perform public.edu_member_list_results(null, null); raise exception 'FAIL: 정시권으로 수시 기간 열람';
+  exception when insufficient_privilege then null; end;
+end $$;
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+select public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved', 'both') is not null;
+set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin assert jsonb_array_length(public.edu_member_list_results(null, null)) = 1, '둘 다: 수시 기간'; end $$;
+-- 정시 기간만 열면 반대가 된다
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+select public.edu_admin_set_result_window(1::smallint, null, null) is not null,
+  public.edu_admin_set_result_window(2::smallint, (now() at time zone 'Asia/Seoul')::date, (now() at time zone 'Asia/Seoul')::date) is not null;
+set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin assert jsonb_array_length(public.edu_member_list_results(null, null)) = 1, '둘 다: 정시 기간'; end $$;
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+select public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved', 'susi') is not null;
+set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin
+  begin perform public.edu_member_list_results(null, null); raise exception 'FAIL: 수시권으로 정시 기간 열람';
+  exception when insufficient_privilege then null; end;
+end $$;
+set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
+select public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'approved', 'jeongsi') is not null;
+set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","session_id":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin assert jsonb_array_length(public.edu_member_list_results(null, null)) = 1, '정시권: 정시 기간'; end $$;
 -- 원장: 승인 취소하면 바로 닫힌다
 set request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","session_id":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 select public.edu_admin_set_result_access('11111111-1111-1111-1111-111111111111', 'revoked') is not null;
@@ -85,4 +119,4 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
-select 'OK: 입결 열람 권한(신청·승인·상담 기간·취소·비회원 차단)';
+select 'OK: 입결 열람 권한(신청·이용권별 승인·상담 기간·취소·비회원 차단)';

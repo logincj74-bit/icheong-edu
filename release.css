@@ -419,6 +419,8 @@ body:not([data-route="home"]) header#home{display:none}
 .access-list{list-style:none;padding:0}
 .access-member{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid #dbe6df;overflow-wrap:anywhere}
 .access-member button{justify-self:start;min-height:44px;margin-right:6px}
+.access-actions{display:flex;flex-wrap:wrap;gap:6px}
+.access-actions button{margin-right:0}
 .access-requested strong{color:#9a5b00}
 /* 학과 카드 인쇄 */
 .unit-print-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.unit-print-tools button{min-height:44px}
