@@ -2,12 +2,12 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass35';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass35';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass35';
-import { referencePosition } from './compass-reference.js?v=compass35';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass35';
-import { buildSusiView } from './release-susi.js?v=compass35';
+import { calculateCompass } from './compass-engine.js?v=compass36';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass36';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass36';
+import { referencePosition } from './compass-reference.js?v=compass36';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass36';
+import { buildSusiView } from './release-susi.js?v=compass36';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -287,6 +287,22 @@ export function buildCompassView(db) {
   const inq1 = field('탐구 1 백분위', number(80, 0, 100));
   const inq2Type = field('탐구 2 영역', inquiryType('science'));
   const inq2 = field('탐구 2 백분위', number(75, 0, 100));
+  // 아래 네 칸은 과탐 과목 조합이나 제2외국어·수학 등급을 쓰는 학과(서울대)를 고를 때만 보인다.
+  const scienceSubject = () => {
+    const select = el('select');
+    for (const name of ['', '물리학Ⅰ', '화학Ⅰ', '생명과학Ⅰ', '지구과학Ⅰ', '물리학Ⅱ', '화학Ⅱ', '생명과학Ⅱ', '지구과학Ⅱ']) { const o = el('option', name || '과목 선택'); o.value = name; select.append(o); }
+    return select;
+  };
+  const optionalGrade = (text) => {
+    const select = gradeSelect(1);
+    const none = el('option', text); none.value = '';
+    select.prepend(none); select.value = '';
+    return select;
+  };
+  const inq1Subject = field('탐구 1 과학 과목', scienceSubject());
+  const inq2Subject = field('탐구 2 과학 과목', scienceSubject());
+  const secondLanguage = field('제2외국어/한문 등급', optionalGrade('보지 않음'));
+  const mathGrade = field('수학 등급', optionalGrade('등급 선택'));
   const inq1Std = field('탐구 1 표준점수', number(65, 0, 300));
   const inq2Std = field('탐구 2 표준점수', number(60, 0, 300));
   const koreanMax = field('국어 최고 표준점수 (전국 최고점)', number(150, 1, 300));
@@ -374,6 +390,7 @@ export function buildCompassView(db) {
     if (univSelect.value === '국립군산대학교' && unitSelect.value === '자율전공학부') trackSelect.value = 'autonomous';
     if (univSelect.value === '국립군산대학교' && unitSelect.value === '해양경찰학부') trackSelect.value = 'humanities';
     if (univSelect.value === '조선대학교' && unitSelect.value === '의예과') trackSelect.value = 'medical';
+    showUnitInputs();
   }
   function currentRule() {
     const unit = selectedUnit();
@@ -384,6 +401,18 @@ export function buildCompassView(db) {
     return COMPASS_RULES.find((r) => r.university === univSelect.value && r.track === trackSelect.value);
   }
 
+  const subjectOf = (type, subject) => (type.value === 'science' && !subject.disabled ? subject.value : '');
+  function showUnitInputs() {
+    const rule = currentRule();
+    const toggle = (input, on) => { input.closest('label').hidden = !on; input.disabled = !on; };
+    const combo = Boolean(rule?.scienceCombo || rule?.scienceFirst);
+    toggle(inq1Subject, combo && inq1Type.value === 'science');
+    toggle(inq2Subject, combo && inq2Type.value === 'science');
+    toggle(secondLanguage, Boolean(rule?.secondLanguageTable));
+    toggle(mathGrade, Boolean(rule?.mathGradeTable));
+  }
+  for (const select of [inq1Type, inq2Type]) select.addEventListener('change', showUnitInputs);
+
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const rule = currentRule();
@@ -393,12 +422,13 @@ export function buildCompassView(db) {
     }
     const scores = {
       korean: { percentile: Number(korean.value), standard: Number(koreanStd.value), maxStandard: Number(koreanMax.value) },
-      math: { type: mathType.value, percentile: Number(math.value), standard: Number(mathStd.value), maxStandard: Number(mathMax.value) },
+      math: { type: mathType.value, percentile: Number(math.value), standard: Number(mathStd.value), maxStandard: Number(mathMax.value), grade: Number(mathGrade.value) },
       english: { grade: Number(english.value) },
       history: { grade: Number(history.value) },
+      secondLanguage: { grade: Number(secondLanguage.value) },
       inquiry: [
-        { name: inq1Type.selectedOptions[0].textContent, type: inq1Type.value, percentile: Number(inq1.value), standard: Number(inq1Std.value), maxStandard: Number(inqMax.value) },
-        { name: inq2Type.selectedOptions[0].textContent, type: inq2Type.value, percentile: Number(inq2.value), standard: Number(inq2Std.value), maxStandard: Number(inq2Max.value) },
+        { name: subjectOf(inq1Type, inq1Subject) || inq1Type.selectedOptions[0].textContent, subject: subjectOf(inq1Type, inq1Subject), type: inq1Type.value, percentile: Number(inq1.value), standard: Number(inq1Std.value), maxStandard: Number(inqMax.value) },
+        { name: subjectOf(inq2Type, inq2Subject) || inq2Type.selectedOptions[0].textContent, subject: subjectOf(inq2Type, inq2Subject), type: inq2Type.value, percentile: Number(inq2.value), standard: Number(inq2Std.value), maxStandard: Number(inq2Max.value) },
       ],
     };
     const r = calculateCompass(scores, rule);
