@@ -88,8 +88,8 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('#admissionQuery').fill('가상가톨릭대학 의대');await page.locator('#admissionQuery').press('Enter');
   await page.waitForFunction(()=>window.lastProgramFilter.track==='medical_md'&&window.lastProgramFilter.university_id==='big'&&!window.lastProgramFilter.query);
   await page.waitForFunction(()=>document.querySelector('#admissionResults article h3')?.textContent.includes('의예과'));
-  const medCard=page.locator('#admissionResults article').first();
-  assert.deepEqual(await medCard.locator('.fact-value').allTextContents(),['26명','[1단계(5배수)] 서류 100%\n[2단계] 1단계 70%+면접 30%','국어, 수학, 영어, 탐구 중 3개 영역 등급 합 5 이내\n한국사 응시 필수']);
+  const medCard=page.locator('#admissionResults article').first();await medCard.locator('.unit-total-line:visible').waitFor();
+  assert.deepEqual(await medCard.locator('.fact-value').allTextContents(),['26명','총 100명 (수시 80 · 정시 20)수시 이월 전 기준 · 정원 외 3명 별도','[1단계(5배수)] 서류 100%\n[2단계] 1단계 70%+면접 30%','국어, 수학, 영어, 탐구 중 3개 영역 등급 합 5 이내\n한국사 응시 필수']);
   assert.match(await medCard.innerText(),/✓ 대학 공식 자료와 맞춰 봄/);
   assert.equal(await medCard.locator('button:visible').count(),2,'only the goal and university buttons stay outside the fold');
   if(process.env.EDU_CARD_SHOT){await page.setViewportSize({width:390,height:844});await medCard.screenshot({path:process.env.EDU_CARD_SHOT});await medCard.locator('.admission-result-details summary').click();await medCard.screenshot({path:process.env.EDU_CARD_SHOT.replace('.png','-open.png')});await medCard.locator('.admission-result-details summary').click();}

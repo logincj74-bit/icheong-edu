@@ -5570,6 +5570,14 @@
             "security_definer": true
         },
         {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_public_unit_totals(p_year integer, p_university_id uuid)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select jsonb_build_object('records', coalesce(jsonb_agg(to_jsonb(g) order by g.unit, g.campus), '[]'::jsonb))\n  from (\n    select c.campus, c.unit,\n      coalesce(sum(c.quota) filter (where c.round = 'susi' and not c.extra), 0) as susi,\n      coalesce(sum(c.quota) filter (where c.round = 'jeongsi' and not c.extra), 0) as jeongsi,\n      coalesce(sum(c.quota) filter (where c.extra), 0) as extra,\n      coalesce(sum(c.quota) filter (where not c.extra and not c.inside and c.special), 0) as unmarked,\n      count(*) filter (where c.quota is null) as open,\n      count(*) filter (where c.round = 'susi') as susi_programs,\n      count(*) filter (where c.round = 'jeongsi') as jeongsi_programs\n    from (\n      select p.campus, p.unit, p.round, p.quota,\n        t.x ~ '정원 ?외' as extra,\n        t.x ~ '정원 ?내' as inside,\n        p.program_name ~ '농어촌|기초생활|차상위|특성화고|재직자|장애|특수교육|재외|북한|서해|외국|계약|기회균[형등]'\n          and p.program_name !~ '지역인재' as special\n      from public.edu_admission_programs p\n      -- '정시 기회균형전형(정원 외) 지원 가능'은 다른 전형을 안내하는 말이라 뺀다.\n      cross join lateral (select regexp_replace(p.program_name || ' ' || coalesce(p.schedule_note, ''),\n        '기회균형전형\\(정원 외\\) 지원 (가능|불가)', '', 'g') as x) t\n      where p.state = 'published' and p.admission_year = p_year and p.university_id = p_university_id\n    ) c\n    group by c.campus, c.unit\n  ) g\n$function$\n",
+            "name": "edu_public_unit_totals",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
             "def": "CREATE OR REPLACE FUNCTION public.edu_push_config()\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select jsonb_build_object('enabled', s.enabled, 'public_key', case when s.enabled then s.public_key end)\n  from edu_private.push_settings s where singleton\n$function$\n",
             "name": "edu_push_config",
             "config": [

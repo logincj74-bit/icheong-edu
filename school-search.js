@@ -74,3 +74,21 @@ export function groupSchools(rows) {
   return [...out.values()].map((g) => ({ ...g, units: [...g.units].sort((a, b) => a.localeCompare(b, 'ko')) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.branch.localeCompare(b.branch, 'ko'));
 }
+
+// 학과 전체 모집인원: 같은 학교·캠퍼스·학과의 전형을 더한 값. 정원 외는 따로 적고, 인원이 안 정해진 전형은 빼고 센다.
+// '의예과 제외 전체 모집단위'처럼 학과가 아닌 묶음에는 붙이지 않는다.
+export function unitTotal(records, university, campus, unit) {
+  if (!unit || /제외|전체 ?모집단위|선발단위|통합 ?선발|대학 전체/.test(unit)) return null;
+  const branch = branchOf(university, campus), t = { susi: 0, jeongsi: 0, extra: 0, unmarked: 0, open: 0, susi_programs: 0, jeongsi_programs: 0 };
+  for (const r of records || []) if (r.unit === unit && branchOf(university, r.campus) === branch) for (const k of Object.keys(t)) t[k] += Number(r[k]) || 0;
+  const total = t.susi + t.jeongsi, notes = [];
+  if (!total && !t.extra) return null;
+  if (total && t.extra) notes.push(`정원 외 ${t.extra}명 별도`);
+  if (t.unmarked) notes.push(`정원 안팎 표시가 없는 특별전형 ${t.unmarked}명 포함`);
+  if (t.open) notes.push(`인원이 정해지지 않은 전형 ${t.open}개 제외`);
+  let main;
+  if (!total) main = `정원 외 ${t.extra}명`;
+  else if (t.susi && t.jeongsi) main = `총 ${total}명 (수시 ${t.susi} · 정시 ${t.jeongsi})`;
+  else { const only = t.susi ? 'susi' : 'jeongsi', other = only === 'susi' ? 'jeongsi' : 'susi'; main = `${only === 'susi' ? '수시' : '정시'} ${total}명${t[`${other}_programs`] ? '' : ` (${only === 'susi' ? '정시' : '수시'}는 이 이름으로 모집 없음)`}`; }
+  return { main, note: ['수시 이월 전 기준', ...notes].join(' · ') };
+}

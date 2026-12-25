@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exactUniversity, groupSchools, matchingUniversities, parseField, splitWords } from '../school-search.js';
+import { exactUniversity, groupSchools, matchingUniversities, parseField, splitWords, unitTotal } from '../school-search.js';
 
 const U = ['가톨릭관동대학교', '가톨릭대학교', '대구가톨릭대학교', '전북대학교', '서울대학교', '서울교육대학교', '이화여자대학교', '연세대학교', '한국외국어대학교', '전주기전대학', '동국대학교', '동국대학교(WISE)'].map((name) => ({ name }));
 const read = (q) => { const w = splitWords(q); return [w.university ? exactUniversity(U, w.university)?.name || null : '', parseField(w.field)]; };
@@ -33,4 +33,15 @@ test('본교와 따로 뽑는 캠퍼스는 나누고 나머지는 한 학교로 
   const row = (university, campus, units, region = '서울') => ({ university_id: university, university, region, campus, programs: 2, units });
   const g = groupSchools([row('연세대학교', '서울', ['의예과']), row('연세대학교', '미래', ['의예과']), row('전북대학교', null, ['의예과'], '전북'), row('경희대학교', '서울', ['경영학과']), row('경희대학교', '국제', ['국제경영'])]);
   assert.deepEqual(g.map((x) => [x.name, x.branch, x.region, x.programs, x.units.length]), [['경희대학교', '', '서울', 4, 2], ['연세대학교', '', '서울', 2, 1], ['연세대학교', '미래', '강원', 2, 1], ['전북대학교', '', '전북', 2, 1]]);
+});
+test('학과 전체 모집인원은 캠퍼스를 나눠 더하고 정원 외는 따로 적는다', () => {
+  const row = (campus, unit, o) => ({ campus, unit, susi: 0, jeongsi: 0, extra: 0, unmarked: 0, open: 0, susi_programs: 0, jeongsi_programs: 0, ...o });
+  const R = [row('서울', '의예과', { susi: 70, jeongsi: 30, susi_programs: 3, jeongsi_programs: 1 }), row(null, '의예과', { extra: 2, open: 1, susi_programs: 2 }), row('미래', '의예과', { susi: 9, unmarked: 4, susi_programs: 1 }),
+    row(null, '계약학과', { extra: 30 }), row(null, '의예과 제외 전체 모집단위', { susi: 5 }), row(null, '빈학과', { open: 1 })];
+  assert.deepEqual(unitTotal(R, '연세대학교', '서울', '의예과'), { main: '총 100명 (수시 70 · 정시 30)', note: '수시 이월 전 기준 · 정원 외 2명 별도 · 인원이 정해지지 않은 전형 1개 제외' });
+  assert.deepEqual(unitTotal(R, '연세대학교', '미래', '의예과'), { main: '수시 9명 (정시는 이 이름으로 모집 없음)', note: '수시 이월 전 기준 · 정원 안팎 표시가 없는 특별전형 4명 포함' });
+  assert.equal(unitTotal(R, '연세대학교', null, '계약학과').main, '정원 외 30명');
+  assert.equal(unitTotal(R, '연세대학교', null, '의예과 제외 전체 모집단위'), null);
+  assert.equal(unitTotal(R, '연세대학교', null, '빈학과'), null);
+  assert.equal(unitTotal([], '연세대학교', null, '의예과'), null);
 });
