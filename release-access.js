@@ -58,14 +58,14 @@ export function setupAccessAdmin(db,parent){
    const a=node('input'),b=node('input');a.type=b.type='date';a.value=w.starts_on||'';b.value=w.ends_on||'';a.setAttribute('aria-label',w.label+' 시작일');b.setAttribute('aria-label',w.label+' 종료일');
    const save=node('button','저장'),close=node('button','기간 닫기');save.type=close.type='button';
    const put=async(s,e)=>{status.textContent='저장하는 중…';const r=await safe(()=>db.rpc('edu_admin_set_result_window',{p_id:w.id,p_starts:s||null,p_ends:e||null}));
-    if(r.error){status.textContent=errText(r.error);return;}status.textContent=`${w.label} 상담 기간을 저장했어요.`;draw(r.data);};
+    if(r.error){status.textContent=errText(r.error);return;}const text=s&&e?`저장됨: ${day(s)}~${day(e)}`:'기간을 닫았어요.';status.textContent=`${w.label} 상담 기간 · ${text}`;draw(r.data);const box=wbox.querySelector(`[data-window="${w.id}"] .access-saved`);if(box)box.textContent='✓ '+text;};
    save.addEventListener('click',()=>put(a.value,b.value));close.addEventListener('click',()=>put(null,null));
-   row.append(node('strong',w.label),a,node('span','~'),b,save,close);wbox.append(row);}
+   row.dataset.window=w.id;row.append(node('strong',w.label),a,node('span','~'),b,save,close,node('span',undefined,'access-saved'));wbox.append(row);}
   list.replaceChildren();const ms=data.members||[];
   if(!ms.length){list.append(node('li','아직 신청한 회원이 없어요.','empty-state'));return;}
   const label={requested:'승인 대기',approved:'승인됨',revoked:'승인 취소',alumni:'감사회원'};
   for(const m of ms){const li=node('li',undefined,'access-member access-'+m.status);
-   li.append(node('strong',`${m.name||'(이름 없음)'} · ${m.status==='approved'&&passOf(m.pass)?passOf(m.pass)[1]+' ':''}${label[m.status]||m.status}${m.returning?' (감사회원 재신청)':''}`),node('span',[m.email,'신청 '+day(m.requested_at),m.status==='approved'&&m.expires_on?day(m.expires_on)+'까지':'',m.note].filter(Boolean).join(' · ')));
+   li.append(node('strong',`${m.name||'(이름 없음)'} · ${m.status==='approved'&&passOf(m.pass)?passOf(m.pass)[1]+' ':''}${label[m.status]||m.status}${m.returning?' (감사회원 재신청)':''}`),node('span',[m.email,m.phone?String(m.phone).replace(/^(\d{3})(\d{3,4})(\d{4})$/,'$1-$2-$3'):'','신청 '+day(m.requested_at),m.status==='approved'&&m.expires_on?day(m.expires_on)+'까지':'',m.note].filter(Boolean).join(' · ')));
    const set=async(st,pass)=>{status.textContent='처리하는 중…';const r=await safe(()=>db.rpc('edu_admin_set_result_access',{p_user:m.user_id,p_status:st,p_pass:pass||null}));
     if(r.error){status.textContent=errText(r.error);return;}status.textContent=st==='approved'?`${m.name||'회원'} ${passOf(pass)[1]}으로 승인했어요.`:`${m.name||'회원'} 승인을 취소했어요.`;draw(r.data);};
    const acts=node('div',undefined,'access-actions');li.append(acts);

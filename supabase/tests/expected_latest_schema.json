@@ -2444,6 +2444,104 @@
             "rls_enabled": true,
             "column_grants": null
         },
+        "edu_member_contacts": {
+            "owner": "postgres",
+            "grants": {
+                "service_role": [
+                    "DELETE",
+                    "INSERT",
+                    "REFERENCES",
+                    "SELECT",
+                    "TRIGGER",
+                    "TRUNCATE",
+                    "UPDATE"
+                ],
+                "authenticated": [
+                    "SELECT"
+                ]
+            },
+            "columns": [
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "phone",
+                    "type": "text",
+                    "default": null,
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "news_ok",
+                    "type": "boolean",
+                    "default": "false",
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "agreed_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "identity": null,
+                    "not_null": true,
+                    "generated": null
+                }
+            ],
+            "indexes": [
+                {
+                    "def": "CREATE UNIQUE INDEX edu_member_contacts_pkey ON public.edu_member_contacts USING btree (user_id)",
+                    "name": "edu_member_contacts_pkey"
+                }
+            ],
+            "policies": [
+                {
+                    "cmd": "SELECT",
+                    "name": "edu_member_contacts_own",
+                    "roles": [
+                        "authenticated"
+                    ],
+                    "using": "(user_id = ( SELECT auth.uid() AS uid))",
+                    "permissive": "PERMISSIVE",
+                    "with_check": null
+                }
+            ],
+            "triggers": null,
+            "rls_forced": false,
+            "constraints": [
+                {
+                    "def": "CHECK ((phone ~ '^01[016789][0-9]{7,8}$'::text))",
+                    "name": "edu_member_contacts_phone_check",
+                    "type": "c"
+                },
+                {
+                    "def": "PRIMARY KEY (user_id)",
+                    "name": "edu_member_contacts_pkey",
+                    "type": "p"
+                },
+                {
+                    "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+                    "name": "edu_member_contacts_user_id_fkey",
+                    "type": "f"
+                }
+            ],
+            "rls_enabled": true,
+            "column_grants": null
+        },
         "edu_material_history": {
             "owner": "postgres",
             "grants": {
@@ -4994,7 +5092,7 @@
             "security_definer": true
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_members(p_query text, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 100);\n  v_q     text := lower(nullif(btrim(coalesce(p_query, '')), ''));\n  v_rows  jsonb;\nbegin\n  perform public.edu_admin_require();\n  if v_q is not null and char_length(v_q) > 100 then raise exception using errcode = '22023', message = 'invalid_query'; end if;\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by u.created_at desc, u.id) ord, jsonb_build_object(\n      'user_id', u.id, 'email_masked', public.edu_mask_email(u.email), 'display_name', p.display_name,\n      'joined_at', u.created_at, 'last_sign_in_at', u.last_sign_in_at,\n      'status', case when u.banned_until is not null and u.banned_until > now() then 'suspended'\n                     when u.email_confirmed_at is null then 'unverified' else 'active' end,\n      'is_admin', exists (select 1 from public.edu_admins a where a.user_id = u.id),\n      'active_sessions', (select count(*) from auth.sessions s where s.user_id = u.id),\n      'exam_count', (select count(*) from public.edu_exams e where e.user_id = u.id),\n      'target_count', (select count(*) from public.edu_target_universities t where t.user_id = u.id)) r\n    from auth.users u left join public.edu_profiles p on p.user_id = u.id\n    where u.deleted_at is null and not coalesce(u.is_anonymous, false)\n      and (v_q is null or strpos(lower(coalesce(p.display_name, '')), v_q) > 0 or strpos(lower(coalesce(u.email, '')), v_q) > 0)\n    order by u.created_at desc, u.id\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_members(p_query text, p_limit integer, p_offset integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 100);\n  v_q     text := lower(nullif(btrim(coalesce(p_query, '')), ''));\n  v_rows  jsonb;\nbegin\n  perform public.edu_admin_require();\n  if v_q is not null and char_length(v_q) > 100 then raise exception using errcode = '22023', message = 'invalid_query'; end if;\n  select jsonb_agg(r order by ord) into v_rows from (\n    select row_number() over (order by u.created_at desc, u.id) ord, jsonb_build_object(\n      'user_id', u.id, 'email_masked', public.edu_mask_email(u.email), 'display_name', p.display_name,\n      'phone', c.phone, 'news_ok', coalesce(c.news_ok, false), 'pass', ra.pass,\n      'access', case when ra.status = 'approved' and ra.expires_on < (now() at time zone 'Asia/Seoul')::date then 'alumni' else ra.status end,\n      'joined_at', u.created_at, 'last_sign_in_at', u.last_sign_in_at,\n      'status', case when u.banned_until is not null and u.banned_until > now() then 'suspended'\n                     when u.email_confirmed_at is null then 'unverified' else 'active' end,\n      'is_admin', exists (select 1 from public.edu_admins a where a.user_id = u.id),\n      'active_sessions', (select count(*) from auth.sessions s where s.user_id = u.id),\n      'exam_count', (select count(*) from public.edu_exams e where e.user_id = u.id),\n      'target_count', (select count(*) from public.edu_target_universities t where t.user_id = u.id)) r\n    from auth.users u left join public.edu_profiles p on p.user_id = u.id\n      left join public.edu_member_contacts c on c.user_id = u.id\n      left join public.edu_result_access ra on ra.user_id = u.id\n    where u.deleted_at is null and not coalesce(u.is_anonymous, false)\n      and (v_q is null or strpos(lower(coalesce(p.display_name, '')), v_q) > 0 or strpos(lower(coalesce(u.email, '')), v_q) > 0\n        or (regexp_replace(v_q, '[^0-9]', '', 'g') ~ '^[0-9]{4,}$' and strpos(coalesce(c.phone, ''), regexp_replace(v_q, '[^0-9]', '', 'g')) > 0))\n    order by u.created_at desc, u.id\n    limit v_limit + 1 offset greatest(coalesce(p_offset, 0), 0)) x;\n  return public.edu_page(v_rows, v_limit);\nend;\n$function$\n",
             "name": "edu_admin_list_members",
             "config": [
                 "search_path=\"\""
@@ -5018,7 +5116,7 @@
             "security_definer": true
         },
         {
-            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_result_access()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_today date := (now() at time zone 'Asia/Seoul')::date;\nbegin\n  perform public.edu_admin_require();\n  return jsonb_build_object(\n    'members', coalesce((select jsonb_agg(jsonb_build_object('user_id', a.user_id, 'pass', a.pass,\n        'status', case when a.status = 'approved' and a.expires_on < v_today then 'alumni' else a.status end,\n        'expires_on', a.expires_on, 'returning', coalesce(a.status = 'requested' and a.expires_on < v_today, false), 'name', a.requester_name,\n        'note', a.contact_note, 'email', u.email, 'requested_at', a.requested_at, 'decided_at', a.decided_at)\n        order by case a.status when 'requested' then 0 when 'approved' then case when a.expires_on < v_today then 2 else 1 end else 3 end, a.requested_at desc)\n      from public.edu_result_access a left join auth.users u on u.id = a.user_id), '[]'::jsonb),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
+            "def": "CREATE OR REPLACE FUNCTION public.edu_admin_list_result_access()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_today date := (now() at time zone 'Asia/Seoul')::date;\nbegin\n  perform public.edu_admin_require();\n  return jsonb_build_object(\n    'members', coalesce((select jsonb_agg(jsonb_build_object('user_id', a.user_id, 'pass', a.pass,\n        'status', case when a.status = 'approved' and a.expires_on < v_today then 'alumni' else a.status end,\n        'expires_on', a.expires_on, 'returning', coalesce(a.status = 'requested' and a.expires_on < v_today, false), 'name', a.requester_name,\n        'note', a.contact_note, 'email', u.email, 'phone', c.phone, 'requested_at', a.requested_at, 'decided_at', a.decided_at)\n        order by case a.status when 'requested' then 0 when 'approved' then case when a.expires_on < v_today then 2 else 1 end else 3 end, a.requested_at desc)\n      from public.edu_result_access a left join auth.users u on u.id = a.user_id\n        left join public.edu_member_contacts c on c.user_id = a.user_id), '[]'::jsonb),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
             "name": "edu_admin_list_result_access",
             "config": [
                 "search_path=\"\""
@@ -5636,6 +5734,14 @@
         {
             "def": "CREATE OR REPLACE FUNCTION public.edu_result_access_state()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_uid uuid := auth.uid(); a public.edu_result_access%rowtype; v_alumni boolean;\nbegin\n  if v_uid is null then return jsonb_build_object('signed_in', false); end if;\n  select * into a from public.edu_result_access where user_id = v_uid;\n  v_alumni := coalesce(a.status = 'approved' and a.expires_on < (now() at time zone 'Asia/Seoul')::date, false);\n  return jsonb_build_object('signed_in', true,\n    'status', case when v_alumni then 'alumni' else coalesce(a.status, 'none') end,\n    'pass', case when a.status = 'approved' and not v_alumni then a.pass end,\n    'expires_on', case when a.status = 'approved' then a.expires_on end,\n    'open', public.edu_result_access_open(v_uid),\n    'windows', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'label', w.label, 'starts_on', w.starts_on, 'ends_on', w.ends_on) order by w.id)\n      from public.edu_result_windows w), '[]'::jsonb));\nend;\n$function$\n",
             "name": "edu_result_access_state",
+            "config": [
+                "search_path=\"\""
+            ],
+            "security_definer": true
+        },
+        {
+            "def": "CREATE OR REPLACE FUNCTION public.edu_save_my_contact(p_phone text, p_news_ok boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_uid uuid := auth.uid();\n  v_phone text := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');\nbegin\n  if v_uid is null then raise exception using errcode = '42501', message = 'login_required', hint = '로그인한 뒤 다시 시도해 주세요.'; end if;\n  if v_phone = '' then\n    delete from public.edu_member_contacts where user_id = v_uid;\n    return jsonb_build_object('phone', null, 'news_ok', false);\n  end if;\n  if v_phone !~ '^01[016789][0-9]{7,8}$' then\n    raise exception using errcode = '22023', message = 'invalid_phone', hint = '휴대전화 번호를 확인해 주세요. (예: 010-1234-5678)';\n  end if;\n  insert into public.edu_member_contacts(user_id, phone, news_ok) values (v_uid, v_phone, coalesce(p_news_ok, false))\n    on conflict (user_id) do update set phone = excluded.phone, news_ok = excluded.news_ok, updated_at = now();\n  return jsonb_build_object('phone', v_phone, 'news_ok', coalesce(p_news_ok, false));\nend;\n$function$\n",
+            "name": "edu_save_my_contact",
             "config": [
                 "search_path=\"\""
             ],

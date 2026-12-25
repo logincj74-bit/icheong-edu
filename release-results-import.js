@@ -1,6 +1,6 @@
 // 원장 전용: 원문 대조를 마친 입결 파일(JSON 배열)을 비공개 초안으로 넣는다.
 // 서버 함수 edu_admin_import_results 가 권한·중복·형식을 검사하고, 기존 자료는 덮어쓰지 않는다.
-import {node,resultBox,unavailable} from './release-data.js?v=cmp67';
+import {node,resultBox,unavailable} from './release-data.js?v=cmp68';
 
 export const CHUNK=200;
 export function parseResultsFile(text){
