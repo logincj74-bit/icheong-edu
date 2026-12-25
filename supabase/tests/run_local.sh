@@ -147,5 +147,8 @@ psql_q < "$here/purge_test.sql"
 echo "== 23. 입결 열람(유료 상담 회원·승인·상담 기간)"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/result_access_test.sql"
+echo "== 24. 회원 연락처(본인·원장만 열람, 탈퇴 시 삭제)"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/member_contacts_test.sql"
 dropdb "$db"
 echo "== 모든 테스트 통과"

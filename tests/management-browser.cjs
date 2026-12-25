@@ -16,7 +16,7 @@ window.db={auth:{async getUser(){return {data:{user}}}},storage:{from(bucket){re
  }
  if(name==='edu_admin_material_action'){const row=materials.find(x=>x.id===args.p_id);if(args.p_action==='purge'){materials=[];return {data:{status:'ok',files:row.attachments.map(x=>x.path)}};}row.state={publish:'published',unpublish:'draft',trash:'trashed',restore:'draft'}[args.p_action];row.version++;return {data:{status:'ok',record:{...row}}}}
  if(name==='edu_admin_material_history')return {data:{records:[{action:'create',created_at:'2026-12-14'}]}};
- if(name==='edu_admin_list_members')return {data:{records:[{user_id:'synthetic-member',display_name:'합성 회원',email_masked:'te***@ex***.invalid',status:'active',exam_count:0,target_count:0,active_sessions:1,is_admin:false}],has_more:false}};
+ if(name==='edu_admin_list_members')return {data:{records:[{user_id:'synthetic-member',display_name:'합성 회원',email_masked:'te***@ex***.invalid',phone:'01000001234',news_ok:true,access:'approved',pass:'susi',joined_at:'2026-12-11T11:14:06Z',status:'active',exam_count:0,target_count:0,active_sessions:1,is_admin:false}],has_more:false}};
  if(name==='edu_admin_member_action')return {data:{status:'ok',sessions_ended:1}};
  if(name==='edu_admin_stats')return {data:{generated_at:'2026-12-14',members:{total:0,new_7d:0},materials:{published:1,drafts:0},unavailable:['visitors','error_rate']}};
  if(name==='edu_admin_ingest_briefing')return {data:{status:window.ingestStatus||'created',request_id:args.p_request_id,attempts:1,replayed:!!window.replay}};

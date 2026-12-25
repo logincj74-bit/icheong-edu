@@ -131,7 +131,7 @@ export function createClient(url,key,options){
       onAuthStateChange(fn){callback=fn},
       async getUser(){return {data:{user}}},
       async getSession(){return {data:{session:user?{user,access_token:'synthetic'}:null}}},
-      async signUp(){window.signupRequested=true;return {data:{user:{id:'pending'}}}},
+      async signUp(args){window.signupRequested=true;window.signupArgs=args;return {data:{user:{id:'pending',identities:window.signupExisting?[]:[{id:'x'}]}}}},
       async resetPasswordForEmail(email){window.resetEmail=email;return {}},
       async signInWithPassword(){user={id:'a',email:'pilot@example.invalid'};return {}},
       async signOut(options){

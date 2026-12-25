@@ -2,7 +2,7 @@ import {nativePlatform,nativeClientOptions,authReturn,nativeMailHint} from './na
 import {setupNotices} from './notices.js?v=notices2';
 import {curriculumOf, curriculumLabel} from './curriculum.js?v=2028';
 import {setupAdmin} from './admin.js?v=sso1';
-import {setupScores} from './scores.js?v=cmp67';
+import {setupScores} from './scores.js?v=cmp68';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/+esm';
 const supabaseUrl='https://atgduegsperebglquevq.supabase.co';
 const publishableKey="sb_publishable_BVuacZ5YlxffqKvInerlbw_iAYWm9tC";
@@ -219,6 +219,7 @@ async function refresh(){
 }
 // 회원가입: '회원가입'을 누르면 비밀번호 확인 칸이 열리고, 두 비밀번호가 같을 때만 가입을 요청한다.
 let signupMode=false;
+const authText=e=>{const t=(e?.code||'')+' '+(e?.message||'');return /invalid_credentials|Invalid login/i.test(t)?'이메일 또는 비밀번호가 맞지 않아요. 비밀번호가 생각나지 않으면 "비밀번호 찾기"를 눌러 주세요.':/not_confirmed|not confirmed/i.test(t)?'이메일 인증이 아직 안 됐어요. 받은 편지함과 스팸함에서 확인 메일을 열어 주세요.':/rate_limit|rate limit|too many|security purposes/i.test(t)?'요청이 많아요. 잠시 후 다시 시도해 주세요.':/already registered|already_exists/i.test(t)?'이미 가입된 이메일이에요. "비밀번호 찾기"를 이용해 주세요.':/weak_password|Password should/i.test(t)?'더 안전한 비밀번호로 정해 주세요. 8자 이상이어야 해요.':e?.message||'잠시 후 다시 시도해 주세요.';};
 const signupGuide='비밀번호는 8자 이상이에요. 같은 비밀번호를 한 번 더 입력해 주세요.';
 function showSignupMatch(){
   const first=el('pw').value,second=el('signupPw2').value,same=first===second,note=el('signupMatch');
@@ -231,6 +232,8 @@ function setSignupMode(on){
   el('signupConfirm').hidden=!on;
   el('signupPw2').disabled=!on;
   el('signupPw2').value='';
+  for(const id of ['signupPhone','signupAgree','signupNews'])el(id).disabled=!on;
+  if(!on){el('signupPhone').value='';el('signupAgree').checked=el('signupNews').checked=false;}
   el('pw').autocomplete=on?'new-password':'current-password';
   el('loginSubmit').textContent=on?'가입하기':'로그인';
   el('signup').textContent=on?'로그인으로 돌아가기':'회원가입';
@@ -240,9 +243,11 @@ function setSignupMode(on){
 }
 el('pw').addEventListener('input',showSignupMatch);
 el('signupPw2').addEventListener('input',showSignupMatch);
-el('loginForm').onsubmit=e=>{e.preventDefault();if(signupMode)return requestSignup();return guarded(async()=>{const r=await db.auth.signInWithPassword({email:el('email').value,password:el('pw').value});msg(r.error?r.error.message:'로그인 완료');if(!r.error){el('pw').value='';window.EduDrafts?.saved(el('loginForm'));await refresh();}});};
+el('loginForm').onsubmit=e=>{e.preventDefault();if(signupMode)return requestSignup();return guarded(async()=>{const r=await db.auth.signInWithPassword({email:el('email').value,password:el('pw').value});msg(r.error?authText(r.error):'로그인 완료');if(!r.error){el('pw').value='';window.EduDrafts?.saved(el('loginForm'));await refresh();}});};
 el('signup').onclick=()=>{setSignupMode(!signupMode);if(signupMode)el(!el('email').value?'email':!el('pw').value?'pw':'signupPw2').focus();};
-const requestSignup=()=>guarded(async()=>{if(!el('loginForm').reportValidity())return;if(!showSignupMatch()){el('signupPw2').focus();return;}const r=await db.auth.signUp({email:el('email').value,password:el('pw').value,options:{emailRedirectTo:redirect}});msg(r.error?r.error.message:'가입 요청 완료. '+(native?nativeMailHint:'이메일 인증이 필요한 경우 확인 메일을 열어주세요.'));if(!r.error){el('pw').value='';setSignupMode(false);window.EduDrafts?.saved(el('loginForm'));await refresh();}});
+const requestSignup=()=>guarded(async()=>{if(!el('loginForm').reportValidity())return;if(!showSignupMatch()){el('signupPw2').focus();return;}const phone=el('signupPhone').value.replace(/[^0-9]/g,'');if(!/^01[016789][0-9]{7,8}$/.test(phone)){msg('휴대전화 번호를 확인해 주세요. (예: 010-1234-5678)');el('signupPhone').focus();return;}const r=await db.auth.signUp({email:el('email').value,password:el('pw').value,options:{emailRedirectTo:redirect,data:{signup_phone:phone,signup_news:el('signupNews').checked}}});
+// 이미 가입된 이메일이면 서버는 오류 없이 빈 계정을 돌려준다. 비밀번호는 바뀌지 않으므로 분명히 알린다.
+if(!r.error&&Array.isArray(r.data?.user?.identities)&&!r.data.user.identities.length){el('pw').value='';setSignupMode(false);msg('이미 가입된 이메일이에요. 새로 적은 비밀번호로 바뀌지 않았어요. 비밀번호가 생각나지 않으면 "비밀번호 찾기"를 눌러 주세요.');return;}msg(r.error?authText(r.error):'가입 요청 완료. '+(native?nativeMailHint:'이메일 인증이 필요한 경우 확인 메일을 열어주세요.'));if(!r.error){el('pw').value='';setSignupMode(false);window.EduDrafts?.saved(el('loginForm'));await refresh();}});
 // 자동 로그인(SSO)으로 들어온 원장: 이 기기 묶음(이청닷컴·Edu·Trip 관리자)만 함께 로그아웃. 학생·학부모 로그아웃은 그대로.
 el('logout').onclick=async()=>{const {data:{session}}=await db.auth.getSession();if(session&&window.IcheongSso&&localStorage.getItem('icheong-sso-edu')===session.user.id){localStorage.removeItem('icheong-sso-edu');const s=await window.IcheongSso.logoutDevice(db);msg(s.central==='failed'||s.trip==='failed'?'이 기기에서 로그아웃했어요. 일부 서비스의 로그아웃 확인이 끝나지 않았어요. 이청닷컴 계정 설정에서 다시 시도해 주세요.':'이 기기의 이청닷컴·이청 Edu·이청 Trip 관리자 로그인이 끝났어요.');await refresh();return;}const r=await db.auth.signOut(native?{scope:'local'}:undefined);msg(r.error?r.error.message:'로그아웃 완료');await refresh();};
 el('examForm').onsubmit=async event=>{
@@ -398,7 +403,7 @@ try{
   if(recovery)msg('새 비밀번호를 입력하세요.');
   else if(callbackFailed||recoveryRequested)msg('이메일 링크를 확인할 수 없습니다. 앱에서 새 링크를 요청하세요.');
   else if(el('status').textContent==='서버 연결 준비 중')msg('');
-  if(window.EduShell){const {setupReleaseContent}=await import('./release-content.js?v=cmp67');setupReleaseContent(db);}else await legacyBrief();
+  if(window.EduShell){const {setupReleaseContent}=await import('./release-content.js?v=cmp68');setupReleaseContent(db);}else await legacyBrief();
 }catch(e){msg('연결 오류: '+e.message);}
 
 if(native){
