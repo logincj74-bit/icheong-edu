@@ -1,4 +1,4 @@
-import {node,field,searchButton,resultBox,empty,source,safeSource,unavailable} from './release-data.js?v=cmp66';
+import {node,field,searchButton,resultBox,empty,source,safeSource,unavailable} from './release-data.js?v=cmp67';
 export const categories=[['admissions','입시'],['study','학습법'],['exam','시험 대비'],['mbti','MBTI'],['parent','학부모'],['etc','기타']];
 export function managementError(e){return unavailable(e)?'서버 적용 준비 중입니다. 운영 적용 후 다시 확인하세요.':e?.code==='42501'?'열람 또는 관리 권한이 없습니다. 로그인 상태를 확인하세요.':e?.code==='40001'?'다른 기기에서 먼저 수정했습니다. 입력을 유지했습니다. 최신 목록을 확인한 뒤 다시 편집하세요.':e?.message==='record_trashed'?'휴지통 자료를 먼저 복원하세요.':e?.message==='admin_target'?'원장 계정의 세션은 종료할 수 없습니다.':e?.code==='P0002'?'자료가 없거나 이미 처리되었습니다. 목록을 다시 조회하세요.':e?.hint||e?.message||'처리하지 못했습니다. 연결 상태를 확인하세요.';}
 export const filePath=(path,id)=>typeof path==='string'&&path.startsWith('materials/'+id+'/')&&/^materials\/[0-9a-f-]{36}\/[A-Za-z0-9_.-]+$/.test(path);

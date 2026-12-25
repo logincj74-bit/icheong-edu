@@ -190,6 +190,35 @@ export function calculateCompass(scores, rule) {
       const dropped = values.slice(group.weights.length);
       if (dropped.length) bonuses.push({ label: '반영 제외 영역', points: 0, note: dropped.map((x) => AREA_LABEL[x.area]).join(', ') + ' — 우수한 영역 선택 규칙' });
     }
+  } else if (rule.kind === 'standardSum') {
+    // 2027 수능 방식: 표준점수 × 가중점수 ÷ 배점(국어·수학 200, 탐구 100). 탐구는 백분위를 대학 변환표로 바꾼다.
+    const labels = { calculus: '미적분', geometry: '기하' };
+    if (rule.mathTypes && !rule.mathTypes.includes(s.math?.type)) reasons.push(`이 학과는 수학에서 ${rule.mathTypes.map((t) => labels[t]).join('이나 ')}를 봐야 지원할 수 있어요.`);
+    for (const area of ['korean', 'math']) {
+      const weight = rule.ratio[area] / 100;
+      if (!weight) continue;
+      const v = s[area]?.standard;
+      if (typeof v !== 'number' || !(v >= 0 && v <= 200)) { reasons.push(`${AREA_LABEL[area]} 표준점수(0~200)가 필요합니다.`); continue; }
+      components.push({ area, label: AREA_LABEL[area], input: `표준점수 ${v}`, converted: v, weight, points: (v * rule.full * weight) / 200 });
+    }
+    const list = Array.isArray(s.inquiry) ? s.inquiry : [];
+    const usable = list.filter((x) => x && rule.inquiryTypes.includes(x.type));
+    if (usable.length < rule.inquiryCount) {
+      reasons.push(rule.inquiryTypes.length === 1 ? `이 학과는 과학탐구 ${rule.inquiryCount}과목을 봐야 지원할 수 있어요.` : `사회탐구나 과학탐구 ${rule.inquiryCount}과목이 필요해요. (직업탐구는 반영하지 않아요)`);
+    } else if (usable.some((x) => rule.inquiryTable[x.type][x.percentile] == null)) {
+      reasons.push('탐구 백분위는 0~100 사이의 정수로 넣어 주세요.');
+    } else {
+      const used = usable.slice(0, rule.inquiryCount).map((x) => ({ ...x, value: rule.inquiryTable[x.type][x.percentile] * (rule.inquiryBonus?.[x.type] || 1) }));
+      const converted = used.reduce((sum, x) => sum + x.value, 0) / used.length;
+      const weight = rule.ratio.inquiry / 100;
+      const extra = (x) => (rule.inquiryBonus?.[x.type] ? ` (가산 ${roundHalfUp((rule.inquiryBonus[x.type] - 1) * 100, 1)}%)` : '');
+      components.push({ area: 'inquiry', label: '탐구', input: used.map((x) => `${x.name || x.type} 백분위 ${x.percentile}${extra(x)}`).join(' · '), converted, weight, points: (converted * rule.full * weight) / 100 });
+    }
+    for (const [area, label, table] of [['english', '영어', rule.englishGradeTable], ['history', '한국사', rule.historyGradeTable]]) {
+      const g = s[area]?.grade;
+      if (!isGrade(g)) reasons.push(`${label} 등급(1~9)이 필요합니다.`);
+      else bonuses.push({ label: `${label} ${g}등급 가산점`, points: table[g] * rule.gradeFactor });
+    }
   } else {
     reasons.push('지원하지 않는 규칙 형식입니다.');
   }
