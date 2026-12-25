@@ -111,6 +111,17 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.waitForFunction(()=>document.querySelectorAll('#admissionResults .school-item').length===1);
   await page.locator('.school-item').click();
   await page.waitForFunction(()=>document.querySelector('#admissionResults article h3')?.textContent.includes('가상05학과'));
+  // 학교·학과·전형을 함께, 줄임말로 써도 찾는다. 그 이름의 전형이 없으면 전형만 빼고 다시 볼 수 있다.
+  await page.locator('#admissionQuery').fill('가상가톨릭대 가상05학과 지균');await page.locator('#admissionQuery').press('Enter');
+  await page.waitForFunction(()=>document.querySelectorAll('#admissionResults article').length===1&&document.querySelector('#admissionResults article').textContent.includes('지역균형전형53'));
+  await page.locator('#admissionQuery').fill('가상05학과 지균');await page.locator('#admissionQuery').press('Enter');
+  await page.waitForFunction(()=>document.querySelectorAll('#admissionResults .school-item').length===1);
+  assert.match(await page.locator('.school-item').innerText(),/전형 1개/);await page.locator('.school-item').click();
+  await page.waitForFunction(()=>document.querySelector('#admissionResults article')?.textContent.includes('지역균형전형53'));
+  await page.locator('#admissionQuery').fill('가상가톨릭대 의대 지균');await page.locator('#admissionQuery').press('Enter');
+  await page.waitForFunction(()=>window.lastProgramFilter.track==='medical_md'&&window.lastProgramFilter.query==='지역균형');
+  await page.locator('.search-relax').waitFor();if(process.env.EDU_RELAX_SHOT)await page.screenshot({path:process.env.EDU_RELAX_SHOT});await page.locator('.search-relax').click();
+  await page.waitForFunction(()=>document.querySelector('#admissionResults article h3')?.textContent.includes('의예과'));
   await page.locator('#admissionQuery').fill('없는학과');await page.locator('#admissionQuery').press('Enter');
   await page.waitForFunction(()=>document.querySelector('#admissionResults .empty-state')?.textContent.includes('학교가 없어요'));
   await page.evaluate(()=>{window.bigUniversity=false;});

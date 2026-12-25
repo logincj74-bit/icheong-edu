@@ -1,5 +1,5 @@
-import { methodLines, minimumLines } from './program-card.js?v=cmp65';
-import { branchOf, exactUniversity, groupSchools, matchingUniversities, parseField, splitWords, unitTotal } from './school-search.js?v=cmp65';
+import { methodLines, minimumLines } from './program-card.js?v=cmp66';
+import { branchOf, exactUniversity, groupSchools, matchesAlso, matchingUniversities, parseField, splitProgram, splitWords, unitTotal } from './school-search.js?v=cmp66';
 export const $=id=>document.getElementById(id);
 export const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 export function safeSource(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}}
@@ -46,7 +46,7 @@ export function setupAdmissions(db,savers){
  const periods=node('div',undefined,'admission-periods');periods.setAttribute('role','group');periods.setAttribute('aria-label','모집 시기');
  for(const[v,t]of [['','전체'],['susi','수시'],['jeongsi','정시']]){const b=node('button',t);b.type='button';b.dataset.period=v;b.onclick=()=>{period.value=v;search();};periods.append(b);}
  const showPeriod=()=>{for(const b of periods.children)b.setAttribute('aria-pressed',String(b.dataset.period===period.value));};showPeriod();
- const uq=field(form,'admissionQuery','대학·학과·전형 검색','search');uq.maxLength=200;uq.placeholder='예: 의대, 경영, 전북대 의대';let uqDirty=false,autoUni=false;uq.oninput=()=>{uqDirty=true;};
+ const uq=field(form,'admissionQuery','대학·학과·전형 검색','search');uq.maxLength=200;uq.placeholder='예: 의대, 서울대 의대 지균';let uqDirty=false,autoUni=false;uq.oninput=()=>{uqDirty=true;};
  // exactUnit: 학과 고르기에서 고른 원문 이름. pickedBranch: 학교 목록에서 고른 캠퍼스(본교·분교). fromList: 학교 목록으로 돌아갈 수 있는지.
  let exactUnit='',pickedBranch=null,fromList=false,listAll=false;
  function splitQuery(){const w=splitWords(uq.value);university.value='';query.value=w.university;dept.value=w.field;uqDirty=false;exactUnit='';pickedBranch=null;fromList=false;listAll=false;}
@@ -96,12 +96,16 @@ export function setupAdmissions(db,savers){
  function unitTotals(uid,y){const key=uid+'|'+y;if(!totalCache.has(key)){const job=Promise.resolve(db.rpc('edu_public_unit_totals',{p_year:y,p_university_id:uid})).then(r=>{if(r.error||!Array.isArray(r.data?.records))throw Error('totals');return r.data.records;}).catch(()=>{totalCache.delete(key);return [];});totalCache.set(key,job);}return totalCache.get(key);}
  // 학교 목록에서 고른 캠퍼스의 전형만 20개씩 보여 준다.
  let branchRows=null;
- async function branchPage(filter,from){if(!from||!branchRows)branchRows=(await fetchAll(filter)).filter(x=>branchOf(x.university,x.campus)===pickedBranch);return {data:{records:branchRows.slice(from,from+20),has_more:branchRows.length>from+20}};}
+ // 조건이 둘 이상이면('경영 지균') 서버에서 한 조건으로 받아 나머지는 여기서 고른다. 이름이 여럿인 전형('기균')은 이름마다 찾아 합친다.
+ async function wordRows(filter,also){const lists=!filter.query&&also.length?await Promise.all(also[0].map(w=>fetchAll({...filter,query:w}))):[await fetchAll(filter)];
+  const seen=new Set();return lists.flat().filter(x=>!seen.has(x.id)&&seen.add(x.id)&&matchesAlso(x,also)&&!(filter.track&&/제외/.test(x.unit||'')));}
+ async function branchPage(filter,from,also=[]){if(!from||!branchRows)branchRows=(await wordRows(filter,also)).filter(x=>pickedBranch===null||branchOf(x.university,x.campus)===pickedBranch);return {data:{records:branchRows.slice(from,from+20),has_more:branchRows.length>from+20}};}
  const backBox=node('div',undefined,'school-back-box');backBox.hidden=true;output.before(backBox);
  // 분야만 찾으면 해당하는 학교를 가나다순으로 보여 주고, 학교를 누르면 그 학교의 그 분야로 간다.
- async function schoolList(filter,records,name,current){
-  let r=await db.rpc('edu_public_find_schools',{p_filter:filter});if(unavailable(r.error))return false;if(r.error)throw r.error;
-  if(!r.data?.records?.length&&/\s/.test(filter.query||'')){r=await db.rpc('edu_public_find_schools',{p_filter:{...filter,query:filter.query.replace(/\s+/g,'')}});if(r.error)throw r.error;if(r.data?.records?.length)dept.value=dept.value.replace(/\s+/g,'');}
+ async function schoolList(filter,records,name,current,also=[]){
+  let r;if(also.length){const found=new Map();for(const x of (await wordRows(filter,also)).filter(x=>!/제외/.test(x.unit||''))){const k=x.university_id+'|'+(x.campus||''),u=records.find(v=>v.id===x.university_id),g=found.get(k)||{university_id:x.university_id,university:x.university,region:u?.region||'',campus:x.campus,programs:0,units:[]};g.programs++;if(!g.units.includes(x.unit))g.units.push(x.unit);found.set(k,g);}r={data:{records:[...found.values()]}};}
+  else r=await db.rpc('edu_public_find_schools',{p_filter:filter});if(unavailable(r.error))return false;if(r.error)throw r.error;
+  if(!also.length&&!r.data?.records?.length&&/\s/.test(filter.query||'')){r=await db.rpc('edu_public_find_schools',{p_filter:{...filter,query:filter.query.replace(/\s+/g,'')}});if(r.error)throw r.error;if(r.data?.records?.length)dept.value=dept.value.replace(/\s+/g,'');}
   if(current!==token)return true;
   const ids=new Set(records.map(u=>u.id)),schools=groupSchools((r.data?.records||[]).filter(x=>ids.has(x.university_id))).filter(g=>!region.value||(g.branch?g.region===region.value:inRegion({name:g.name,region:g.region},region.value)));
   more.hidden=true;output.replaceChildren();if(!schools.length){empty(output,'찾는 학과나 전형이 있는 학교가 없어요. 다른 말로 찾아 보세요. 예: 의대, 경영, 전북대 의대');return true;}
@@ -130,16 +134,16 @@ export function setupAdmissions(db,savers){
     if(!append&&!university.value&&!query.value.trim()&&!dept.value.trim()&&!period.value&&!type.value){guide(list.records.filter(u=>inRegion(u,region.value)));more.hidden=true;return;}}
    let r;if(legacy){if(region.value||period.value||type.value||dept.value){empty(output,'상세 입시 검색은 서버 적용 준비 중입니다. 대학명·학년도로 기존 공식 출처를 확인할 수 있습니다.');more.hidden=true;return;}r=await db.from('edu_admission_sources').select('id,university,admission_year,title,source_url,announced_on,verified_at').eq('published',true).eq('admission_year',Number(year.value)).order('announced_on',{ascending:false}).range(offset,offset+19);}
    else{const filter={admission_year:Number(year.value)};
-    if(university.value)filter.university_id=university.value;if(period.value)filter.round=period.value;if(type.value)filter.program_type=type.value;const typed=dept.value.trim(),want=typed&&typed===exactUnit?{track:null,text:typed}:parseField(typed),text=want.text;if(want.track)filter.track=want.track;if(text)filter.query=text;
+    if(university.value)filter.university_id=university.value;if(period.value)filter.round=period.value;if(type.value)filter.program_type=type.value;const typed=dept.value.trim(),want=typed&&typed===exactUnit?{track:null,text:typed}:parseField(typed),text=want.text;const also=want.also||[];if(want.track)filter.track=want.track;if(want.type&&!type.value)filter.program_type=want.type;if(text)filter.query=text;
     if(!append){
      unitPicker(university.value&&!typed?{admission_year:filter.admission_year,university_id:filter.university_id}:null,current);
      // 학교를 정하지 않았으면 전형을 늘어놓지 않고 해당하는 학교부터 보여 준다.
-     if(!university.value&&!listAll&&await schoolList(filter,list.records,query.value.trim(),current))return;
+     if(!university.value&&!listAll&&await schoolList(filter,list.records,query.value.trim(),current,also))return;
      if(current!==token)return;
      if(!university.value&&query.value.trim()&&!filter.query)filter.query=query.value.trim();
      if(fromList){const b=node('button','← 학교 목록으로','alt school-back');b.type='button';b.onclick=()=>{university.value='';query.value='';autoUni=false;pickedBranch=null;fromList=false;exactUnit='';search();};backBox.replaceChildren(b);backBox.hidden=false;}
     }
-    r=pickedBranch!==null&&university.value?await branchPage(filter,offset):await db.rpc('edu_public_list_programs',{p_filter:filter,p_limit:20,p_offset:offset});
+    r=also.length||pickedBranch!==null&&university.value?await branchPage(filter,offset,also):await db.rpc('edu_public_list_programs',{p_filter:filter,p_limit:20,p_offset:offset});
     // '의예과·간호학과 제외 …'는 그 계열을 뽑는 모집이 아니다.
     if(filter.track&&Array.isArray(r.data?.records))r={data:{...r.data,records:r.data.records.filter(x=>!/제외/.test(x.unit||''))}};}
    if(current!==token)return;if(r.error)throw r.error;const records=legacy?r.data:r.data?.records;if(!Array.isArray(records))throw Error('response');if(!append)output.replaceChildren();
@@ -189,7 +193,10 @@ export function setupAdmissions(db,savers){
      }
      (legacy?article:details).append(actions,note);}if(!legacy)article.append(details);output.append(article);
    }
-   if(!output.children.length)empty(output,'공개된 입시자료가 없습니다. 미확인 수치와 일정은 추정하지 않습니다.');tools.hidden=!output.querySelector('article');offset+=20;more.hidden=legacy?records.length<20:!r.data.has_more;
+   if(!output.children.length){const words=legacy?null:splitProgram(dept.value);
+    // 그 이름의 전형이 없는 대학도 있다. 전형 이름만 빼고 바로 다시 볼 수 있게 한다.
+    if(words?.names&&university.value){empty(output,`이 조건에 맞는 전형이 없어요. 대학마다 전형 이름이 달라요.`);const b=node('button',`"${words.names}" 빼고 보기`,'alt search-relax');b.type='button';b.onclick=()=>{dept.value=words.rest;uqDirty=false;search();};output.append(b);}
+    else empty(output,'공개된 입시자료가 없습니다. 미확인 수치와 일정은 추정하지 않습니다.');}tools.hidden=!output.querySelector('article');offset+=20;more.hidden=legacy?records.length<20:!r.data.has_more;
    const shown=output.querySelectorAll('article').length;count.hidden=!shown;count.textContent=shown?`검색 결과 ${shown.toLocaleString('ko-KR')}건${more.hidden?'':' 표시 · 아래 더보기로 이어서 볼 수 있어요'}`:'';
   }catch{if(current===token)empty(output,'자료를 불러오지 못했습니다. 연결 상태를 확인하고 다시 검색해 주세요.');}finally{if(current===token)more.disabled=false;}
  }
@@ -299,7 +306,7 @@ export function setupAdmissions(db,savers){
 
  // 결과는 대학 상세 하나에 한 번만 불러온다(학과 카드·입결 표 공용).
  const resCache=new Map();
- function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp65');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
+ function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp66');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
  // 충원율: 앱이 화면에서 계산(DB에는 넣지 않음). 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원).
  // 대학이 '충원합격 순위·후보 순위'로 발표한 경우 순위를 인원으로 본 근사값(≈).
  const FILL_NOTE='충원율 = 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원), 앱이 계산한 값이에요. ≈ 표시는 대학이 충원을 순위로 발표해 순위를 인원으로 본 근사값이에요.';

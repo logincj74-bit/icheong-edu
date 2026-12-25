@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exactUniversity, groupSchools, matchingUniversities, parseField, splitWords, unitTotal } from '../school-search.js';
+import { exactUniversity, groupSchools, matchesAlso, matchingUniversities, parseField, splitProgram, splitWords, unitTotal } from '../school-search.js';
 
 const U = ['가톨릭관동대학교', '가톨릭대학교', '대구가톨릭대학교', '전북대학교', '서울대학교', '서울교육대학교', '이화여자대학교', '연세대학교', '한국외국어대학교', '전주기전대학', '동국대학교', '동국대학교(WISE)'].map((name) => ({ name }));
-const read = (q) => { const w = splitWords(q); return [w.university ? exactUniversity(U, w.university)?.name || null : '', parseField(w.field)]; };
+const brief = ({ track, type, text, also }) => ({ track, text, ...(type && { type }), ...(also.length && { also }) });
+const read = (q) => { const w = splitWords(q); return [w.university ? exactUniversity(U, w.university)?.name || null : '', brief(parseField(w.field))]; };
 
 test('대학과 분야를 함께 써도, 붙여 써도, 줄여 불러도 나눈다', () => {
   const md = { track: 'medical_md', text: '' }, none = { track: null, text: '' };
@@ -26,7 +27,7 @@ test('분야만 써도 찾는다', () => {
   for (const q of ['경영', '경영학과', '경영대']) assert.deepEqual(read(q), ['', { track: null, text: '경영' }], q);
   assert.deepEqual(read('기계공학과'), ['', { track: null, text: '기계공학' }]);
   assert.deepEqual(read('의대 지역인재'), ['', { track: 'medical_md', text: '지역인재' }]);
-  assert.deepEqual(read('경영학과 지역균형'), ['', { track: null, text: '경영학과 지역균형' }]);
+  assert.deepEqual(read('경영학과 지역균형'), ['', { track: null, text: '경영', also: [['지역균형']] }]);
   assert.deepEqual(matchingUniversities(U, '현대'), []);
 });
 test('본교와 따로 뽑는 캠퍼스는 나누고 나머지는 한 학교로 묶는다', () => {
@@ -44,4 +45,19 @@ test('학과 전체 모집인원은 캠퍼스를 나눠 더하고 정원 외는 
   assert.equal(unitTotal(R, '연세대학교', null, '의예과 제외 전체 모집단위'), null);
   assert.equal(unitTotal(R, '연세대학교', null, '빈학과'), null);
   assert.equal(unitTotal([], '연세대학교', null, '의예과'), null);
+});
+test('학교·학과·전형을 줄임말로 함께 써도 찾는다', () => {
+  const eq = { also: [['기회균형', '고른기회', '기회균등']] }, md = { track: 'medical_md', text: '지역균형' };
+  for (const q of ['서울대 의대 지균', '서울대의대지균', '서울대 의대 지역균형전형', '의대 지균 서울대', '지균 의대 서울대', '서울대 의대지균']) assert.deepEqual(read(q), ['서울대학교', md], q);
+  assert.deepEqual(read('의대지균'), ['', md]);
+  assert.deepEqual(read('전북대 의대 지역인재'), ['전북대학교', { track: 'medical_md', text: '지역인재' }]);
+  assert.deepEqual(read('전북대 의대 지역인재 교과'), ['전북대학교', { track: 'medical_md', text: '지역인재', type: 'school_record' }]);
+  assert.deepEqual(read('연대 의대 논술'), ['연세대학교', { track: 'medical_md', text: '', type: 'essay' }]);
+  assert.deepEqual(read('전북대 간호 지역인재 학종'), ['전북대학교', { track: null, text: '간호', type: 'comprehensive', also: [['지역인재']] }]);
+  assert.deepEqual(read('서울대 의대 기균'), ['서울대학교', { track: 'medical_md', text: '', ...eq }]);
+  assert.deepEqual(read('경영지균'), ['', { track: null, text: '경영', also: [['지역균형']] }]);
+  for (const q of ['국어교육과', '사회교과교육과', '일반대학원', '스포츠종합']) assert.equal(parseField(q).also.length + (parseField(q).type ? 1 : 0), 0, q);
+  assert.deepEqual(splitProgram('의대 지균'), { names: '지균', rest: '의대' });
+  assert(matchesAlso({ unit: '경영학과', program_name: '고른기회전형' }, eq.also));
+  assert(!matchesAlso({ unit: '경영학과', program_name: '일반전형' }, eq.also));
 });
