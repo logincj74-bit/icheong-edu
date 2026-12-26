@@ -178,7 +178,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert.ok((await page.locator('#admissionDetail h3').innerText()).includes('가상'));
   assert.ok(await page.locator('#admissionDetail .compare-item').count()>=1);
   await page.waitForFunction(()=>/유료 상담|원장 화면/.test(document.querySelector('#admissionDetail').innerText));
-  if(!(await page.locator('#admissionDetail .result-table').count())){
+  if(!(await page.locator('#admissionDetail .result-card').count())){
     assert.ok((await page.locator('#admissionDetail').innerText()).includes('상담 기간'));
     if(await page.locator('#admissionDetail .access-form').count()){
       await page.locator('#admissionDetail .access-form input').first().fill('가상 학생');

@@ -1,15 +1,15 @@
-import {setupMaterials} from './release-materials.js?v=cmp78';
-import {setupCalendar} from './release-calendar.js?v=cmp78';
+import {setupMaterials} from './release-materials.js?v=cmp79';
+import {setupCalendar} from './release-calendar.js?v=cmp79';
 import {setupHome} from './release-home.js?v=home42';
-import {$,node,field,resultBox,empty,setupAdmissions,setupCoaching} from './release-data.js?v=cmp78';
-import {setupBriefings} from './release-briefings.js?v=cmp78';
-export {safeSource} from './release-data.js?v=cmp78';
+import {$,node,field,resultBox,empty,setupAdmissions,setupCoaching} from './release-data.js?v=cmp79';
+import {setupBriefings} from './release-briefings.js?v=cmp79';
+export {safeSource} from './release-data.js?v=cmp79';
 export function setupReleaseContent(db){
   document.querySelectorAll('.initial-content-state').forEach(e=>e.remove());
   let user=null,epoch=0;const loaded=new Set();
   const homeToday=setupHome(db);
-  import('./release-profile.js?v=cmp78').then(({setupProfile})=>setupProfile(db)).catch(()=>{});
-  import('./release-contact.js?v=cmp78').then(({setupContact})=>setupContact(db)).catch(()=>{});
+  import('./release-profile.js?v=cmp79').then(({setupProfile})=>setupProfile(db)).catch(()=>{});
+  import('./release-contact.js?v=cmp79').then(({setupContact})=>setupContact(db)).catch(()=>{});
   const {query,year,search}=setupAdmissions(db,{favorite:saveFavorite,department:saveDepartment,goal:(...a)=>saveGoal(...a)});
   const goals=$('universities');goals.append(node('p','관심 대학과 학과·희망 전형·지원 계획을 계정에 저장할 수 있습니다. 입시정보 검색 결과에서 \'대학 저장\'·\'전형 저장\'·\'학과 저장\'을 누르면 여기에 모입니다. 합격 확률은 제공하지 않습니다.'));
   const favForm=node('form');favForm.id='favoriteForm';const uni=field(favForm,'favoriteUniversity','관심 대학명');uni.required=true;uni.maxLength=100;
@@ -36,13 +36,13 @@ const scoreLink=node('a','현재 성적과 과목별 목표 비교 →');scoreLi
   document.addEventListener('edu:screen',e=>{if(loaded.has(e.detail))return;loaded.add(e.detail);if(e.detail==='admissions')search();if(e.detail==='universities')loadFavorites();if(e.detail==='coaching')coaching.load();if(e.detail==='briefings')loadBriefings();});
   function setUser(next){if(next?.id===user?.id)return;user=next;homeToday.setUser(next);loadBriefings.setUser?.(next);++epoch;++favoriteToken;favoriteStatus.textContent='';favForm.reset();window.EduDrafts?.saved(favForm);loadFavorites();coaching.clear();loaded.delete('coaching');if(location.hash==='#coaching')coaching.load();}
   let authSequence=0;document.addEventListener('edu:auth',e=>{++authSequence;setUser(e.detail);});const initialAuth=authSequence;
-  import('./release-compass.js?v=compass40').then(({setupCompass})=>setupCompass(db,$('compass'),$('adminPanel'))).catch(()=>{});
-  import('./release-management.js?v=cmp78').then(({setupManagement})=>setupManagement(db,$('adminPanel'))).catch(()=>{});
-  import('./release-admin.js?v=cmp78').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
-  import('./release-access.js?v=cmp78').then(({setupAccessAdmin})=>setupAccessAdmin(db,$('adminPanel'))).catch(()=>{});
-  import('./release-members.js?v=cmp78').then(({setupMembersAdmin})=>setupMembersAdmin(db,$('adminPanel'))).catch(()=>{});
-  import('./release-univ-admin.js?v=cmp78').then(({setupUniversityChangesAdmin})=>setupUniversityChangesAdmin(db,$('adminPanel'))).catch(()=>{});
-  import('./release-plans.js?v=cmp78').then(({setupPlans})=>{setupPlans(db,goals);return import('./release-goals.js?v=cmp78');}).then(({setupGoals})=>setupGoals(db,goals)).catch(()=>{});
+  import('./release-compass.js?v=compass41').then(({setupCompass})=>setupCompass(db,$('compass'),$('adminPanel'))).catch(()=>{});
+  import('./release-management.js?v=cmp79').then(({setupManagement})=>setupManagement(db,$('adminPanel'))).catch(()=>{});
+  import('./release-admin.js?v=cmp79').then(({setupReleaseAdmin})=>setupReleaseAdmin(db,$('adminPanel'))).catch(()=>{});
+  import('./release-access.js?v=cmp79').then(({setupAccessAdmin})=>setupAccessAdmin(db,$('adminPanel'))).catch(()=>{});
+  import('./release-members.js?v=cmp79').then(({setupMembersAdmin})=>setupMembersAdmin(db,$('adminPanel'))).catch(()=>{});
+  import('./release-univ-admin.js?v=cmp79').then(({setupUniversityChangesAdmin})=>setupUniversityChangesAdmin(db,$('adminPanel'))).catch(()=>{});
+  import('./release-plans.js?v=cmp79').then(({setupPlans})=>{setupPlans(db,goals);return import('./release-goals.js?v=cmp79');}).then(({setupGoals})=>setupGoals(db,goals)).catch(()=>{});
   document.addEventListener('edu:favorites-changed',()=>loadFavorites());
   db.auth.getUser().then(r=>{if(initialAuth===authSequence)setUser(r.data?.user||null);}).catch(()=>{});
   loadFavorites();window.EduShell.refresh();
