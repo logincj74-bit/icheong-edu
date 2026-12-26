@@ -94,5 +94,5 @@ test('모집인원 합계가 요강과 같고 모든 학과에 규칙이 있다'
   assert.equal(sum('상명대학교', (x) => x.track === 'cPractical'), 130);
   assert.equal(sum('상명대학교', (x) => cheonan(x) && x.group === '나' && x.track !== 'cPractical'), 354);
   for (const u of ['서울대학교', '상명대학교']) for (const x of COMPASS_UNITS_2027[u]) assert.ok(COMPASS_RULES_2027.some((r) => r.university === u && r.track === x.track), `${u} ${x.unit}`);
-  assert.equal(Object.keys(COMPASS_UNITS_2027).length, 41);
+  assert.equal(Object.keys(COMPASS_UNITS_2027).length, 43);
 });

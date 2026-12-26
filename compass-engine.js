@@ -277,7 +277,8 @@ export function calculateCompass(scores, rule) {
       const input = [needS && `표준점수 ${x.standard}${metric === 'ratio' ? `/${x.maxStandard}` : ''}`, needP && `백분위 ${x.percentile}`].filter(Boolean).join('·');
       return { input, value: metric === 'percentile' ? x.percentile : metric === 'mix' ? 0.5 * (x.standard + x.percentile) : x.standard, max: x.maxStandard };
     };
-    const finish = (area, spec, input, value, max) => ({
+    // areaCap: 가산점을 더한 영역 점수가 이 값을 넘으면 이 값으로 본다.
+    const finish = (area, spec, input, full, max, value = rule.areaCap ? Math.min(full, rule.areaCap) : full) => ({
       area, label: AREA_LABEL[area], input, converted: value, weight: spec.share,
       points: spec.metric === 'ratio' ? spec.base + (value / max) * spec.real : value * spec.factor,
     });

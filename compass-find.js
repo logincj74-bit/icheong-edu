@@ -1,22 +1,27 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass41';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass41';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass41';
+import { calculateCompass } from './compass-engine.js?v=compass42';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass42';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass42';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass42';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
   전북: ['전북대학교', '원광대학교', '전주대학교', '국립군산대학교', '우석대학교'],
   '광주·전남': ['전남대학교', '조선대학교'],
-  충청: ['충남대학교', '충북대학교', '한국기술교육대학교', '고려대학교 세종캠퍼스'],
+  충청: ['충남대학교', '충북대학교', '한국기술교육대학교', '고려대학교 세종캠퍼스', '건국대학교 글로컬캠퍼스'],
   '경기·인천': ['가천대학교', '경기대학교', '가톨릭대학교', '아주대학교', '단국대학교'],
   강원: ['강원대학교', '연세대학교 미래캠퍼스'],
   경상: ['경상국립대학교', '부산대학교', '경북대학교'],
   제주: ['제주대학교'],
 };
-// 작년 결과가 환산점수뿐인 대학. 만점과 기본점수가 올해와 같은 곳만 넣고, 계산 방식이 같은지는 미확인으로 표시한다.
-const RAW_SCORE = ['전북대학교', '원광대학교', '국립군산대학교', '충남대학교', '충북대학교', '전남대학교', '전주대학교', '가천대학교'];
+// 작년 결과가 환산점수뿐인 대학 가운데 2026·2027 모집요강을 나란히 읽어 계산 방식이 같음을 확인한 곳.
+const SAME_METHOD = ['전북대학교', '원광대학교', '국립군산대학교', '충남대학교', '충북대학교', '전남대학교', '가천대학교', '건국대학교', '건국대학교 글로컬캠퍼스', '세종대학교', '서강대학교'];
+// 같은 대학이라도 방식이 바뀐 학과: 충남대 식품영양학과는 2027에 과탐 10% 가산이 새로 생겼다.
+const METHOD_CHANGED = { 충남대학교: /식품영양/ };
+// 전주대는 '최종등록자 수능 백분위'를 어떻게 셈했는지 밝히지 않아 미확인으로 둔다.
+const RAW_SCORE = [...SAME_METHOD, '전주대학교'];
 // 과목별 컷을 올해 방식으로 다시 계산하면 발표한 환산점수가 거의 그대로 나온 대학. 크게 어긋나는 학과만 미확인으로 돌린다.
 const SAME_SCALE = ['상명대학교', '경기대학교', '강원대학교', '성신여자대학교', '제주대학교', '경북대학교', '단국대학교', '동덕여자대학교', '명지대학교', '한국기술교육대학교'];
 const SPECIAL = /농\s*[·.]?\s*어촌|기초생활|기회|특성화|저소득|재직|장애|배려|보훈|한마음|이웃|정원\s*외|서해|만학|지역|고른|국가|단원고|성신특별|실기/;
@@ -124,7 +129,7 @@ function plainAverage(scores) {
   return (scores.korean.percentile + scores.math.percentile + (scores.inquiry[0].percentile + scores.inquiry[1].percentile) / 2) / 3;
 }
 
-// how: area 과목별 백분위 / average 평균 백분위 / score 환산점수(작년 계산 방식 미확인) / changed 작년과 계산 방식이 달라 보임
+// how: area 과목별 백분위 / average 평균 백분위 / same 환산점수(작년과 같은 방식) / old 작년 방식으로 다시 계산 / score 환산점수(방식 미확인) / changed 작년과 계산 방식이 달라 보임
 // nextYear: 2028 통합형 수능. 작년 사탐·과탐 컷은 두 과목 평균으로 견주고, 산식이 바뀌었으므로 발표 점수와는 맞춰 보지 않는다.
 export function compareUnit(scores, rule, calculation, row, nextYear = false) {
   if (!row || calculation?.status !== 'ok') return null;
@@ -144,7 +149,14 @@ export function compareUnit(scores, rule, calculation, row, nextYear = false) {
       if (!Number.isFinite(calculation.weightedPercentile)) return null;
       return { how: 'score', diff: round1(calculation.weightedPercentile - cut), mine: calculation.weightedPercentile, cut };
     }
-    return { how: 'score', diff: round1((calculation.rawTotal - cut) / slope), mine: calculation.total, cut };
+    // 방식이 바뀐 대학은 내 점수를 작년 방식으로 계산해 작년 합격선과 견준다.
+    const past = LAST_YEAR_RULES[rule.university]?.[rule.track];
+    const mine = past ? calculateCompass(scores, past) : calculation;
+    const each = past && mine.status === 'ok' ? perPercentile(scores, past, mine.rawTotal) : slope;
+    if (mine.status !== 'ok' || !each) return null;
+    // 가산점 일부를 넣지 못한 계산(partial)은 같은 방식이어도 참고만 한다.
+    const same = SAME_METHOD.includes(rule.university) && !METHOD_CHANGED[rule.university]?.test(row.unit) && !mine.partial;
+    return { how: past ? 'old' : same ? 'same' : 'score', diff: round1((mine.rawTotal - cut) / each), mine: mine.total, cut };
   }
   return averageGap(scores, row);
 }
@@ -206,6 +218,7 @@ export function findPlacesNext(scores, next, now, rows) {
           let used = scores; let calculation = calculateCompass(used, old);
           if (calculation.status !== 'ok') { used = asNow; calculation = calculateCompass(used, old); }
           if (calculation.status === 'ok') compared = compareUnit(used, old, calculation, row);
+          if (['same', 'old'].includes(compared?.how)) compared.how = 'score'; // 통합형 수능 점수라 같은 방식이어도 참고만
           else reason = calculation.reasons.join(' ');
         }
       }

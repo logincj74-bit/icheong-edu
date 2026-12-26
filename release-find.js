@@ -1,9 +1,9 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass41';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass41';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass41';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass41';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass41';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass42';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass42';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass42';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass42';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass42';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -96,8 +96,8 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail 
     subjectHead.hidden = next;
     form.classList.toggle('find-next', next);
     first.textContent = next ? '통합사회' : '탐구 1'; second.textContent = next ? '통합과학' : '탐구 2';
-    extraTitle.textContent = next ? '충북대도 찾기 (선택)' : '충북대·전남대·경상국립대도 찾기 (선택)';
-    extraNote.textContent = `${next ? '충북대는' : '이 세 대학은'} 과목별 전국 최고 표준점수를 써요. 네 칸을 모두 넣으면 함께 찾아요.`;
+    extraTitle.textContent = next ? '충북대도 찾기 (선택)' : '충북대·전남대·경상국립대와 건국대 글로컬 의예과도 찾기 (선택)';
+    extraNote.textContent = `${next ? '충북대는' : '이 대학들은'} 과목별 전국 최고 표준점수를 써요. 네 칸을 모두 넣으면 함께 찾아요.`;
   }
   year.addEventListener('change', showYear);
   const blank = readFields(view);
@@ -147,6 +147,8 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail 
     const words = el('span');
     words.append(el('strong', `${short(item.university)} ${item.unit}`), el('small', [`${item.group}군`, item.quota && `${item.quota}명`, item.region].filter(Boolean).join(' · ')));
     if (item.how === 'score') words.append(el('small', `참고만 · 내 ${Math.round(item.mine * 100) / 100} / 작년 ${item.cut}`, 'find-unsure'));
+    if (item.how === 'same') words.append(el('small', `내 ${Math.round(item.mine * 100) / 100} / 작년 ${item.cut} · 작년과 같은 계산 방식`, 'find-same'));
+    if (item.how === 'old') words.append(el('small', `내 ${Math.round(item.mine * 100) / 100} / 작년 ${item.cut} · 작년 방식으로 계산`, 'find-same'));
     if (item.how === 'changed') words.append(el('small', '참고만 · 작년과 계산 방식이 다를 수 있음', 'find-unsure'));
     if (item.kind === '평균') words.append(el('small', '작년 합격자 평균과 비교', 'find-unsure'));
     open.append(words, el('b', signed(item.diff)));
@@ -193,7 +195,7 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail 
     out.replaceChildren(el('h3', `${y}학년도 내 점수로 갈 만한 대학`), el('p', entered(scores), 'source-note'),
       ...(next ? [el('p', '2028학년도부터 수능이 통합형으로 바뀌어 작년 합격선과 바로 견줄 수 없어요. 모든 결과를 참고만 하세요.', 'compass-warn')] : []),
       el('p', '숫자는 작년 합격선(최종등록자 70% 컷)과의 차이를 백분위로 바꾼 어림값이에요. +면 내가 높아요. 누르면 자세한 점수가 나와요. 모집인원은 수시 이월 전이라 늘어날 수 있어요.', 'source-note'),
-      el('p', next ? "'참고만'은 대학이 자기 기준 점수만 공개해서, 내 점수를 그 기준에 가깝게 계산해 견준 학과예요." : "'참고만'은 대학이 작년 환산점수만 공개했거나 작년 계산 방식이 올해와 같은지 확인하지 못한 학과예요.", 'source-note'), bar, sections);
+      el('p', next ? "'참고만'은 대학이 자기 기준 점수만 공개해서, 내 점수를 그 기준에 가깝게 계산해 견준 학과예요." : "'작년과 같은 계산 방식'은 두 해 모집요강을 대조해 확인한 학과예요. 표준점수는 해마다 시험 난이도에 따라 조금 달라질 수 있어요. '참고만'은 작년 계산 방식이 다르거나 확인하지 못한 학과예요.", 'source-note'), bar, sections);
     draw();
     const noData = found.noData.filter(inRegion); const held = found.held.filter(inRegion);
     const top = held.filter((x) => /전국 최고/.test(x.reason));
