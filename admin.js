@@ -232,7 +232,7 @@ export function setupAdmin(db, el, refreshRecords) {
         window.IcheongOneId.mountAccount(el('oneIdAccount'), {
           central: db, service: 'edu', redirectTo: location.origin + location.pathname,
           onLogout: async () => el('logout')?.click(),
-          onLogoutAll: async () => { localStorage.removeItem('icheong-sso-edu'); await window.IcheongSso?.logoutAll(db); location.reload(); },
+          onLogoutAll: async () => { localStorage.removeItem('icheong-sso-edu'); for (const k of Object.keys(localStorage)) if (k.startsWith('edu-compass:')) localStorage.removeItem(k); await window.IcheongSso?.logoutAll(db); location.reload(); },
         }).then(box => { if (box && owner !== account) box.remove(); }).catch(() => {});
       }
       await load();
