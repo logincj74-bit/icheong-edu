@@ -1,8 +1,9 @@
-// 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 저장하지 않고, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass39';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass39';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass39';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass39';
+// 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass40';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass40';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass40';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass40';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass40';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -21,7 +22,7 @@ const SECTIONS = [
 const FIRST = 10;
 const REACH = -8;
 
-export function buildFindView({ loadRows, resultSource, print, openDetail }) {
+export function buildFindView({ user, loadRows, resultSource, print, openDetail }) {
   const view = el('div', null, 'compass-find');
   const intro = el('p', null, 'pilot-note');
   // 2027은 선택과목이 있는 올해 수능, 2028은 현재 고2가 보는 통합형 수능이다.
@@ -89,8 +90,8 @@ export function buildFindView({ loadRows, resultSource, print, openDetail }) {
     turn += 1; out.replaceChildren(); status.textContent = '';
     const count = Object.keys(next ? COMPASS_UNITS : COMPASS_UNITS_2027).length;
     intro.textContent = next
-      ? `모의고사 성적표를 넣으면 2028학년도에 뽑는 ${count}개 대학에서 갈 만한 학과를 찾아 줘요. 점수는 저장하지 않아요.`
-      : `수능 성적표를 그대로 넣으면 ${count}개 대학에서 갈 만한 학과를 찾아 줘요. 점수는 저장하지 않아요.`;
+      ? `모의고사 성적표를 넣으면 2028학년도에 뽑는 ${count}개 대학에서 갈 만한 학과를 찾아 줘요. 넣은 점수는 이 기기에만 저장돼요.`
+      : `수능 성적표를 그대로 넣으면 ${count}개 대학에서 갈 만한 학과를 찾아 줘요. 넣은 점수는 이 기기에만 저장돼요.`;
     for (const s of [f.kT, f.mT, f.aT, f.bT]) { s.hidden = next; s.disabled = next; }
     subjectHead.hidden = next;
     form.classList.toggle('find-next', next);
@@ -99,6 +100,11 @@ export function buildFindView({ loadRows, resultSource, print, openDetail }) {
     extraNote.textContent = `${next ? '충북대는' : '이 세 대학은'} 과목별 전국 최고 표준점수를 써요. 네 칸을 모두 넣으면 함께 찾아요.`;
   }
   year.addEventListener('change', showYear);
+  const blank = readFields(view);
+  const kept = keepInputs({ user, name: 'find', box: view, read: () => readFields(view),
+    write: (values) => { if (writeFields(view, values) && [f.kX, f.mX, f.aX, f.bX].some((i) => i.value)) extra.open = true; },
+    reset: () => { writeFields(view, blank); showYear(); } });
+  form.append(kept.clear);
   showYear();
 
   const n = (i) => Number(i.value);

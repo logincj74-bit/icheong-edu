@@ -1,7 +1,8 @@
-// 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass39';
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass39';
-import { familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass39';
+// 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass40';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass40';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass40';
+import { familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass40';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -143,9 +144,9 @@ function universityCard(name, region, programs, results, grade, withSpecial) {
   return card;
 }
 
-export function buildSusiView(db, printResult) {
+export function buildSusiView(db, printResult, user) {
   const body = el('div', null, 'susi-body');
-  body.append(el('p', '내신과 모의고사 등급으로 2028학년도 수시 전형의 수능최저와 작년 합격선을 함께 봅니다. 입력한 성적은 저장하지 않고, 합격 확률은 제공하지 않습니다.', 'pilot-note'));
+  body.append(el('p', '내신과 모의고사 등급으로 2028학년도 수시 전형의 수능최저와 작년 합격선을 함께 봅니다. 입력한 성적은 이 기기에만 저장되고, 합격 확률은 제공하지 않습니다.', 'pilot-note'));
   const form = el('form', null, 'filters');
   const field = (label, input, parent = form) => { const w = el('label', label); w.append(input); parent.append(w); return input; };
   const select = (options, value) => {
@@ -198,9 +199,21 @@ export function buildSusiView(db, printResult) {
   const special = check('농어촌·기회균형 같은 특별전형도 보기');
   const submit = el('button', '수시 전형 찾기');
   form.append(submit);
+  let run = 0;
   const result = el('div', null, 'compass-result');
   result.setAttribute('role', 'status');
   body.append(form, result);
+  const setRows = (count) => { rows.replaceChildren(); for (let i = 0; i < Math.min(Math.max(count, 1), 30); i++) addRow(); };
+  const blank = readFields(form);
+  const kept = keepInputs({ user, name: 'susi', box: form, read: () => ({ rows: rows.children.length, values: readFields(form) }),
+    write: (old) => {
+      setRows(old.rows);
+      if (!writeFields(form, old.values)) setRows(1);
+      rank.open = [...rank.querySelectorAll('input')].some((i) => i.value);
+      syncRank();
+    },
+    reset: () => { run += 1; submit.disabled = false; setRows(1); writeFields(form, blank); syncRank(); result.replaceChildren(); } });
+  form.append(kept.clear);
 
   const cache = new Map();
   const once = (key, load) => {
@@ -225,7 +238,6 @@ export function buildSusiView(db, printResult) {
     return (res.data || []).filter((r) => r.state === 'published' && r.round === 'susi');
   });
 
-  let run = 0;
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const mine = ++run;

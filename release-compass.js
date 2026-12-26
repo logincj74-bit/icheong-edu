@@ -1,14 +1,15 @@
 // 합격나침반 (군산대·전주대·전북대·원광대·우석대·조선대·전남대·충남대·충북대, 2028 시행계획 기준 환산점수 계산)
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
-// 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass39';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass39';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass39';
-import { referencePosition } from './compass-reference.js?v=compass39';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass39';
-import { buildSusiView } from './release-susi.js?v=compass39';
-import { buildFindView } from './release-find.js?v=compass39';
+// 점수는 수동 입력(가상 기본값)만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
+import { calculateCompass } from './compass-engine.js?v=compass40';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass40';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass40';
+import { referencePosition } from './compass-reference.js?v=compass40';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass40';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass40';
+import { buildSusiView } from './release-susi.js?v=compass40';
+import { buildFindView } from './release-find.js?v=compass40';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -79,7 +80,7 @@ export function setupCompass(db, parent, adminPanel) {
       entry.append(link);
       adminPanel.append(entry);
     }
-    parent.append(buildCompassView(db));
+    parent.append(buildCompassView(db, userId));
   }
 
   // 원장 전용 아래 메뉴. 화면 틀은 나침반을 '더보기'로 표시하므로 여기서 바로잡는다.
@@ -101,6 +102,8 @@ export function setupCompass(db, parent, adminPanel) {
   }
   document.addEventListener('edu:screen', (e) => markTab(e.detail));
 
+  // 공용 기기에 학생 성적이 남지 않게 로그아웃할 때 지운다.
+  document.getElementById('logout')?.addEventListener('click', () => clearKept(), true);
   document.addEventListener('edu:auth', (e) => { authSeen = true; checkGate(e.detail?.id || null); });
   // 로그인 이벤트가 이 모듈보다 먼저 지나갈 수 있어, 현재 세션을 직접 확인한다.
   Promise.resolve(db?.auth.getSession())
@@ -206,13 +209,13 @@ function printResult(result) {
   window.print();
 }
 
-export function buildCompassView(db) {
+export function buildCompassView(db, user) {
   const body = el('div', null, 'compass-body');
   body.append(banner('div', 'compass-hero'));
   const tabs = el('div', null, 'compass-tabs');
   const pane = el('div', null, 'compass-jeongsi');
-  const susi = buildSusiView(db, printResult);
-  const find = buildFindView({ loadRows: (u) => loadPercentiles(u), resultSource, print: printResult, openDetail: (item, scores, year) => openDetail(item, scores, year) });
+  const susi = buildSusiView(db, printResult, user);
+  const find = buildFindView({ user, loadRows: (u) => loadPercentiles(u), resultSource, print: printResult, openDetail: (item, scores, year) => openDetail(item, scores, year) });
   const show = (view) => {
     pane.hidden = view !== pane; susi.hidden = view !== susi; find.hidden = view !== find;
     for (const [button, target] of [[toFind, find], [toJeongsi, pane], [toSusi, susi]]) button.setAttribute('aria-pressed', String(target === view));
@@ -529,6 +532,21 @@ export function buildCompassView(db) {
   unitSelect.addEventListener('change', syncTrack);
   fillYear();
 
+  // 학년도 → 대학 → 모집단위 순서로 목록이 바뀌므로 차례대로 되살린다.
+  const picks = () => [yearSelect.value, univSelect.value, unitSelect.value, trackSelect.value];
+  function restore({ picks: [year, university, unit, track], values }) {
+    yearSelect.value = year; fillYear();
+    univSelect.value = university; unitSearch.value = ''; showInputs(); fillUnits();
+    unitSelect.value = unit; syncTrack();
+    if (!writeFields(form, values)) throw new Error('changed');
+    unitSearch.value = ''; trackSelect.value = track;
+    showUnitInputs();
+  }
+  const read = () => ({ picks: picks(), values: readFields(form) });
+  const blank = read();
+  const kept = keepInputs({ user, name: 'jeongsi', box: form, read, write: restore, reset: () => { restore(blank); result.replaceChildren(); } });
+  form.append(kept.clear);
+
   // '대학 찾기'에서 고른 학과를 같은 점수로 자세히 계산한다.
   function openDetail(item, scores, year) {
     yearSelect.value = year; fillYear();
@@ -539,6 +557,7 @@ export function buildCompassView(db) {
       ...(year === '2027' ? [[mathType, scores.math.type]] : []), [english, scores.english.grade], [history, scores.history.grade], [inq1Type, a.type], [inq1, a.percentile], [inq1Std, a.standard],
       [inq2Type, b.type], [inq2, b.percentile], [inq2Std, b.standard], [koreanMax, scores.korean.maxStandard || ''], [mathMax, scores.math.maxStandard || ''], [inqMax, a.maxStandard || ''], [inq2Max, b.maxStandard || '']]) input.value = value;
     syncTrack();
+    kept.save();
     show(pane);
     // 계열표가 없는 2028 대학은 계열을 직접 고른 뒤 계산한다.
     form.requestSubmit();
