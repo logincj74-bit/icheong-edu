@@ -1,7 +1,7 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 저장하지 않고, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass37';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass37';
-import { REGION_NAMES, findPlaces } from './compass-find.js?v=compass37';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass38';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass38';
+import { REGION_NAMES, findPlaces } from './compass-find.js?v=compass38';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
