@@ -2,7 +2,7 @@ import {nativePlatform,nativeClientOptions,authReturn,nativeMailHint} from './na
 import {setupNotices} from './notices.js?v=notices2';
 import {curriculumOf, curriculumLabel} from './curriculum.js?v=2028';
 import {setupAdmin} from './admin.js?v=sso1';
-import {setupScores} from './scores.js?v=cmp76';
+import {setupScores} from './scores.js?v=cmp77';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/+esm';
 const supabaseUrl='https://atgduegsperebglquevq.supabase.co';
 const publishableKey="sb_publishable_BVuacZ5YlxffqKvInerlbw_iAYWm9tC";
@@ -403,7 +403,7 @@ try{
   if(recovery)msg('새 비밀번호를 입력하세요.');
   else if(callbackFailed||recoveryRequested)msg('이메일 링크를 확인할 수 없습니다. 앱에서 새 링크를 요청하세요.');
   else if(el('status').textContent==='서버 연결 준비 중')msg('');
-  if(window.EduShell){const {setupReleaseContent}=await import('./release-content.js?v=cmp76');setupReleaseContent(db);}else await legacyBrief();
+  if(window.EduShell){const {setupReleaseContent}=await import('./release-content.js?v=cmp77');setupReleaseContent(db);}else await legacyBrief();
 }catch(e){msg('연결 오류: '+e.message);}
 
 if(native){

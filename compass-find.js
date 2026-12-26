@@ -1,9 +1,9 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass38';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass38';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass38';
+import { calculateCompass } from './compass-engine.js?v=compass39';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass39';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass39';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -125,14 +125,16 @@ function plainAverage(scores) {
 }
 
 // how: area 과목별 백분위 / average 평균 백분위 / score 환산점수(작년 계산 방식 미확인) / changed 작년과 계산 방식이 달라 보임
-export function compareUnit(scores, rule, calculation, row) {
+// nextYear: 2028 통합형 수능. 작년 사탐·과탐 컷은 두 과목 평균으로 견주고, 산식이 바뀌었으므로 발표 점수와는 맞춰 보지 않는다.
+export function compareUnit(scores, rule, calculation, row, nextYear = false) {
   if (!row || calculation?.status !== 'ok') return null;
   const slope = perPercentile(scores, rule, calculation.rawTotal);
   const area = areaCuts(row);
+  if (area && nextYear) { const mean = (area.inquiry[0][1] + area.inquiry[1][1]) / 2; area.inquiry = [[null, mean], [null, mean]]; }
   if (area && slope) {
     const cut = calculateCompass(cutScores(scores, area), rule);
     if (cut.status === 'ok') {
-      const gap = SAME_SCALE.includes(rule.university) && row.final_cut_70 != null ? Math.abs(cut.rawTotal - Number(row.final_cut_70)) / slope : 0;
+      const gap = !nextYear && SAME_SCALE.includes(rule.university) && row.final_cut_70 != null ? Math.abs(cut.rawTotal - Number(row.final_cut_70)) / slope : 0;
       return { how: gap > 4 ? 'changed' : 'area', diff: round1((calculation.rawTotal - cut.rawTotal) / slope) };
     }
   }
@@ -144,6 +146,9 @@ export function compareUnit(scores, rule, calculation, row) {
     }
     return { how: 'score', diff: round1((calculation.rawTotal - cut) / slope), mine: calculation.total, cut };
   }
+  return averageGap(scores, row);
+}
+function averageGap(scores, row) {
   const found = publishedPercentile(row);
   if (!found) return null;
   const mine = plainAverage(scores);
@@ -169,6 +174,44 @@ export function findPlaces(scores, rules, units, rows) {
       const compared = compareUnit(scores, rule, calculation, lastYearRow(own, university, unit));
       if (compared) found.push({ ...item, total: calculation.total, ...compared, band: bandOf(compared.diff) });
       else noData.push({ ...item, total: calculation.total });
+    }
+  }
+  found.sort((a, b) => b.diff - a.diff || a.university.localeCompare(b.university, 'ko'));
+  return { found, noData, held, practical };
+}
+
+// 2028학년도(통합형 수능) 찾기. 시행계획에 학과별 계열이 없는 대학이 많아 아래 순서로 견준다.
+// ① 2028 산식과 작년 과목별 컷이 모두 있으면 다시 계산 ② 작년 평균 백분위와 비교
+// ③ 작년 환산점수만 있으면 같은 학과의 2027 산식으로 내 점수를 계산해 비교(how: 'score')
+export function findPlacesNext(scores, next, now, rows) {
+  const found = []; const noData = []; const held = []; let practical = 0;
+  // 통합사회·통합과학은 모두가 함께 보므로, 2027의 과탐·미적분 지원 조건에 걸리면 채운 것으로 보고 다시 계산한다.
+  const asNow = { ...scores, math: { ...scores.math, type: 'calculus' }, inquiry: scores.inquiry.map((x) => ({ ...x, type: 'science' })) };
+  for (const [university, list] of Object.entries(next.units)) {
+    const own = rows.filter((r) => r.university === university.split(' ')[0]);
+    for (const unit of list) {
+      if (PRACTICAL.test(unit.unit)) { practical += 1; continue; }
+      const item = { university, unit: unit.unit, group: unit.group, quota: unit.quota, region: regionOf(university, unit.unit), track: unit.track };
+      const row = lastYearRow(own, university, unit);
+      if (!row) { noData.push(item); continue; }
+      const track = university === '전주대학교' ? (unit.mathRequired ? 'mathRequired' : 'general') : unit.track;
+      const rule = track && next.rules.find((r) => r.university === university && r.track === track);
+      let compared = null; let reason = '';
+      if (rule && (areaCuts(row) || row.score_basis === '최종등록자 수능 백분위')) compared = compareUnit(scores, rule, calculateCompass(scores, rule), row, true);
+      if (!compared && row.score_basis !== '최종등록자 수능 백분위') compared = averageGap(scores, row);
+      if (!compared && RAW_SCORE.includes(university)) {
+        const same = (now.units[university] || []).filter((u) => strip(u.unit) === strip(unit.unit));
+        const old = same.length === 1 && now.rules.find((r) => r.university === university && r.track === same[0].track);
+        if (old) {
+          let used = scores; let calculation = calculateCompass(used, old);
+          if (calculation.status !== 'ok') { used = asNow; calculation = calculateCompass(used, old); }
+          if (calculation.status === 'ok') compared = compareUnit(used, old, calculation, row);
+          else reason = calculation.reasons.join(' ');
+        }
+      }
+      if (compared) found.push({ ...item, ...compared, band: bandOf(compared.diff) });
+      else if (reason) held.push({ ...item, reason });
+      else noData.push(item);
     }
   }
   found.sort((a, b) => b.diff - a.diff || a.university.localeCompare(b.university, 'ko'));

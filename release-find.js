@@ -1,7 +1,8 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 저장하지 않고, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass38';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass38';
-import { REGION_NAMES, findPlaces } from './compass-find.js?v=compass38';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass39';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass39';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass39';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass39';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -22,11 +23,16 @@ const REACH = -8;
 
 export function buildFindView({ loadRows, resultSource, print, openDetail }) {
   const view = el('div', null, 'compass-find');
-  view.append(el('p', '수능 성적표를 그대로 넣으면 41개 대학에서 갈 만한 학과를 찾아 줘요. 점수는 저장하지 않아요.'.replace('41', Object.keys(COMPASS_UNITS_2027).length), 'pilot-note'));
+  const intro = el('p', null, 'pilot-note');
+  // 2027은 선택과목이 있는 올해 수능, 2028은 현재 고2가 보는 통합형 수능이다.
+  const year = el('select'); year.setAttribute('aria-label', '학년도');
+  for (const [value, text] of [['2027', '2027학년도 (고3·졸업생)'], ['2028', '2028학년도 (현재 고2)']]) { const o = el('option', text); o.value = value; year.append(o); }
+  const yearLabel = el('label', '학년도', 'find-year'); yearLabel.append(year);
+  view.append(intro, yearLabel);
   const form = el('form', null, 'find-form');
   const input = (label, min, max, required = true) => {
     const i = el('input'); i.type = 'number'; i.inputMode = 'numeric'; i.min = min; i.max = max; i.step = 1; i.required = required;
-    i.setAttribute('aria-label', label); i.placeholder = label.split(' ').pop();
+    i.setAttribute('aria-label', label); i.placeholder = label.split(' ').pop().replace('표준점수', '점수');
     return i;
   };
   const select = (label, options, blank) => {
@@ -35,10 +41,11 @@ export function buildFindView({ loadRows, resultSource, print, openDetail }) {
     return s;
   };
   const grades = Array.from({ length: 9 }, (_, i) => [String(i + 1), `${i + 1}등급`]);
-  const line = (name, ...fields) => { const row = el('div', null, 'find-line'); row.append(el('strong', name), ...fields); form.append(row); };
+  const line = (name, ...fields) => { const row = el('div', null, 'find-line'); const title = el('strong', name); row.append(title, ...fields); form.append(row); return title; };
   const TYPES = [['social', '사탐'], ['science', '과탐'], ['vocational', '직탐']];
 
   const f = {
+    kT: select('국어 선택과목', [['', '선택과목'], ['화법과작문', '화법과작문'], ['언어와매체', '언어와매체']]),
     kS: input('국어 표준점수', 0, 200), kP: input('국어 백분위', 0, 100),
     mS: input('수학 표준점수', 0, 200), mP: input('수학 백분위', 0, 100),
     mT: select('수학 선택과목', [['probability', '확률과통계'], ['calculus', '미적분'], ['geometry', '기하']], '선택과목'),
@@ -48,11 +55,11 @@ export function buildFindView({ loadRows, resultSource, print, openDetail }) {
     aX: input('탐구1 전국최고점', 1, 100, false), bX: input('탐구2 전국최고점', 1, 100, false),
     kX: input('국어 전국최고점', 1, 200, false), mX: input('수학 전국최고점', 1, 200, false),
   };
-  const heads = el('div', null, 'find-line find-heads'); heads.append(el('span'), el('span', '표준점수'), el('span', '백분위'), el('span', '과목')); form.append(heads);
-  line('국어', f.kS, f.kP);
+  const heads = el('div', null, 'find-line find-heads'); const subjectHead = el('span', '과목'); heads.append(el('span'), el('span', '표준점수'), el('span', '백분위'), subjectHead); form.append(heads);
+  line('국어', f.kS, f.kP, f.kT);
   line('수학', f.mS, f.mP, f.mT);
-  line('탐구 1', f.aS, f.aP, f.aT);
-  line('탐구 2', f.bS, f.bP, f.bT);
+  const first = line('탐구 1', f.aS, f.aP, f.aT);
+  const second = line('탐구 2', f.bS, f.bP, f.bT);
   line('영어', f.e);
   line('한국사', f.h);
 
@@ -65,7 +72,7 @@ export function buildFindView({ loadRows, resultSource, print, openDetail }) {
   });
   form.append(regions);
   const extra = el('details', null, 'find-extra');
-  extra.append(el('summary', '충북대·전남대·경상국립대도 찾기 (선택)'), el('p', '이 세 대학은 과목별 전국 최고 표준점수를 써요. 네 칸을 모두 넣으면 함께 찾아요.', 'source-note'));
+  const extraTitle = el('summary'); const extraNote = el('p', null, 'source-note'); extra.append(extraTitle, extraNote);
   const maxRow = el('div', null, 'find-line find-max'); maxRow.append(el('strong', '최고점'), f.kX, f.mX, f.aX, f.bX);
   for (const [i, name] of [[f.kX, '국어'], [f.mX, '수학'], [f.aX, '탐구1'], [f.bX, '탐구2']]) i.placeholder = name;
   extra.append(maxRow); form.append(extra);
@@ -75,34 +82,60 @@ export function buildFindView({ loadRows, resultSource, print, openDetail }) {
   const out = el('div', null, 'compass-result');
   view.append(form, status, out);
 
+  let turn = 0;
+  // 통합형 수능에는 선택과목이 없어 그 칸을 숨긴다.
+  function showYear() {
+    const next = year.value === '2028';
+    turn += 1; out.replaceChildren(); status.textContent = '';
+    const count = Object.keys(next ? COMPASS_UNITS : COMPASS_UNITS_2027).length;
+    intro.textContent = next
+      ? `모의고사 성적표를 넣으면 2028학년도에 뽑는 ${count}개 대학에서 갈 만한 학과를 찾아 줘요. 점수는 저장하지 않아요.`
+      : `수능 성적표를 그대로 넣으면 ${count}개 대학에서 갈 만한 학과를 찾아 줘요. 점수는 저장하지 않아요.`;
+    for (const s of [f.kT, f.mT, f.aT, f.bT]) { s.hidden = next; s.disabled = next; }
+    subjectHead.hidden = next;
+    form.classList.toggle('find-next', next);
+    first.textContent = next ? '통합사회' : '탐구 1'; second.textContent = next ? '통합과학' : '탐구 2';
+    extraTitle.textContent = next ? '충북대도 찾기 (선택)' : '충북대·전남대·경상국립대도 찾기 (선택)';
+    extraNote.textContent = `${next ? '충북대는' : '이 세 대학은'} 과목별 전국 최고 표준점수를 써요. 네 칸을 모두 넣으면 함께 찾아요.`;
+  }
+  year.addEventListener('change', showYear);
+  showYear();
+
   const n = (i) => Number(i.value);
   function readScores() {
     const name = (s) => s.selectedOptions[0].textContent;
+    const next = year.value === '2028';
     return {
-      korean: { standard: n(f.kS), percentile: n(f.kP), maxStandard: n(f.kX) },
-      math: { type: f.mT.value, standard: n(f.mS), percentile: n(f.mP), maxStandard: n(f.mX), grade: 0 },
+      korean: { elective: next ? '' : f.kT.value, standard: n(f.kS), percentile: n(f.kP), maxStandard: n(f.kX) },
+      math: { type: next ? 'common' : f.mT.value, elective: next ? '' : name(f.mT), standard: n(f.mS), percentile: n(f.mP), maxStandard: n(f.mX), grade: 0 },
       english: { grade: n(f.e) }, history: { grade: n(f.h) }, secondLanguage: { grade: 0 },
       inquiry: [
-        { name: name(f.aT), subject: '', type: f.aT.value, standard: n(f.aS), percentile: n(f.aP), maxStandard: n(f.aX) },
-        { name: name(f.bT), subject: '', type: f.bT.value, standard: n(f.bS), percentile: n(f.bP), maxStandard: n(f.bX) },
+        { name: next ? '통합사회' : name(f.aT), subject: '', type: next ? 'social' : f.aT.value, standard: n(f.aS), percentile: n(f.aP), maxStandard: n(f.aX) },
+        { name: next ? '통합과학' : name(f.bT), subject: '', type: next ? 'science' : f.bT.value, standard: n(f.bS), percentile: n(f.bP), maxStandard: n(f.bX) },
       ],
     };
   }
 
   // 대학마다 한 번씩, 여섯 곳씩 읽는다. 실패한 대학은 이름을 알린다.
-  async function loadAll(names) {
+  async function loadAll(names, now) {
     const rows = []; const missed = []; let done = 0; const queue = [...names];
     await Promise.all(Array.from({ length: 6 }, async () => {
       while (queue.length) {
         const name = queue.shift();
         try { rows.push(...await loadRows(name)); } catch { missed.push(name); }
-        done += 1; status.textContent = `작년 결과를 불러오는 중… ${done}/${names.length}`;
+        done += 1; if (now === turn) status.textContent = `작년 결과를 불러오는 중… ${done}/${names.length}`;
       }
     }));
     return { rows, missed };
   }
 
-  function card(item, scores) {
+  // 출력물에서도 어떤 성적으로 찾았는지 알 수 있게 적는다.
+  function entered(s) {
+    const area = (label, x, detail) => `${label}${detail ? `(${detail})` : ''} ${x.standard}/${x.percentile}`;
+    return `넣은 성적 (표준점수/백분위): ${[area('국어', s.korean, s.korean.elective), area('수학', s.math, s.math.elective), ...s.inquiry.map((x) => area(x.name, x)), `영어 ${s.english.grade}등급`, `한국사 ${s.history.grade}등급`].join(', ')}`;
+  }
+
+  function card(item, scores, y) {
     const li = el('li');
     const open = el('button', null, 'find-item'); open.type = 'button';
     const words = el('span');
@@ -111,12 +144,13 @@ export function buildFindView({ loadRows, resultSource, print, openDetail }) {
     if (item.how === 'changed') words.append(el('small', '참고만 · 작년과 계산 방식이 다를 수 있음', 'find-unsure'));
     if (item.kind === '평균') words.append(el('small', '작년 합격자 평균과 비교', 'find-unsure'));
     open.append(words, el('b', signed(item.diff)));
-    open.addEventListener('click', () => openDetail(item, scores));
+    open.addEventListener('click', () => openDetail(item, scores, y));
     li.append(open);
     return li;
   }
 
-  function show(found, scores, rows, missed, picked) {
+  function show(found, scores, rows, missed, picked, y) {
+    const next = y === '2028';
     let group = '';
     const inRegion = (x) => !picked.length || picked.includes(x.region);
     const list = found.found.filter(inRegion);
@@ -134,11 +168,11 @@ export function buildFindView({ loadRows, resultSource, print, openDetail }) {
         const box = el('section', null, 'find-section');
         const head = el('h4'); head.append(el('span', band, `compass-badge ${tone}`), el('span', ` ${items.length}곳`));
         const ul = el('ul');
-        items.slice(0, FIRST).forEach((x) => ul.append(card(x, scores)));
+        items.slice(0, FIRST).forEach((x) => ul.append(card(x, scores, y)));
         box.append(head, el('p', text, 'source-note'), ul);
         if (items.length > FIRST) {
           const more = el('button', `${items.length - FIRST}곳 더 보기`, 'find-more'); more.type = 'button';
-          more.addEventListener('click', () => { items.slice(FIRST).forEach((x) => ul.append(card(x, scores))); more.remove(); });
+          more.addEventListener('click', () => { items.slice(FIRST).forEach((x) => ul.append(card(x, scores, y))); more.remove(); });
           box.append(more);
         }
         sections.append(box);
@@ -150,9 +184,10 @@ export function buildFindView({ loadRows, resultSource, print, openDetail }) {
       b.addEventListener('click', () => { group = value; draw(); });
       bar.append(b);
     }
-    out.replaceChildren(el('h3', '내 점수로 갈 만한 대학'),
+    out.replaceChildren(el('h3', `${y}학년도 내 점수로 갈 만한 대학`), el('p', entered(scores), 'source-note'),
+      ...(next ? [el('p', '2028학년도부터 수능이 통합형으로 바뀌어 작년 합격선과 바로 견줄 수 없어요. 모든 결과를 참고만 하세요.', 'compass-warn')] : []),
       el('p', '숫자는 작년 합격선(최종등록자 70% 컷)과의 차이를 백분위로 바꾼 어림값이에요. +면 내가 높아요. 누르면 자세한 점수가 나와요. 모집인원은 수시 이월 전이라 늘어날 수 있어요.', 'source-note'),
-      el('p', "'참고만'은 대학이 작년 환산점수만 공개했거나 작년 계산 방식이 올해와 같은지 확인하지 못한 학과예요.", 'source-note'), bar, sections);
+      el('p', next ? "'참고만'은 대학이 자기 기준 점수만 공개해서, 내 점수를 그 기준에 가깝게 계산해 견준 학과예요." : "'참고만'은 대학이 작년 환산점수만 공개했거나 작년 계산 방식이 올해와 같은지 확인하지 못한 학과예요.", 'source-note'), bar, sections);
     draw();
     const noData = found.noData.filter(inRegion); const held = found.held.filter(inRegion);
     const top = held.filter((x) => /전국 최고/.test(x.reason));
@@ -175,22 +210,24 @@ export function buildFindView({ loadRows, resultSource, print, openDetail }) {
     out.append(printer);
   }
 
-  let turn = 0;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const now = ++turn;
+    const y = year.value; const units = y === '2028' ? COMPASS_UNITS : COMPASS_UNITS_2027;
     const scores = readScores();
     const picked = checks.filter((c) => c.checked).map((c) => c.value);
     out.replaceChildren(); go.disabled = true;
     try {
-      const names = [...new Set(Object.keys(COMPASS_UNITS_2027).map((u) => u.split(' ')[0]))];
-      const { rows, missed } = await loadAll(names);
+      const names = [...new Set(Object.keys(units).map((u) => u.split(' ')[0]))];
+      const { rows, missed } = await loadAll(names, now);
       if (now !== turn) return;
-      show(findPlaces(scores, COMPASS_RULES_2027, COMPASS_UNITS_2027, rows), scores, rows, missed, picked);
+      const now2027 = { rules: COMPASS_RULES_2027, units: COMPASS_UNITS_2027 };
+      const found = y === '2028' ? findPlacesNext(scores, { rules: COMPASS_RULES, units: COMPASS_UNITS }, now2027, rows) : findPlaces(scores, COMPASS_RULES_2027, COMPASS_UNITS_2027, rows);
+      show(found, scores, rows, missed, picked, y);
       status.textContent = '';
       out.scrollIntoView({ block: 'start' });
     } catch {
-      status.textContent = '결과를 만들지 못했어요. 다시 찾아 주세요.';
+      if (now === turn) status.textContent = '결과를 만들지 못했어요. 다시 찾아 주세요.';
     } finally { go.disabled = false; }
   });
   return view;
