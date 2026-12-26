@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateCompass } from '../compass-engine.js';
 import { COMPASS_RULES_2027 as RULES, COMPASS_UNITS_2027 as UNITS } from '../compass-rules-2027.js';
-import { REGION_NAMES, areaCuts, bandOf, compareUnit, findPlaces, lastYearRow, regionOf } from '../compass-find.js';
+import { REGION_NAMES, areaCuts, bandOf, compareUnit, findPlaces, findPlacesNext, lastYearRow, regionOf } from '../compass-find.js';
 
 // 모든 점수와 컷은 시험용 가상 값이다.
 const mine = {
@@ -70,3 +70,19 @@ test('모든 학과가 네 갈래 중 하나로 나뉘고 지역이 정해진다
   assert.equal(regionOf('단국대학교', '경영학과 (천안)'), '충청');
 });
 test('구간 기준', () => { assert.deepEqual([4, 1, -2, -2.1].map(bandOf), ['안정', '적정', '소신', '상향']); });
+test('2028학년도: 통합형 성적으로 찾고 환산점수만 있는 대학은 2027 산식으로 견준다', async () => {
+  const { COMPASS_RULES: R28, COMPASS_UNITS: U28 } = await import('../compass-rules.js');
+  const next = { ...mine, math: { ...mine.math, type: 'common' }, inquiry: [{ ...mine.inquiry[0], type: 'social' }, { ...mine.inquiry[1], type: 'science' }] };
+  const base = { state: 'published', round: 'jeongsi', result_year: 2026, program_name: '일반학생', campus: null, note: null, final_cut_50: null };
+  const rows = [
+    { ...base, university: '전북대학교', unit: '간호학과', final_cut_70: 300, score_basis: '환산점수' },
+    { ...base, university: '제주대학교', unit: U28['제주대학교'][0].unit, csat_group: { 가: 'ga', 나: 'na', 다: 'da' }[U28['제주대학교'][0].group], final_cut_70: null, note: '수능 백분위 70% 60.0' },
+  ];
+  const o = findPlacesNext(next, { rules: R28, units: U28 }, { rules: RULES, units: UNITS }, rows);
+  assert.equal(o.found.length + o.noData.length + o.held.length + o.practical, Object.values(U28).flat().length);
+  const nurse = o.found.find((x) => x.university === '전북대학교' && x.unit === '간호학과');
+  assert.equal(nurse.how, 'score'); assert.equal(nurse.cut, 300);
+  const jeju = o.found.find((x) => x.university === '제주대학교');
+  assert.equal(jeju.how, 'average'); assert.equal(jeju.cut, 60);
+  assert.equal(o.found.length, 2);
+});

@@ -2,13 +2,13 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 저장하지 않는다. 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass38';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass38';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass38';
-import { referencePosition } from './compass-reference.js?v=compass38';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass38';
-import { buildSusiView } from './release-susi.js?v=compass38';
-import { buildFindView } from './release-find.js?v=compass38';
+import { calculateCompass } from './compass-engine.js?v=compass39';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass39';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass39';
+import { referencePosition } from './compass-reference.js?v=compass39';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass39';
+import { buildSusiView } from './release-susi.js?v=compass39';
+import { buildFindView } from './release-find.js?v=compass39';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -212,7 +212,7 @@ export function buildCompassView(db) {
   const tabs = el('div', null, 'compass-tabs');
   const pane = el('div', null, 'compass-jeongsi');
   const susi = buildSusiView(db, printResult);
-  const find = buildFindView({ loadRows: (u) => loadPercentiles(u), resultSource, print: printResult, openDetail: (item, scores) => openDetail(item, scores) });
+  const find = buildFindView({ loadRows: (u) => loadPercentiles(u), resultSource, print: printResult, openDetail: (item, scores, year) => openDetail(item, scores, year) });
   const show = (view) => {
     pane.hidden = view !== pane; susi.hidden = view !== susi; find.hidden = view !== find;
     for (const [button, target] of [[toFind, find], [toJeongsi, pane], [toSusi, susi]]) button.setAttribute('aria-pressed', String(target === view));
@@ -515,7 +515,7 @@ export function buildCompassView(db) {
     if (names.includes(before)) univSelect.value = before;
     yearNote.textContent = yearData().note;
     // 2027의 전국 최고점은 과목마다 달라 예시 값을 두지 않고 직접 넣게 한다.
-    for (const [input, value] of [[koreanMax, 150], [mathMax, 150], [inqMax, 75], [inq2Max, 75]]) input.value = is2027 ? '' : value;
+    for (const [input, value] of [[koreanMax, 150], [mathMax, 150], [inqMax, 75], [inq2Max, 75]]) { input.value = is2027 ? '' : value; input.required = is2027; }
     for (const select of [inq1Type, inq2Type]) {
       for (const [value, now, next] of [['social', '사회탐구', '사회/통합사회'], ['science', '과학탐구', '과학/통합과학']]) select.querySelector(`option[value="${value}"]`).textContent = is2027 ? now : next;
     }
@@ -530,16 +530,17 @@ export function buildCompassView(db) {
   fillYear();
 
   // '대학 찾기'에서 고른 학과를 같은 점수로 자세히 계산한다.
-  function openDetail(item, scores) {
-    yearSelect.value = '2027'; fillYear();
+  function openDetail(item, scores, year) {
+    yearSelect.value = year; fillYear();
     univSelect.value = item.university; unitSearch.value = ''; showInputs(); fillUnits();
     unitSelect.value = item.unit;
     const [a, b] = scores.inquiry;
     for (const [input, value] of [[korean, scores.korean.percentile], [koreanStd, scores.korean.standard], [math, scores.math.percentile], [mathStd, scores.math.standard],
-      [mathType, scores.math.type], [english, scores.english.grade], [history, scores.history.grade], [inq1Type, a.type], [inq1, a.percentile], [inq1Std, a.standard],
+      ...(year === '2027' ? [[mathType, scores.math.type]] : []), [english, scores.english.grade], [history, scores.history.grade], [inq1Type, a.type], [inq1, a.percentile], [inq1Std, a.standard],
       [inq2Type, b.type], [inq2, b.percentile], [inq2Std, b.standard], [koreanMax, scores.korean.maxStandard || ''], [mathMax, scores.math.maxStandard || ''], [inqMax, a.maxStandard || ''], [inq2Max, b.maxStandard || '']]) input.value = value;
     syncTrack();
     show(pane);
+    // 계열표가 없는 2028 대학은 계열을 직접 고른 뒤 계산한다.
     form.requestSubmit();
     result.scrollIntoView({ block: 'start' });
   }
