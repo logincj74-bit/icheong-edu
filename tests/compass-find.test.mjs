@@ -27,11 +27,30 @@ test('컷 학생이 더 높으면 음수, 더 낮으면 양수다', () => {
   const at = (v) => compareUnit(mine, rule, c, row({ university: '단국대학교', note: `백분위 70% 국어 ${v}.0 수학 ${v}.0 탐구1 사탐 ${v}.0 탐구2 사탐 ${v}.0 평균백분위 ${v}.0 한국사등급 3.0 영어등급 2.0`, final_cut_70: null })).diff;
   assert.ok(at(90) < -5); assert.ok(at(60) > 5);
 });
-test('환산점수만 있는 대학은 계산 방식 미확인으로 견준다', () => {
+test('환산점수만 있는 대학은 확인한 곳만 같은 방식으로 견준다', () => {
   const { rule } = pick('전북대학교', '경상계열');
   const c = calculateCompass(mine, rule);
   const r = compareUnit(mine, rule, c, row({ university: '전북대학교', unit: '경상계열', final_cut_70: String(c.rawTotal), score_basis: '최종등록자 수능 환산점수' }));
-  assert.equal(r.how, 'score'); assert.equal(r.diff, 0);
+  assert.equal(r.how, 'same'); assert.equal(r.diff, 0);
+  // 충남대 식품영양학과는 2027에 과탐 가산이 생겨 참고만 한다.
+  const cnu = pick('충남대학교', '식품영양학과').rule;
+  const both = { ...mine, inquiry: mine.inquiry.map((x) => ({ ...x, type: 'science' })) };
+  const food = calculateCompass(both, cnu); assert.equal(food.status, 'ok');
+  const cutRow = (unit) => row({ university: '충남대학교', unit, final_cut_70: String(food.rawTotal), score_basis: '환산점수' });
+  assert.equal(compareUnit(both, cnu, food, cutRow('식품영양학과')).how, 'score');
+  assert.equal(compareUnit(both, cnu, food, cutRow('다른학과')).how, 'same');
+  // 세종대 자연계는 과탐 가산을 다 넣지 못하므로 과탐을 본 학생에게는 참고만 한다.
+  const sejong = pick('세종대학교', '컴퓨터공학과').rule;
+  const how = (s) => { const k = calculateCompass(s, sejong); return compareUnit(s, sejong, k, row({ university: '세종대학교', unit: '컴퓨터공학과', final_cut_70: '600', score_basis: '환산점수' })).how; };
+  assert.equal(how(both), 'score');
+  assert.equal(how({ ...mine, inquiry: mine.inquiry.map((x) => ({ ...x, type: 'social' })) }), 'same');
+});
+test('가천대 일반전형1은 2026 방식(국·수·영 높은 순 35·25·20 + 탐구 20)으로 다시 계산해 견준다', () => {
+  const { rule } = pick('가천대학교', '경영학과');
+  const s = { ...mine, korean: { ...mine.korean, percentile: 70 }, math: { ...mine.math, percentile: 90 }, english: { grade: 2 }, inquiry: [{ ...mine.inquiry[0], type: 'social', percentile: 80 }, { ...mine.inquiry[1], type: 'social', percentile: 60 }] };
+  const r = compareUnit(s, rule, calculateCompass(s, rule), row({ university: '가천대학교', unit: '경영학과', final_cut_70: '80', score_basis: '환산점수' }));
+  assert.equal(r.how, 'old');
+  assert.equal(Math.round(r.mine * 100) / 100, 85.75); // 95×0.35 + 90×0.25 + 70×0.2 + 80×0.2
 });
 test('비교할 자료가 없으면 차이를 만들지 않는다', () => {
   const { rule } = pick('국민대학교', '행정학과');
