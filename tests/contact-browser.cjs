@@ -11,7 +11,8 @@ from(){return {select(){return this},eq(){return this},async maybeSingle(){retur
 async rpc(name,args={}){calls.push({name,args});
  if(name==='edu_save_my_contact'){window.row=args.p_phone?{phone:args.p_phone,news_ok:args.p_news_ok}:null;return {data:window.row||{phone:null,news_ok:false}}}
  if(!window.admin)return {error:{code:'42501'}};
- if(name==='edu_admin_list_members')return {data:{records:args.p_query==='없는사람'?[]:[{user_id:'a',display_name:'가상 학생',email_masked:'st***@te***.invalid',phone:'01000001234',news_ok:false,access:'approved',pass:'susi',status:'active',joined_at:'2026-12-11T11:14:06Z',last_sign_in_at:null},{user_id:'b',display_name:null,email_masked:'x***@te***.invalid',phone:null,status:'unverified',joined_at:'2026-12-12T00:00:00Z'}],has_more:false}};
+ if(name==='edu_admin_list_members')return {data:{records:args.p_query==='없는사람'?[]:[...(window.removed?[]:[{user_id:'t',display_name:'지울 회원',email_masked:'t***@te***.invalid',phone:null,status:'active',exam_count:1,target_count:2,joined_at:'2026-12-11T12:47:00Z'}]),{user_id:'o',display_name:'원장',email_masked:'o***@te***.invalid',status:'active',is_admin:true,joined_at:'2026-12-01T00:00:00Z'},{user_id:'a',display_name:'가상 학생',email_masked:'st***@te***.invalid',phone:'01000001234',news_ok:false,access:'approved',pass:'susi',status:'active',joined_at:'2026-12-11T11:14:06Z',last_sign_in_at:null},{user_id:'b',display_name:null,email_masked:'x***@te***.invalid',phone:null,status:'unverified',joined_at:'2026-12-12T00:00:00Z'}],has_more:false}};
+ if(name==='edu_admin_delete_member'){if(window.failDelete)return {error:{message:'x'}};window.removed=true;return {data:{status:'deleted'}}}
  if(name==='edu_admin_set_result_window')win=[{id:1,label:'수시',starts_on:args.p_starts,ends_on:args.p_ends}];
  return {data:{members:[],windows:win}};}};
 </script><script type="module">import {setupContact} from '/release-contact.js';import {setupMembersAdmin} from '/release-members.js';import {setupAccessAdmin} from '/release-access.js';setupContact(db);setupAccessAdmin(db,document.querySelector('#adminPanel'));setupMembersAdmin(db,document.querySelector('#adminPanel'));window.ready=true;</script></body></html>`;
@@ -28,7 +29,16 @@ async rpc(name,args={}){calls.push({name,args});
  await page.locator('#contactPhone').fill('');await page.getByRole('button',{name:'연락처 저장'}).click();await page.waitForFunction(()=>document.querySelector('#contactStatus').textContent.includes('지웠어요'));assert.equal(await page.evaluate(()=>window.row),null);
  // 회원 목록
  await page.waitForSelector('#membersAdmin .access-member');const text=await page.locator('#membersAdmin').innerText();
- for(const w of ['가상 학생 · 가입 완료 · 유료 상담 수시권','010-0000-1234','이메일 인증 전','전화번호 없음','회원 2명'])assert(text.includes(w),w);
+ for(const w of ['가상 학생 · 가입 완료 · 유료 상담 수시권','010-0000-1234','이메일 인증 전','전화번호 없음','회원 4명'])assert(text.includes(w),w);
+ // 회원 삭제: 원장에게는 버튼이 없고, 한 번 더 확인해야 지운다
+ const row=page.locator('.access-member').filter({hasText:'지울 회원'}),deletes=()=>page.evaluate(()=>calls.filter(c=>c.name==='edu_admin_delete_member').map(c=>c.args));
+ assert.equal(await page.locator('.access-member').filter({hasText:'원장'}).getByRole('button').count(),0);
+ await row.getByRole('button',{name:'삭제',exact:true}).click();assert.match(await row.innerText(),/오후 9:47 가입.*모의고사 1개, 목표 대학 2개/s);
+ await row.getByRole('button',{name:'취소'}).click();assert.deepEqual(await deletes(),[]);
+ await page.evaluate(()=>{window.failDelete=true});await row.getByRole('button',{name:'삭제',exact:true}).click();fs.mkdirSync('artifacts',{recursive:true});await row.screenshot({path:'artifacts/edu-member-delete.png'});
+ await row.getByRole('button',{name:'영구 삭제'}).click();await page.waitForFunction(()=>document.querySelector('.member-remove p')?.textContent.includes('삭제하지 못했어요'));
+ await page.evaluate(()=>{window.failDelete=false});await row.getByRole('button',{name:'영구 삭제'}).click();await page.waitForFunction(()=>document.querySelector('#membersAdmin [role=status]').textContent==='회원을 삭제했어요. 회원 3명');
+ assert.deepEqual((await deletes()).at(-1),{p_user_id:'t',p_confirm:'삭제'});
  await page.locator('#memberQuery').fill('없는사람');await page.getByRole('button',{name:'찾기',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#membersAdmin').textContent.includes('찾는 회원이 없어요'));
  // 상담 기간 저장 표시
  const w=page.locator('.access-window');await w.locator('input').nth(0).fill('2027-09-01');await w.locator('input').nth(1).fill('2027-09-20');await w.getByRole('button',{name:'저장',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.access-saved').textContent.includes('저장됨'));

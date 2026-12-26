@@ -150,5 +150,8 @@ psql_q < "$here/result_access_test.sql"
 echo "== 24. 회원 연락처(본인·원장만 열람, 탈퇴 시 삭제)"
 fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
 psql_q < "$here/member_contacts_test.sql"
+echo "== 25. 원장 회원 삭제(원장만, 원장 계정 보호)"
+fresh; psql_q < "$baseline"; for m in $(later_migrations); do psql_q < "$m"; done
+psql_q < "$here/admin_delete_member_test.sql"
 dropdb "$db"
 echo "== 모든 테스트 통과"
