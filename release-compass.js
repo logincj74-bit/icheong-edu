@@ -239,7 +239,7 @@ export function buildCompassView(db, user) {
   };
   const tabButton = (text, view) => { const b = el('button', text); b.type = 'button'; b.addEventListener('click', () => show(view)); tabs.append(b); return b; };
   const toFind = tabButton('대학 찾기', find);
-  const toJeongsi = tabButton('정시 계산', pane);
+  const toJeongsi = tabButton('정시 상담', pane);
   const toSusi = tabButton('수시 상담', susi);
   show(find);
   body.append(tabs, find, pane, susi);

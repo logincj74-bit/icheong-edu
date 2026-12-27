@@ -212,7 +212,7 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail 
     if (noData.length) ul.append(el('li', `비교할 작년 자료가 없는 학과 ${noData.length}개: ${schools(noData)}`));
     if (top.length) ul.append(el('li', `전국 최고점을 넣어야 하는 학과 ${top.length}개: ${schools(top)}`));
     if (held.length > top.length) ul.append(el('li', `탐구·수학 과목 조건이 맞지 않거나 추가 입력이 필요한 학과 ${held.length - top.length}개: ${schools(held.filter((x) => !top.includes(x)))}`));
-    ul.append(el('li', '예체능 학과와 지역인재·농어촌 등 특별전형은 빼고 찾았어요.'), el('li', '정시 계산을 연결하지 않은 대학은 나오지 않아요.'));
+    ul.append(el('li', '예체능 학과와 지역인재·농어촌 등 특별전형은 빼고 찾았어요.'), el('li', '점수 계산을 아직 연결하지 않은 대학은 나오지 않아요.'));
     rest.append(ul);
     out.append(rest);
     if (missed.length) out.append(el('p', `불러오지 못한 대학: ${missed.map(short).join(', ')}. 다시 찾아 주세요.`, 'compass-warn'));
