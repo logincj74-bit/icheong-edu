@@ -2,7 +2,7 @@
 // 군마다 한 곳만 담는다. 같은 군에 다시 담으면 앞의 것을 바꾼다.
 // 담은 조합은 이 기기에만 남긴다(계정별, 로그아웃하면 compass-keep.js의 clearKept가 지운다).
 // 합격 확률은 만들지 않는다. 내 점수 비교는 '대학 찾기'에서 계산한 참고 위치를 그때 넣은 성적과 함께 옮겨 적는다.
-import { gaugeChart, subjectChart } from './compass-chart.js?v=compass47';
+import { gaugeChart, subjectChart } from './compass-chart.js?v=compass48';
 
 export const COMBO_GROUPS = ['가', '나', '다'];
 
@@ -207,7 +207,7 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
   function fillUnits() {
     const q = unitSearch.value.trim(); const all = unitsOf();
     unitSelect.replaceChildren(...all.map((u, i) => [u, i]).filter(([u]) => COMBO_GROUPS.includes(u.group) && (!q || u.unit.includes(q))).map(([u, i]) => {
-      const o = el('option', `${u.unit} (${u.group}군${u.quota ? ` · ${u.quota}명` : ''})`); o.value = String(i); return o;
+      const o = el('option', `${u.unit} (${u.group}군${u.quota ? ` · ${u.quota}명` : u.carry ? ' · 수시 이월 때만' : ''})`); o.value = String(i); return o;
     }));
   }
   function fillUniversities() {
@@ -219,7 +219,7 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
   }
 
   // 모집인원은 저장값이 아니라 지금 앱에 있는 자료를 쓴다(수시 이월 반영 뒤 옛 숫자가 남지 않게).
-  const quotaOf = (year, pick) => years[year]?.[pick.university]?.find((u) => samePick({ ...u, university: pick.university }, pick))?.quota;
+  const unitOf = (year, pick) => years[year]?.[pick.university]?.find((u) => samePick({ ...u, university: pick.university }, pick));
   let turn = 0;
   function draw() {
     const now = ++turn; const year = yearSelect.value; const rows = comboRows(combos[year]); const count = comboCount(combos[year]);
@@ -239,8 +239,8 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
       box.append(el('h4', `${group}군`));
       if (!pick) box.append(el('p', '아직 담지 않았어요', 'source-note'));
       else {
-        const quota = quotaOf(year, pick);
-        box.append(el('strong', nameOf(pick)), el('p', quota ? `올해 ${quota}명 모집` : '올해 모집인원은 모집요강에서 확인하세요'));
+        const listed = unitOf(year, pick); const quota = listed?.quota;
+        box.append(el('strong', nameOf(pick)), el('p', quota ? `올해 ${quota}명 모집` : listed?.carry ? '수시 이월 인원이 있을 때만 뽑아요. 1월 초 입학처 공고를 확인하세요' : '올해 모집인원은 모집요강에서 확인하세요'));
         if (pick.compare) {
           box.append(compareBlock(pick.compare, tones));
         } else box.append(el('p', pick.why || '내 점수 비교 없음. 정시 상담에서 성적을 넣으면 채워져요.', 'source-note'));
