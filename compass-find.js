@@ -1,19 +1,19 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass43';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass43';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass43';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass43';
+import { calculateCompass } from './compass-engine.js?v=compass44';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass44';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass44';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass44';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
   전북: ['전북대학교', '원광대학교', '전주대학교', '국립군산대학교', '우석대학교'],
   '광주·전남': ['전남대학교', '조선대학교'],
   충청: ['충남대학교', '충북대학교', '한국기술교육대학교', '고려대학교 세종캠퍼스', '건국대학교 글로컬캠퍼스'],
-  '경기·인천': ['가천대학교', '경기대학교', '가톨릭대학교', '아주대학교', '단국대학교'],
+  '경기·인천': ['가천대학교', '경기대학교', '가톨릭대학교', '아주대학교', '단국대학교', '인하대학교', '한국항공대학교'],
   강원: ['강원대학교', '연세대학교 미래캠퍼스'],
-  경상: ['경상국립대학교', '부산대학교', '경북대학교'],
+  경상: ['경상국립대학교', '부산대학교', '경북대학교', '동국대학교(WISE)'],
   제주: ['제주대학교'],
 };
 // 작년 결과가 환산점수뿐인 대학 가운데 2026·2027 모집요강을 나란히 읽어 계산 방식이 같음을 확인한 곳.
@@ -22,9 +22,10 @@ const SAME_METHOD = ['전북대학교', '원광대학교', '국립군산대학�
 const METHOD_CHANGED = { 충남대학교: /식품영양/ };
 // 전주대는 '최종등록자 수능 백분위'를 어떻게 셈했는지 밝히지 않아 미확인으로 둔다.
 const RAW_SCORE = [...SAME_METHOD, '전주대학교'];
+// 전국 최고점으로 나누는 대학(인하·서울과기·숙명 등)은 해마다 분모가 달라 이 목록에 넣지 않는다.
 // 과목별 컷을 올해 방식으로 다시 계산하면 발표한 환산점수가 거의 그대로 나온 대학. 크게 어긋나는 학과만 미확인으로 돌린다.
 const SAME_SCALE = ['상명대학교', '경기대학교', '강원대학교', '성신여자대학교', '제주대학교', '경북대학교', '단국대학교', '동덕여자대학교', '명지대학교', '한국기술교육대학교'];
-const SPECIAL = /농\s*[·.]?\s*어촌|기초생활|기회|특성화|저소득|재직|장애|배려|보훈|한마음|이웃|정원\s*외|서해|만학|지역|고른|국가|단원고|성신특별|실기/;
+const SPECIAL = /^학생부위주|농\s*[·.]?\s*어촌|기초생활|기회|특성화|저소득|재직|장애|배려|보훈|한마음|이웃|정원\s*외|서해|만학|지역|고른|국가|단원고|성신특별|실기/;
 const PRACTICAL = /미술|음악|체육|무용|디자인|회화|조소|조각|조형|공예|연극|영화|연기|성악|피아노|건반|관현악|작곡|기악|국악|스포츠|뷰티|모델|연희|애니|만화|사진|실용|도예|패션|뮤지컬|예술|Fine Arts|동양화|서양화|판화|영상/;
 const CAMPUS = /세종|ERICA|미래|글로컬|글로벌|국제|상주|천안|춘천|강릉|삼척|도계|원주|여수|다빈치/;
 const METHOD = /교과우수|지역균형|지역인재|일반전형\s*[ⅠⅡ\d]|교차/;
@@ -47,6 +48,14 @@ const parent = /^\S*(?:대학|대학원|학부) (?=\S)/;
 const ALIAS = {
   고려대학교: { 경영학과: '경영대학', 간호학과: '간호대학', 의학과: '의과대학' },
   전남대학교: { 치의학전문대학원학석사통합과정: '치의학과' },
+  // 아래는 2027 정시 모집요강의 학과 개편·명칭 변경 안내에 적힌 짝이다.
+  인하대학교: { '화공에너지공학부(화학공학전공)': '화학공학과', '화공에너지공학부(이차전지공학전공)': '이차전지융합학과', '경영학부(경영학과)': '경영학과', '경영학부(파이낸스경영학과)': '파이낸스경영학과' },
+  광운대학교: { '반도체시스템공학부반도체시스템공학전공': '반도체시스템공학부', 영어영문학과: '영어산업학과' },
+  서울과학기술대학교: {
+    ICT융합공학과: '스마트ICT융합공학과', 미래에너지학과: '미래에너지융합학과', '산업공학부(산업정보시스템전공)자연': '산업공학과 산업정보시스템전공(자연)', '산업공학부(ITM전공)자연': '산업공학과 ITM전공(자연)',
+    '경영학과(글로벌테크노경영전공)인문': '경영학과(글로벌테크노경영전공)_인문',
+  },
+  '동국대학교(WISE)': { 자동차소재부품공학과: '자동차소재부품공학전공', 글로벌무역학과: '항공서비스무역학과', '한의예과(유형Ⅰ)': '한의예과(자연)', '한의예과(유형Ⅱ)': '한의예과(인문)' },
 };
 const campusOf = (text) => (String(text || '').match(CAMPUS) || [''])[0];
 
@@ -77,20 +86,20 @@ function choose(rows, unit) {
 }
 
 // 같은 대학·캠퍼스·학과의 작년 일반전형 결과 한 줄. 이름이 애매하면 붙이지 않는다.
-export function lastYearRow(rows, university, unit) {
+export function lastYearRow(rows, university, unit, year = PERCENTILE_YEAR) {
   const [school, campusName] = university.split(' ');
   const home = /국제|글로벌|다빈치/;
   const campus = campusOf(campusName) || campusOf((unit.unit.match(/\([^)]*\)/g) || []).join(' '));
   const method = unit.unit.match(METHOD)?.[0].replace(/\s/g, '');
-  const usable = rows.filter((r) => r.state === 'published' && r.round === 'jeongsi' && r.result_year === PERCENTILE_YEAR && r.university === school
+  const usable = rows.filter((r) => r.state === 'published' && r.round === 'jeongsi' && r.result_year === year && r.university === school
     && !SPECIAL.test(r.program_name) && !/지역인재/.test(r.unit)
     && (campusOf(r.campus) === campus || (!campus && school === '경북대학교' && campusOf(r.campus) === '상주') || (!campus && (home.test(campusOf(r.campus)) || (school === '강원대학교' && campusOf(r.campus) === '춘천'))) || (campus && !r.campus && new RegExp(campus).test(r.unit)))
     && (method ? String(r.program_name).replace(/\s/g, '').includes(method) : !/교과우수|지역균형/.test(r.program_name))
     && (r.final_cut_70 != null || publishedPercentile(r) || areaCuts(r)));
-  const own = exact(unit.unit); const alias = ALIAS[school]?.[own];
+  const own = exact(unit.unit); const alias = Object.entries(ALIAS[school] || {}).find(([name]) => exact(name) === own)?.[1];
   const tail = exact(unit.unit.replace(parent, ''));
   const picks = [
-    (r) => exact(r.unit) === own || exact(r.unit) === exact(alias),
+    (r) => exact(r.unit) === (alias ? exact(alias) : own),
     (r) => exact(r.unit.replace(parent, '')) === own,
     (r) => tail !== own && tail.length >= 3 && exact(r.unit) === tail,
   ];
@@ -108,6 +117,7 @@ export function lastYearRow(rows, university, unit) {
     if (!hit.length) continue;
     return choose(hit, unit);
   }
+  if (year !== PERCENTILE_YEAR) return null; // 계열 구성은 작년 요강에서만 확인했다
   const broad = Object.entries(BROAD[school] || {}).find(([, list]) => list.includes(unit.unit))?.[0];
   const row = broad && choose(usable.filter((r) => r.unit === broad), { ...unit, group: '' });
   return row ? { ...row, broad } : null;
@@ -230,7 +240,7 @@ export function findPlaces(scores, rules, units, rows) {
       if (calculation.status !== 'ok') { held.push({ ...item, reason: calculation.reasons.join(' ') }); continue; }
       const row = lastYearRow(own, university, unit);
       const compared = compareUnit(scores, rule, calculation, row);
-      if (compared) found.push({ ...item, total: calculation.total, ...compared, broad: row.broad, band: bandOf(compared.diff) });
+      if (compared) found.push({ ...item, total: calculation.total, ...compared, row, broad: row.broad, band: bandOf(compared.diff) });
       else noData.push({ ...item, total: calculation.total });
     }
   }
@@ -268,7 +278,7 @@ export function findPlacesNext(scores, next, now, rows) {
           else reason = calculation.reasons.join(' ');
         }
       }
-      if (compared) found.push({ ...item, ...compared, broad: row.broad, band: bandOf(compared.diff) });
+      if (compared) found.push({ ...item, ...compared, row, broad: row.broad, band: bandOf(compared.diff) });
       else if (reason) held.push({ ...item, reason });
       else noData.push(item);
     }

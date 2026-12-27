@@ -88,7 +88,7 @@ test('모든 학과가 네 갈래 중 하나로 나뉘고 지역이 정해진다
   for (const x of o.noData) assert.ok(REGION_NAMES.includes(x.region));
   assert.equal(regionOf('단국대학교', '경영학과 (천안)'), '충청');
 });
-test('구간 기준', () => { assert.deepEqual([4, 1, -2, -2.1].map(bandOf), ['안정', '적정', '소신', '상향']); });
+test('구간 기준', () => { assert.deepEqual([4, 1, -2, -2.1].map(bandOf), ['여유', '조금 높음', '비슷', '낮음']); });
 test('2028학년도: 통합형 성적으로 찾고 환산점수만 있는 대학은 2027 산식으로 견준다', async () => {
   const { COMPASS_RULES: R28, COMPASS_UNITS: U28 } = await import('../compass-rules.js');
   const next = { ...mine, math: { ...mine.math, type: 'common' }, inquiry: [{ ...mine.inquiry[0], type: 'social' }, { ...mine.inquiry[1], type: 'science' }] };
