@@ -104,3 +104,13 @@ test('과목별 오르는 점수는 대학이 쓰는 지표로 계산한다', ()
   assert.deepEqual(gain('cnu-2027-sci', '수학'), { label: '수학 표준점수 1점', gain: 0.68 });
   assert.deepEqual(gain('kunsan-2027-hum', '국어'), { label: '국어 백분위 1', gain: 3 });
 });
+
+test('수시 이월 때만 뽑는 학과: 인원은 비우고 계산 규칙은 있다', () => {
+  const want = {동덕여자대학교: 21, 국민대학교: 17, 인하대학교: 13, 경상국립대학교: 10, 경북대학교: 3, 세종대학교: 6, 가톨릭대학교: 1, 제주대학교: 1, 연세대학교: 1, 강원대학교: 8};
+  for (const [name, n] of Object.entries(want)) {
+    const list = COMPASS_UNITS_2027[name].filter((u) => u.carry); assert.equal(list.length, n, name);
+    for (const u of list) { assert.equal(u.quota, null, u.unit); assert.ok(COMPASS_RULES_2027.some((r) => r.university === name && r.track === u.track), u.unit); assert.equal(COMPASS_UNITS_2027[name].filter((x) => x.unit === u.unit && x.group === u.group).length, 1, u.unit); }
+  }
+  const jeju = COMPASS_RULES_2027.find((r) => r.university === '제주대학교' && r.track === 'common');
+  assert.equal(Math.round(Object.values(jeju.areas).reduce((a, x) => a + x.share, 0) * 100), 100); assert.equal(jeju.mathMultiplier, undefined);
+});
