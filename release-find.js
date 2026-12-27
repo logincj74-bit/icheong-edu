@@ -1,11 +1,11 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass53';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass53';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass53';
-import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass53';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass53';
-import { admitsText, groupChange } from './compass-outlook.js?v=compass53';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass53';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass54';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass54';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass54';
+import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass54';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass54';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass54';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass54';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
