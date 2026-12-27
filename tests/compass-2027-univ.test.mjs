@@ -86,6 +86,18 @@ test('인원 합이 모집요강 총계와 같고 모든 모집단위에 규칙�
   assert.equal(new Set(COMPASS_RULES_2027.map((r) => r.id)).size, COMPASS_RULES_2027.length);
 });
 
+test('수시 이월 때만 뽑는 학과는 인원을 지어내지 않고 표시하며 계열 비율이 원문과 같다', () => {
+  const carry = (name) => COMPASS_UNITS_2027[name].filter((u) => u.carry);
+  assert.equal(carry('조선대학교').length, 49); assert.equal(carry('전남대학교').length, 10);
+  for (const u of [...carry('조선대학교'), ...carry('전남대학교')]) assert.equal(u.quota, null, u.unit);
+  const best = scores(area(150, 100, 150), area(140, 100, 140), 'calculus', 1, 1, [x('science', 75, 100, 75), x('science', 70, 100, 70)]);
+  for (const t of ['natural', 'nursing', 'hum', 'all', 'arts', 'medical']) assert.equal(total(best, `chosun-2027-${t}`), 810, t);
+  const uneven = scores(area(100, 80), area(100, 60), 'probability', 2, 3, [x('social', 50, 70), x('social', 50, 40)]);
+  assert.equal(total(uneven, 'chosun-2027-hum'), 629); // 192 + 120 + 195 + 112 + 10
+  assert.equal(total(uneven, 'chosun-2027-all'), 625); // 160 + 120 + 195 + 140 + 10
+  assert.equal(total(uneven, 'chosun-2027-arts'), 665); // 320 + 195 + 140 + 10
+});
+
 test('과목별 오르는 점수는 대학이 쓰는 지표로 계산한다', () => {
   const s = scores(area(120, 80), area(120, 80), 'calculus', 2, 1, [x('science', 60, 80), x('science', 60, 80)]);
   const gain = (id, label) => subjectGains(s, rule(id)).find((y) => y.label.startsWith(label));
