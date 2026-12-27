@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareLines, refreshCompare, toPick, comboCount, comboRows, emptyCombo, putPick, removePick, sanitizeCombo } from '../compass-combo.js';
+import { gapText, scoreText, subjectText, verdictText, compareLines, refreshCompare, toPick, comboCount, comboRows, emptyCombo, putPick, removePick, sanitizeCombo } from '../compass-combo.js';
 
 // 가상 데이터만 쓴다.
 const pick = (group, university = '가상대학교', unit = '가상학과') => ({ year: '2027', university, unit, group, quota: 10 });
@@ -46,7 +46,7 @@ const item = { university: '가상대학교', unit: '가상학과', group: '가'
 
 test('대학 찾기의 비교를 넣은 성적과 함께 옮긴다', () => {
   const { added } = putPick(emptyCombo(), toPick(item, '2027', '성적A'));
-  assert.deepEqual(added.compare, { band: '비슷', diff: 0.5, scores: '성적A', lines: ['내 700.12 / 작년 699 · 작년과 같은 계산 방식'] });
+  assert.deepEqual(added.compare, { band: '비슷', diff: 0.5, scores: '성적A', unsure: false, points: { mine: 700.123, cut: 699, unit: '점', rough: false, mean: false }, subjects: '', lines: ['내 700.12 / 작년 699 · 작년과 같은 계산 방식'] });
   assert.deepEqual(compareLines({ how: 'average', kind: '평균' }), [{ text: '작년 합격자 평균과 비교', sure: false }]);
 });
 
@@ -62,4 +62,27 @@ test('성적을 바꿔 다시 찾으면 비교도 바뀌고, 견주지 못한 �
 
 test('저장된 비교가 깨졌으면 비교 없이 되살린다', () => {
   assert.equal(sanitizeCombo({ 가: { ...pick('가'), compare: { band: '여유' } } })['가'].compare, null);
+});
+
+test('부족한 점수와 대략의 위치를 쉬운 말로 적는다', () => {
+  assert.equal(gapText({ mine: 812.3, cut: 830.1, unit: '점' }), '17.8점 부족해요');
+  assert.equal(gapText({ mine: 90, cut: 88.5, unit: '백분위' }), '백분위 1.5 높아요');
+  assert.match(verdictText({ band: '여유', diff: 5 }), /합격 가능권/);
+  assert.match(verdictText({ band: '비슷', diff: -1 }), /합격선 근처/);
+  assert.match(verdictText({ band: '낮음', diff: -3 }), /추가합격/);
+  assert.match(verdictText({ band: '낮음', diff: -9 }), /많이 낮아요/);
+  assert.match(verdictText({ band: '여유', diff: 5, unsure: true, points: { mean: true } }), /^참고만: 작년 합격자 평균/);
+});
+
+test('넣은 성적과 과목별 비교를 적고, 쓰지 않는 표준점수는 적지 않는다', () => {
+  const s = { korean: { standard: 120, percentile: 80 }, math: { standard: 110, percentile: 70, elective: '미적분' }, english: { grade: 2 }, history: { grade: 3 }, inquiry: [{ name: '사회탐구', standard: 0, percentile: 60 }, { name: '과학탐구', standard: 0, percentile: 71 }] };
+  assert.equal(scoreText(s), '넣은 성적 (표준점수/백분위): 국어 120/80, 수학(미적분) 110/70, 사회탐구 백분위 60, 과학탐구 백분위 71, 영어 2등급, 한국사 3등급');
+  assert.equal(subjectText(s, { korean: 85, math: 75, inquiry: [['social', 70], ['science', 71]], english: 3 }), '과목별 백분위 (나/작년): 국어 80/85 · 수학 70/75 · 탐구 평균 65.5/70.5 · 영어 2/3등급');
+  assert.equal(subjectText(s, null), '');
+});
+
+test('견주지 못한 까닭을 적고 저장해도 남긴다', () => {
+  const combo = putPick(emptyCombo(), toPick(item, '2027', '성적A')).combo;
+  const next = refreshCompare(combo, [], '2027', '성적B', null, () => '계산 보류');
+  assert.equal(sanitizeCombo(JSON.parse(JSON.stringify(next)))['가'].why, '계산 보류');
 });

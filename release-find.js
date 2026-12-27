@@ -1,11 +1,11 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass46';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass46';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass46';
-import { compareLines, toPick } from './compass-combo.js?v=compass46';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass46';
-import { admitsText, groupChange } from './compass-outlook.js?v=compass46';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass46';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass47';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass47';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass47';
+import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass47';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass47';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass47';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass47';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -24,7 +24,7 @@ const SECTIONS = [
 const FIRST = 10;
 const REACH = -8;
 
-export function buildFindView({ user, loadRows, resultSource, print, openDetail, combo }) {
+export function buildFindView({ user, loadRows, resultSource, print, openDetail, combo, onScores }) {
   const view = el('div', null, 'compass-find');
   const intro = el('p', null, 'pilot-note');
   // 2027은 선택과목이 있는 올해 수능, 2028은 현재 고2가 보는 통합형 수능이다.
@@ -137,12 +137,6 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail,
     return { rows, missed };
   }
 
-  // 출력물에서도 어떤 성적으로 찾았는지 알 수 있게 적는다.
-  function entered(s) {
-    const area = (label, x, detail) => `${label}${detail ? `(${detail})` : ''} ${x.standard}/${x.percentile}`;
-    return `넣은 성적 (표준점수/백분위): ${[area('국어', s.korean, s.korean.elective), area('수학', s.math, s.math.elective), ...s.inquiry.map((x) => area(x.name, x)), `영어 ${s.english.grade}등급`, `한국사 ${s.history.grade}등급`].join(', ')}`;
-  }
-
   // 담은 곳이 바뀌면 화면에 있는 '담기' 단추를 모두 다시 그린다.
   const marks = [];
   combo.onChange(() => marks.forEach((f) => f()));
@@ -162,14 +156,15 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail,
     const add = el('button', null, 'find-add'); add.type = 'button';
     const said = el('p', null, 'find-said'); said.setAttribute('role', 'status');
     const mark = () => { const on = combo.has(y, item); add.textContent = on ? '담김' : '담기'; add.setAttribute('aria-pressed', String(on)); add.setAttribute('aria-label', `${short(item.university)} ${item.unit} ${item.group}군에 ${on ? '담김' : '담기'}`); if (!on) said.textContent = ''; };
-    add.addEventListener('click', () => { said.textContent = combo.put(toPick(item, y, entered(scores))); });
+    add.addEventListener('click', () => { said.textContent = combo.put(toPick(item, y, scoreText(scores), scores)); });
     mark(); marks.push(mark);
     li.append(open, add, said);
     return li;
   }
 
   function show(found, scores, rows, missed, picked, y) {
-    combo.refresh(y, found.found, entered(scores));
+    combo.refresh(y, found.found, scoreText(scores), scores);
+    onScores?.(scores, y);
     const next = y === '2028';
     let group = '';
     const inRegion = (x) => !picked.length || picked.includes(x.region);
@@ -205,7 +200,7 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail,
       b.addEventListener('click', () => { group = value; draw(); });
       bar.append(b);
     }
-    out.replaceChildren(el('h3', `${y}학년도 내 점수로 갈 만한 대학`), el('p', entered(scores), 'source-note'),
+    out.replaceChildren(el('h3', `${y}학년도 내 점수로 갈 만한 대학`), el('p', scoreText(scores), 'source-note'),
       ...(next ? [el('p', '2028학년도부터 수능이 통합형으로 바뀌어 작년 합격선과 바로 견줄 수 없어요. 모든 결과를 참고만 하세요.', 'compass-warn')] : []),
       el('p', '숫자는 작년 합격선(최종등록자 70% 컷)과의 차이를 백분위로 바꾼 어림값이에요. +면 내가 높아요. 누르면 자세한 점수가 나오고, 담기를 누르면 지원 조합에 들어가요. 모집인원은 수시 이월 전이라 늘어날 수 있어요.', 'source-note'),
       el('p', next ? "'참고만'은 대학이 자기 기준 점수만 공개해서, 내 점수를 그 기준에 가깝게 계산해 견준 학과예요." : "'작년과 같은 계산 방식'은 두 해 모집요강을 대조해 확인한 학과예요. 표준점수는 해마다 시험 난이도에 따라 조금 달라질 수 있어요. '참고만'은 작년 계산 방식이 다르거나 확인하지 못한 학과예요.", 'source-note'), bar, sections);

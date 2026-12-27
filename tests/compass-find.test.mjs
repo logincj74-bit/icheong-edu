@@ -129,3 +129,9 @@ test('합격선 칸이 비어도 과목별 백분위가 있으면 쓴다', () =>
   const r = row({ university: '홍익대학교', unit: '경영학부', final_cut_70: null, note: same });
   assert.equal(lastYearRow([r], '홍익대학교', { unit: '경영학부', group: '다' }), r);
 });
+
+test('과목별 백분위로 견준 학과는 내 점수와 작년 합격선 점수를 함께 준다', () => {
+  const { rule } = pick('단국대학교', '국어국문학과'); const c = calculateCompass(mine, rule);
+  const at = compareUnit(mine, rule, c, row({ university: '단국대학교', note: '백분위 70% 국어 99.0 수학 99.0 탐구1 사탐 99.0 탐구2 사탐 99.0 평균백분위 99.0 한국사등급 1.0 영어등급 1.0' }));
+  assert.equal(at.points.mine, c.total); assert.ok(at.points.cut > at.points.mine); assert.ok(at.diff < 0); assert.equal(at.subjects.korean, 99);
+});

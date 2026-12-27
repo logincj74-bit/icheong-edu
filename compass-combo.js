@@ -19,13 +19,43 @@ const cleanPick = (pick) => {
     group: pick.group,
     quota: Number.isFinite(quota) && quota > 0 ? quota : null,
     compare: cleanCompare(pick.compare),
+    why: typeof pick.why === 'string' ? pick.why : '',
   };
 };
 
 // 대학 찾기에서 온 비교 결과. 하나라도 빠지면 비교하지 않은 것으로 둔다.
 function cleanCompare(c) {
   if (!c || typeof c.band !== 'string' || !Number.isFinite(c.diff) || typeof c.scores !== 'string') return null;
-  return { band: c.band, diff: c.diff, scores: c.scores, lines: (Array.isArray(c.lines) ? c.lines : []).map(String) };
+  const p = c.points;
+  const points = p && Number.isFinite(p.mine) && Number.isFinite(p.cut) ? { mine: p.mine, cut: p.cut, unit: String(p.unit || '점'), rough: p.rough === true, mean: p.mean === true } : null;
+  return { band: c.band, diff: c.diff, scores: c.scores, unsure: c.unsure === true, points, subjects: typeof c.subjects === 'string' ? c.subjects : '', lines: (Array.isArray(c.lines) ? c.lines : []).map(String) };
+}
+
+// 넣은 성적을 한 줄로 적는다. 그 대학들이 쓰지 않아 비워 둔 표준점수는 적지 않는다.
+export function scoreText(s) {
+  const area = (label, x, detail) => `${label}${detail ? `(${detail})` : ''} ${x.standard > 0 ? `${x.standard}/${x.percentile}` : `백분위 ${x.percentile}`}`;
+  return `넣은 성적 (표준점수/백분위): ${[area('국어', s.korean, s.korean.elective), area('수학', s.math, s.math.elective), ...s.inquiry.map((x) => area(x.name, x)), `영어 ${s.english.grade}등급`, `한국사 ${s.history.grade}등급`].join(', ')}`;
+}
+
+// 작년 결과로 본 대략의 위치. 합격 확률이 아니다.
+export function verdictText({ band, diff, unsure, points }) {
+  const line = points?.mean ? '합격자 평균' : '합격선';
+  const text = { 여유: `작년 ${line}보다 넉넉해요. 합격 가능권이에요`, '조금 높음': `작년 ${line}보다 조금 높아요. 합격 가능권이에요`, 비슷: `작년 ${line} 근처예요. 경쟁률과 충원에 따라 달라져요` }[band]
+    || (diff < -8 ? `작년 ${line}보다 많이 낮아요. 합격이 어려워요` : `작년 ${line}보다 낮아요. 추가합격을 기대해야 해요`);
+  return unsure ? `참고만: ${text}` : text;
+}
+export function gapText(points) {
+  const gap = round2(points.mine - points.cut); const unit = points.unit === '점' ? '점' : '';
+  if (!gap) return '작년과 같아요';
+  return `${points.unit === '점' ? '' : `${points.unit} `}${Math.abs(gap).toLocaleString('ko-KR')}${unit} ${gap < 0 ? '부족해요' : '높아요'}`;
+}
+// 발표된 과목별 70% 컷과 내 백분위를 나란히 적는다.
+export function subjectText(scores, area) {
+  if (!area) return '';
+  const mean = (list) => round2(list.reduce((a, b) => a + b, 0) / list.length);
+  const parts = [`국어 ${scores.korean.percentile}/${area.korean}`, `수학 ${scores.math.percentile}/${area.math}`, `탐구 평균 ${mean(scores.inquiry.map((x) => x.percentile))}/${mean(area.inquiry.map((x) => x[1]))}`];
+  if (area.english) parts.push(`영어 ${scores.english.grade}/${area.english}등급`);
+  return `과목별 백분위 (나/작년): ${parts.join(' · ')}`;
 }
 
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -42,20 +72,28 @@ export function compareLines(item) {
   return lines;
 }
 
-export const toPick = (item, year, scores) => ({
+// 환산점수로 견준 곳은 점수를, 백분위로만 견준 곳은 백분위를 적는다.
+function pointsOf(item) {
+  if (item.points) return item.points;
+  if (!Number.isFinite(item.mine) || !Number.isFinite(Number(item.cut))) return null;
+  return { mine: item.mine, cut: Number(item.cut), unit: item.how === 'average' ? '백분위' : item.scale || '점', mean: item.kind === '평균' };
+}
+
+// scores: 화면에 적을 성적 한 줄, input: 과목별로 견줄 때 쓰는 성적
+export const toPick = (item, year, scores, input) => ({
   year, university: item.university, unit: item.unit, group: item.group, quota: item.quota,
-  compare: { band: item.band, diff: item.diff, scores, lines: compareLines(item).map((x) => x.text) },
+  compare: { band: item.band, diff: item.diff, scores, unsure: compareLines(item).some((x) => !x.sure), points: pointsOf(item), subjects: input ? subjectText(input, item.subjects) : '', lines: compareLines(item).map((x) => x.text) },
 });
 
 export const samePick = (a, b) => Boolean(a && b && a.university === b.university && a.unit === b.unit && a.group === b.group);
 
 // 성적을 바꿔 다시 찾으면 담은 곳의 비교도 새 성적으로 바꾼다. 새로 견주지 못한 곳은 옛 비교를 지운다.
-export function refreshCompare(combo, items, year, scores) {
+export function refreshCompare(combo, items, year, scores, input, whyOf = () => '') {
   const next = emptyCombo();
   for (const { group, pick } of comboRows(combo)) {
     if (!pick) continue;
     const item = items.find((x) => samePick(x, pick));
-    next[group] = item ? cleanPick(toPick(item, year, scores)) : { ...pick, compare: null };
+    next[group] = item ? cleanPick(toPick(item, year, scores, input)) : { ...pick, compare: null, why: whyOf(pick) };
   }
   return next;
 }
@@ -136,7 +174,7 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
   searchWrap.append(unitSearch); form.append(searchWrap);
   const unitSelect = select('모집단위 (수능위주)', form);
   form.append(el('button', '조합에 담기'));
-  direct.append(el('p', '직접 고르면 내 점수 비교는 나오지 않아요. 성적을 넣고 대학 찾기를 하면 비교가 채워져요.', 'source-note'), form);
+  direct.append(el('p', '직접 고르면 내 점수 비교는 나오지 않아요. 정시 상담에서 성적을 넣으면 비교가 채워져요.', 'source-note'), form);
   view.append(el('p', "'대학 찾기' 결과에서 담기를 누르면 가·나·다군에 한 곳씩 들어가요. 같은 군에 다시 담으면 바뀌어요. 이 기기에만 남고 로그아웃하면 지워져요.", 'source-note'), top, notice, sheet, actions, direct);
 
   const unitsOf = () => years[yearSelect.value]?.[univSelect.value] || [];
@@ -172,9 +210,13 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
         box.append(el('strong', nameOf(pick)), el('p', quota ? `올해 ${quota}명 모집` : '올해 모집인원은 모집요강에서 확인하세요'));
         if (pick.compare) {
           const verdict = el('p', null, 'compass-verdict');
-          verdict.append(el('span', pick.compare.band, `compass-badge ${tones[pick.compare.band] || ''}`), el('b', ` ${signed(pick.compare.diff)}`));
-          box.append(verdict, ...pick.compare.lines.map((t) => el('p', t, 'source-note')));
-        } else box.append(el('p', '내 점수 비교 없음', 'source-note'));
+          const { points, subjects } = pick.compare;
+          verdict.append(el('span', pick.compare.band, `compass-badge ${tones[pick.compare.band] || ''}`), el('b', points ? gapText(points) : `백분위 ${signed(pick.compare.diff)}`));
+          box.append(verdict, el('p', verdictText(pick.compare), 'combo-say'));
+          if (points) box.append(el('p', `내 ${points.unit === '점' ? '점수' : '백분위'} ${round2(points.mine).toLocaleString('ko-KR')} · 작년 ${points.mean ? '평균' : '합격선'} ${points.rough ? '약 ' : ''}${round2(points.cut).toLocaleString('ko-KR')}`));
+          if (subjects) box.append(el('p', subjects, 'source-note'));
+          box.append(...pick.compare.lines.map((t) => (points ? t.replace(/내 \S+ \/ 작년 \S+/, '').replace(/^ · | · $/g, '') : t)).filter((t) => t && t !== '참고만').map((t) => el('p', t, 'source-note')));
+        } else box.append(el('p', pick.why || '내 점수 비교 없음. 정시 상담에서 성적을 넣으면 채워져요.', 'source-note'));
         if (outlook) {
           const slot = el('div'); slot.append(el('p', '작년 결과를 불러오는 중…', 'source-note')); box.append(slot);
           waits.push(Promise.resolve().then(() => outlook(pick.university, pick)).then((x) => slot.replaceChildren(x),
@@ -187,7 +229,7 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
       cards.append(box);
     }
     sheet.append(cards);
-    if (rows.some((r) => r.pick?.compare)) sheet.append(el('p', '+/− 숫자는 작년 합격선과의 차이를 백분위로 바꾼 어림값이에요. +면 내가 높아요.', 'source-note'));
+    if (rows.some((r) => r.pick?.compare)) sheet.append(el('p', '작년 최종등록자의 70% 합격선과 견준 대략의 위치예요. 올해 합격을 보장하지 않아요. 대학마다 만점이 달라 부족한 점수를 대학끼리 견주지는 마세요. ‘약’이 붙은 합격선은 발표된 과목별 백분위를 올해 계산 방식에 넣은 어림값이에요.', 'source-note'));
     if (year === '2028' && count) sheet.append(el('p', '2028학년도부터 수능이 통합형으로 바뀌어 작년 합격선과 바로 견줄 수 없어요. 참고만 하세요.', 'compass-warn'));
     sheet.append(el('p', '모집인원은 수시 이월 전 자료라 늘어날 수 있어요. 원서를 내기 전에 대학 모집요강에서 최종 인원을 확인하세요.', 'source-note'));
     clear.disabled = !count; printer.disabled = !count || waits.length > 0;
@@ -227,7 +269,9 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
     view, put,
     has: (year, item) => samePick(combos[year]?.[item.group], item),
     count: () => comboCount(combos[yearSelect.value]),
-    refresh: (year, items, scores) => { if (comboCount(combos[year] || {})) { combos[year] = refreshCompare(combos[year], items, year, scores); changed(); } },
+    picks: (year) => comboRows(combos[year] || {}).map((r) => r.pick).filter(Boolean),
+    open: (year) => { yearSelect.value = year; notice.textContent = ''; fillUniversities(); draw(); listeners.forEach((f) => f()); },
+    refresh: (year, items, scores, input, whyOf) => { if (comboCount(combos[year] || {})) { combos[year] = refreshCompare(combos[year], items, year, scores, input, whyOf); changed(); } },
     onChange: (f) => { listeners.push(f); f(); },
   };
 }
