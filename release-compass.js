@@ -12,7 +12,7 @@ import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.
 import { findPlaces, lastYearRow } from './compass-find.js?v=compass47';
 import { buildSusiView } from './release-susi.js?v=compass47';
 import { buildFindView } from './release-find.js?v=compass47';
-import { buildComboView, scoreText } from './compass-combo.js?v=compass47';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass47';
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {
@@ -588,6 +588,14 @@ const outlook = async (university, unit) => {
         showReference(reference, university, unit, referencePosition(rows, university, unit, r), year);
         const picked = yearData().units[university]?.find((x) => x.unit === unit);
         if (picked) reference.querySelector('h4').after(showOutlook(rows, university, picked));
+        // 올해 수능은 지원 조합과 같은 도표로 보여 준다. 따로 확인한 참고 위치가 있으면 그것을 그대로 쓴다.
+        const place = year === '2027' && picked && !reference.querySelector('.compass-verdict')
+          && findPlaces(scores, COMPASS_RULES_2027, { [university]: [picked] }, rows.filter((x) => x.round === 'jeongsi' && x.result_year === PERCENTILE_YEAR)).found[0];
+        if (place) {
+          const { compare: mine } = toPick(place, year, '', scores);
+          reference.querySelectorAll(':scope > .empty-state').forEach((x) => x.remove());
+          reference.querySelector('h4').after(gaugeOf([{ title: unit, compare: mine }]), compareBlock(mine, BAND_TONES));
+        }
       })
       .catch(() => reference.replaceChildren(el('p', '지난 입결을 불러오지 못했어요. 다시 계산해 주세요.', 'empty-state')));
     Promise.allSettled([referred, compared]).then(() => { print.disabled = false; });
