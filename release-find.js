@@ -1,9 +1,9 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass42';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass42';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass42';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass42';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass42';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass43';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass43';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass43';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass43';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass43';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -146,6 +146,7 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail 
     const open = el('button', null, 'find-item'); open.type = 'button';
     const words = el('span');
     words.append(el('strong', `${short(item.university)} ${item.unit}`), el('small', [`${item.group}군`, item.quota && `${item.quota}명`, item.region].filter(Boolean).join(' · ')));
+    if (item.broad) words.append(el('small', `작년에는 ${item.broad}로 뽑음 · 그 합격선과 비교`, 'find-unsure'));
     if (item.how === 'score') words.append(el('small', `참고만 · 내 ${Math.round(item.mine * 100) / 100} / 작년 ${item.cut}`, 'find-unsure'));
     if (item.how === 'same') words.append(el('small', `내 ${Math.round(item.mine * 100) / 100} / 작년 ${item.cut} · 작년과 같은 계산 방식`, 'find-same'));
     if (item.how === 'old') words.append(el('small', `내 ${Math.round(item.mine * 100) / 100} / 작년 ${item.cut} · 작년 방식으로 계산`, 'find-same'));

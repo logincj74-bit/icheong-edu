@@ -105,3 +105,27 @@ test('2028학년도: 통합형 성적으로 찾고 환산점수만 있는 대학
   assert.equal(jeju.how, 'average'); assert.equal(jeju.cut, 60);
   assert.equal(o.found.length, 2);
 });
+test('괄호 속 구분까지 같은 학과를 잇고 다르면 잇지 않는다', () => {
+  const list = ['인문', '자연'].map((x) => row({ university: '원광대학교', unit: `치의예과(${x})`, program_name: '일반' }));
+  assert.equal(lastYearRow(list, '원광대학교', { unit: '치의예과(인문)', group: '나' }), list[0]);
+  assert.equal(lastYearRow([list[1]], '원광대학교', { unit: '치의예과(인문)', group: '나' }), null);
+  const suwon = row({ university: '경기대학교', unit: '자유전공학부(수원)' });
+  assert.equal(lastYearRow([suwon], '경기대학교', { unit: '자유전공학부(서울)', group: '나' }), null);
+});
+test('학부·대학 이름이 앞뒤로 붙은 전공과 이름이 바뀐 단과대학을 잇는다', () => {
+  const one = (university, unit, now, o = {}) => { const r = row({ university, unit, ...o }); assert.equal(lastYearRow([r], university, { unit: now, group: '가' }), r); };
+  one('중앙대학교', '경영학부(경영학)', '경영학부 경영학');
+  one('부산대학교', '공과대학 전기전자공학부(전자공학전공)', '전기전자공학부 전자공학전공');
+  one('고려대학교', '경영대학', '경영학과', { campus: '서울' });
+  one('경북대학교', '치위생학과', '치위생학과', { campus: '상주' });
+});
+test('작년에 계열로 뽑은 세종대 학과는 그 계열과 비교하고 밝힌다', () => {
+  const it = row({ university: '세종대학교', unit: 'IT계열', csat_group: 'ga' });
+  assert.equal(lastYearRow([it], '세종대학교', { unit: '컴퓨터공학과', group: '나' }).broad, 'IT계열');
+  assert.equal(lastYearRow([it], '세종대학교', { unit: '기계공학과', group: '가' }), null);
+  assert.equal(lastYearRow([it], '세종대학교', { unit: 'IT계열', group: '가' }).broad, undefined);
+});
+test('합격선 칸이 비어도 과목별 백분위가 있으면 쓴다', () => {
+  const r = row({ university: '홍익대학교', unit: '경영학부', final_cut_70: null, note: same });
+  assert.equal(lastYearRow([r], '홍익대학교', { unit: '경영학부', group: '다' }), r);
+});

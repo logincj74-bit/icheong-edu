@@ -1,10 +1,10 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass42';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass42';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass42';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass42';
+import { calculateCompass } from './compass-engine.js?v=compass43';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass43';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass43';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass43';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -38,7 +38,43 @@ export function regionOf(university, unit = '') {
 
 const strip = (name) => String(name || '').replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/[\s·・,ㆍ/-]/g, '').replace(/통합선발$/, '');
 const stem = (name) => strip(name).replace(/(학과|학부|전공|과|부)$/, '');
+// 괄호 안까지 살린 이름. '간호학과(인문)'과 '간호학과(자연)'을 서로 다른 학과로 본다. 캠퍼스·전형 표기만 뺀다.
+const exact = (name) => String(name || '').replace(/\((?:교과우수전형|지역균형)\)/g, '')
+  .replace(/\(([^)]*)\)/g, (all, inner) => (campusOf(inner) && !/(전공|계열|학과)/.test(inner) ? '' : all))
+  .replace(/[\s·・‧ᆞㆍ.,/()[\]-]/g, '').replace(/전공$/, '');
+const parent = /^\S*(?:대학|대학원|학부) (?=\S)/;
+// 이름은 달라도 같은 모집단위: 단과대학에 학과가 하나뿐이거나 과정 이름만 다르다.
+const ALIAS = {
+  고려대학교: { 경영학과: '경영대학', 간호학과: '간호대학', 의학과: '의과대학' },
+  전남대학교: { 치의학전문대학원학석사통합과정: '치의학과' },
+};
 const campusOf = (text) => (String(text || '').match(CAMPUS) || [''])[0];
+
+// 작년에는 계열로 묶어 뽑은 학과. 2026 정시 모집요강 5쪽 '계열(유형2) 선발 안내'의 선택 가능 전공 그대로다.
+const BROAD = {
+  세종대학교: {
+    인문사회계열: ['국어국문학과', '국제학부', '역사학과', '교육학과', '행정학과', '미디어커뮤니케이션학과', '법학과'],
+    경상호텔관광계열: ['경영학부', '경제학과', '호텔관광외식경영학부'],
+    자연생명계열: ['수학통계학과', '물리천문학과', '화학과', '생명시스템학부'],
+    IT계열: ['AI융합전자공학과', '반도체시스템공학과', '컴퓨터공학과', '정보보호학과'],
+    첨단융합계열: ['인공지능데이터사이언스학과', 'AI로봇학과', '지능정보융합학과', '콘텐츠소프트웨어학과'],
+    공과계열: ['건축공학과', '건축학과', '건설환경공학과', '환경융합공학과', '에너지자원공학과', '기계공학과', '나노신소재공학과', '양자원자력공학과', '우주항공시스템공학부 우주항공공학전공'],
+  },
+};
+// 괄호 속 구분(인문/자연, 서울/수원 등)이 서로 다르면 같은 학과가 아니다.
+const SPLIT = /인문|자연|이공|예체능|서울|수원|야간|\(야\)/g;
+const splitOf = (name) => [...new Set((String(name).match(/[([][^)\]]*[)\]]/g) || []).join(' ').match(SPLIT) || [])].sort().join();
+const clash = (a, b) => { const x = splitOf(a); const y = splitOf(b); return Boolean(x && y && x !== y); };
+
+function choose(rows, unit) {
+  let hit = rows;
+  const group = hit.filter((r) => ({ ga: '가', na: '나', da: '다' })[r.csat_group] === unit.group);
+  if (group.length) hit = group;
+  // 같은 이름이 여러 줄이면 '일반' 전형 하나만 남을 때만 쓴다.
+  if (hit.length > 1) { const plain = hit.filter((r) => /일반/.test(r.program_name)); if (plain.length) hit = plain; }
+  if (hit.length > 1) { const first = hit.filter((r) => /일반전형1/.test(r.program_name)); if (first.length) hit = first; }
+  return hit.length === 1 ? hit[0] : null;
+}
 
 // 같은 대학·캠퍼스·학과의 작년 일반전형 결과 한 줄. 이름이 애매하면 붙이지 않는다.
 export function lastYearRow(rows, university, unit) {
@@ -46,26 +82,35 @@ export function lastYearRow(rows, university, unit) {
   const home = /국제|글로벌|다빈치/;
   const campus = campusOf(campusName) || campusOf((unit.unit.match(/\([^)]*\)/g) || []).join(' '));
   const method = unit.unit.match(METHOD)?.[0].replace(/\s/g, '');
-  const pool = rows.filter((r) => r.state === 'published' && r.round === 'jeongsi' && r.result_year === PERCENTILE_YEAR && r.university === school
+  const usable = rows.filter((r) => r.state === 'published' && r.round === 'jeongsi' && r.result_year === PERCENTILE_YEAR && r.university === school
     && !SPECIAL.test(r.program_name) && !/지역인재/.test(r.unit)
-    && (campusOf(r.campus) === campus || (!campus && (home.test(campusOf(r.campus)) || (school === '강원대학교' && campusOf(r.campus) === '춘천'))) || (campus && !r.campus && new RegExp(campus).test(r.unit)))
+    && (campusOf(r.campus) === campus || (!campus && school === '경북대학교' && campusOf(r.campus) === '상주') || (!campus && (home.test(campusOf(r.campus)) || (school === '강원대학교' && campusOf(r.campus) === '춘천'))) || (campus && !r.campus && new RegExp(campus).test(r.unit)))
     && (method ? String(r.program_name).replace(/\s/g, '').includes(method) : !/교과우수|지역균형/.test(r.program_name))
-    && (r.final_cut_70 != null || publishedPercentile(r)));
+    && (r.final_cut_70 != null || publishedPercentile(r) || areaCuts(r)));
+  const own = exact(unit.unit); const alias = ALIAS[school]?.[own];
+  const tail = exact(unit.unit.replace(parent, ''));
+  const picks = [
+    (r) => exact(r.unit) === own || exact(r.unit) === exact(alias),
+    (r) => exact(r.unit.replace(parent, '')) === own,
+    (r) => tail !== own && tail.length >= 3 && exact(r.unit) === tail,
+  ];
+  for (const pick of picks) {
+    const row = choose(usable.filter(pick), unit);
+    if (row) return row;
+  }
   for (const key of [strip, stem]) {
     const wanted = key(unit.unit);
     const last = (name) => key(String(name).replace(/\([^)]*\)/g, '').trim().split(/\s+/).pop());
+    const pool = usable.filter((r) => !clash(r.unit, unit.unit));
     let hit = pool.filter((r) => key(r.unit) === wanted);
     if (!hit.length) hit = pool.filter((r) => /대학 /.test(r.unit) && last(r.unit) === wanted);
     if (!hit.length && /학부 /.test(unit.unit) && last(unit.unit).length >= 4) hit = pool.filter((r) => key(r.unit) === last(unit.unit));
     if (!hit.length) continue;
-    const group = hit.filter((r) => ({ ga: '가', na: '나', da: '다' })[r.csat_group] === unit.group);
-    if (group.length) hit = group;
-    // 같은 이름이 여러 줄이면 '일반' 전형 하나만 남을 때만 쓴다.
-    if (hit.length > 1) { const plain = hit.filter((r) => /일반/.test(r.program_name)); if (plain.length) hit = plain; }
-    if (hit.length > 1) { const first = hit.filter((r) => /일반전형1/.test(r.program_name)); if (first.length) hit = first; }
-    return hit.length === 1 ? hit[0] : null;
+    return choose(hit, unit);
   }
-  return null;
+  const broad = Object.entries(BROAD[school] || {}).find(([, list]) => list.includes(unit.unit))?.[0];
+  const row = broad && choose(usable.filter((r) => r.unit === broad), { ...unit, group: '' });
+  return row ? { ...row, broad } : null;
 }
 
 // 공개된 70% 컷의 과목별 백분위·등급. 대학 자료마다 적는 방법이 셋이다.
@@ -183,8 +228,9 @@ export function findPlaces(scores, rules, units, rows) {
       const calculation = done.get(unit.track);
       const item = { university, unit: unit.unit, group: unit.group, quota: unit.quota, region: regionOf(university, unit.unit), track: unit.track };
       if (calculation.status !== 'ok') { held.push({ ...item, reason: calculation.reasons.join(' ') }); continue; }
-      const compared = compareUnit(scores, rule, calculation, lastYearRow(own, university, unit));
-      if (compared) found.push({ ...item, total: calculation.total, ...compared, band: bandOf(compared.diff) });
+      const row = lastYearRow(own, university, unit);
+      const compared = compareUnit(scores, rule, calculation, row);
+      if (compared) found.push({ ...item, total: calculation.total, ...compared, broad: row.broad, band: bandOf(compared.diff) });
       else noData.push({ ...item, total: calculation.total });
     }
   }
@@ -222,7 +268,7 @@ export function findPlacesNext(scores, next, now, rows) {
           else reason = calculation.reasons.join(' ');
         }
       }
-      if (compared) found.push({ ...item, ...compared, band: bandOf(compared.diff) });
+      if (compared) found.push({ ...item, ...compared, broad: row.broad, band: bandOf(compared.diff) });
       else if (reason) held.push({ ...item, reason });
       else noData.push(item);
     }
