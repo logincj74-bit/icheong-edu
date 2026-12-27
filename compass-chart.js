@@ -28,10 +28,11 @@ const pattern = (id, deg, color, gap) => {
   p.append(node('path', { d: `M0 0v${gap}`, stroke: color, 'stroke-width': 1.6, opacity: 0.55 }));
   return p;
 };
-const zoneDefs = () => {
+let made = 0;
+const zoneDefs = (key) => {
   const defs = node('defs');
-  defs.append(pattern('zone-low', 45, '#a33b3b', 5), pattern('zone-near', 0, '#9a7b1e', 7),
-    pattern('zone-high', -45, '#3b6ea3', 6), pattern('zone-room', 90, '#2e7d5b', 8));
+  defs.append(pattern(`${key}-zone-low`, 45, '#a33b3b', 5), pattern(`${key}-zone-near`, 0, '#9a7b1e', 7),
+    pattern(`${key}-zone-high`, -45, '#3b6ea3', 6), pattern(`${key}-zone-room`, 90, '#2e7d5b', 8));
   return defs;
 };
 
@@ -40,7 +41,8 @@ export function gaugeChart(rows) {
   const W = 360; const L = 12; const w = W - 2 * L; const top = 40; const each = 62; const H = top + rows.length * each + 34;
   const say = rows.map((r) => `${r.title}: ${r.diff == null ? '견줄 자료 없음' : `${r.unsure ? '참고만, ' : ''}${r.value}`}`).join('. ');
   const g = svg(W, H, `작년 합격선에서 얼마나 떨어져 있는지. 가운데 세로선이 작년 합격선이고 점이 내 위치입니다. ${say}`);
-  g.append(zoneDefs());
+  const key = `chart${made += 1}`; // 무늬 id가 도표마다 달라야 숨은 도표의 무늬를 빌려 쓰지 않는다
+  g.append(zoneDefs(key));
   const at = (v) => gaugeSpot(v, L, w).x;
   g.append(node('text', { x: L, y: 15, 'font-size': 12.5, 'font-weight': 700, fill: SOFT }, '● 내 위치   ┃ 작년 합격선'));
   for (const [name, a, b] of ZONES) {
@@ -53,20 +55,20 @@ export function gaugeChart(rows) {
     g.append(node('text', { x: W - L, y: y + 16, 'text-anchor': 'end', 'font-size': 14, 'font-weight': r.diff == null ? 600 : 800, fill: r.diff == null ? SOFT : INK }, label));
     for (const [, a, b, color, pat] of ZONES) {
       g.append(node('rect', { x: at(a) + 1, y: y + 26, width: at(b) - at(a) - 2, height: 16, rx: 4, fill: color }),
-        node('rect', { x: at(a) + 1, y: y + 26, width: at(b) - at(a) - 2, height: 16, rx: 4, fill: `url(#${pat})` }));
+        node('rect', { x: at(a) + 1, y: y + 26, width: at(b) - at(a) - 2, height: 16, rx: 4, fill: `url(#${key}-${pat})` }));
     }
     if (r.diff == null) {
       g.append(node('text', { x: W / 2, y: y + 39, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: SOFT }, '견줄 자료 없음'));
       return;
     }
     const { x, over } = gaugeSpot(r.diff, L, w); const cy = y + 34;
-    if (over) g.append(node('path', { d: `M${x + over * 13} ${cy}l${-over * 11} -10v20z`, fill: r.unsure ? '#fff' : MINE, stroke: MINE, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+    if (over) g.append(node('path', { d: `M${x + over * 10} ${cy}l${-over * 11} -10v20z`, fill: r.unsure ? '#fff' : MINE, stroke: MINE, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
     else g.append(node('circle', { cx: x, cy, r: 11, fill: '#fff' }), node('circle', { cx: x, cy, r: 8, fill: r.unsure ? '#fff' : MINE, stroke: MINE, 'stroke-width': 3 }));
   });
   // 가운데 세로선이 작년 합격선이다. 점 뒤에 깔리도록 앞쪽에 넣는다.
   const mid = at(0); const end = top + rows.length * each - 12;
   const line = node('path', { d: rows.map((_, i) => `M${mid} ${top + i * each + 22}v24`).join(''), stroke: INK, 'stroke-width': 2.5 });
-  const firstDot = g.querySelector('circle, path');
+  const firstDot = g.querySelector(':scope > circle, :scope > path');
   if (firstDot) g.insertBefore(line, firstDot); else g.append(line);
   for (const v of [-10, -5, 0, 5, 10]) {
     g.append(node('text', { x: at(v), y: end + 15, 'text-anchor': 'middle', 'font-size': 11, fill: SOFT }, v > 0 ? `+${v}` : `${v}`));
@@ -93,11 +95,12 @@ export function subjectChart(rows) {
   const say = rows.map(([n, a, b], i) => `${n} 나 ${a}, 작년 합격선 ${b}${i === weak ? ', 가장 모자란 과목' : ''}`).join('. ');
   const g = svg(W, H, `과목별 백분위, 나와 작년 합격선. ${say}`);
   g.append(node('circle', { cx: L + 6, cy: 11, r: 6, fill: MINE }), node('text', { x: L + 17, y: 15, 'font-size': 12.5, 'font-weight': 700, fill: INK }, '나'),
-    node('path', { d: `M${L + 52} 3v16`, stroke: INK, 'stroke-width': 3.5 }), node('text', { x: L + 60, y: 15, 'font-size': 12.5, 'font-weight': 700, fill: INK }, '작년 합격선'));
+    node('path', { d: `M${L + 52} 3v16`, stroke: INK, 'stroke-width': 3.5 }), node('text', { x: L + 60, y: 15, 'font-size': 12.5, 'font-weight': 700, fill: INK }, '작년 합격선'),
+    node('text', { x: W - 2, y: 15, 'text-anchor': 'end', 'font-size': 11.5, fill: SOFT }, '괄호는 차이'));
   rows.forEach(([name, mine, cut], i) => {
     const cy = top + i * each + 16; const isWeak = i === weak; const gap = mine - cut;
     if (isWeak) g.append(node('rect', { x: 0, y: cy - 19, width: W, height: 38, rx: 8, fill: '#fdf0ef', stroke: WARN, 'stroke-width': 1.5, 'stroke-dasharray': '5 3' }));
-    g.append(node('text', { x: 4, y: cy + 5, 'font-size': 14.5, 'font-weight': 800, fill: isWeak ? WARN : INK }, name),
+    g.append(node('text', { x: 4, y: isWeak ? cy : cy + 5, 'font-size': 14.5, 'font-weight': 800, fill: isWeak ? WARN : INK }, name),
       node('path', { d: `M${L} ${cy}h${w}`, stroke: '#dbe3e1', 'stroke-width': 2.5 }),
       node('path', { d: `M${at(mine)} ${cy}H${at(cut)}`, stroke: isWeak ? WARN : '#8fa39f', 'stroke-width': isWeak ? 7 : 4.5, 'stroke-linecap': 'round' }),
       node('path', { d: `M${at(cut)} ${cy - 10}v20`, stroke: INK, 'stroke-width': 3.5 }),
@@ -106,10 +109,9 @@ export function subjectChart(rows) {
     v.append(node('tspan', { 'font-weight': 800, fill: INK }, mine), node('tspan', {}, ` / ${cut}`),
       node('tspan', { 'font-weight': 800, fill: gap < 0 ? WARN : MINE }, ` (${gap > 0 ? '+' : ''}${Math.round(gap * 10) / 10})`));
     g.append(v);
-    if (isWeak) g.append(node('text', { x: 4, y: cy + 17, 'font-size': 10.5, 'font-weight': 800, fill: WARN }, '▼ 가장 모자람'));
+    if (isWeak) g.append(node('text', { x: 4, y: cy + 15, 'font-size': 10.5, 'font-weight': 800, fill: WARN }, '▼ 가장 모자람'));
   });
   g.append(node('text', { x: L, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: SOFT }, low),
-    node('text', { x: L + w, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: SOFT }, 100),
-    node('text', { x: W - 2, y: H - 4, 'text-anchor': 'end', 'font-size': 11, fill: SOFT }, '괄호는 합격선과의 차이'));
+    node('text', { x: L + w, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: SOFT }, 100));
   return g;
 }

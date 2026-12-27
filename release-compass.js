@@ -200,6 +200,9 @@ function printResult(result) {
   box.append(el('h2', '이청 Edu 합격나침반 상담 결과'));
   box.append(el('p', `상담일 ${new Date().toLocaleDateString('ko-KR')}    학생 이름: ________________`));
   const copy = result.cloneNode(true);
+  // 도표 무늬는 id로 찾는다. 원본은 인쇄 때 숨으므로 복사본의 id를 바꿔 자기 무늬를 쓰게 한다
+  for (const p of copy.querySelectorAll('pattern[id]')) p.id = `print-${p.id}`;
+  for (const n of copy.querySelectorAll('[fill^="url(#"]')) n.setAttribute('fill', n.getAttribute('fill').replace('url(#', 'url(#print-'));
   copy.querySelectorAll('.find-item').forEach((b) => { const row = el('div'); row.append(...b.childNodes); b.replaceWith(row); });
   copy.querySelectorAll('button').forEach((b) => b.remove());
   const heading = copy.querySelector('.compass-reference h4');
