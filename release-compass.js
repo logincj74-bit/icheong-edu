@@ -2,17 +2,19 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass44';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass44';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass44';
-import { referencePosition } from './compass-reference.js?v=compass44';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass44';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass44';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass44';
-import { lastYearRow } from './compass-find.js?v=compass44';
-import { buildSusiView } from './release-susi.js?v=compass44';
-import { buildFindView } from './release-find.js?v=compass44';
+import { calculateCompass } from './compass-engine.js?v=compass45';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass45';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass45';
+import { referencePosition } from './compass-reference.js?v=compass45';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass45';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass45';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass45';
+import { lastYearRow } from './compass-find.js?v=compass45';
+import { buildSusiView } from './release-susi.js?v=compass45';
+import { buildFindView } from './release-find.js?v=compass45';
+import { buildComboView } from './compass-combo.js?v=compass45';
 
+const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
   if (text != null) n.textContent = text;
@@ -118,7 +120,7 @@ function showReference(box, university, unit, found, year) {
   box.replaceChildren(el('h4', '참고 위치 (원장 시험 중)'));
   if (found.status === 'ok') {
     const verdict = el('p', null, 'compass-verdict');
-    const tone = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' }[found.label];
+    const tone = BAND_TONES[found.label];
     verdict.append(el('strong', found.label, `compass-badge ${tone}`), el('span', `${unit} (참고)`));
     box.append(verdict);
     if (found.warning) box.append(el('p', `⚠ ${found.warning}`, 'compass-warn'));
@@ -232,17 +234,28 @@ export function buildCompassView(db, user) {
   const tabs = el('div', null, 'compass-tabs');
   const pane = el('div', null, 'compass-jeongsi');
   const susi = buildSusiView(db, printResult, user);
-  const find = buildFindView({ user, loadRows: (u) => loadPercentiles(u), resultSource, print: printResult, openDetail: (item, scores, year) => openDetail(item, scores, year) });
+  // 대학 이름 뒤의 캠퍼스는 입결 조회 이름에 없다.
+const outlook = async (university, unit) => {
+    const rows = (await loadResults(university.split(' ')[0])).filter((r) => r.round === 'jeongsi');
+    const box = el('div'); box.append(showOutlook(rows, university, unit));
+    const last = lastYearRow(rows, university, unit);
+    if (last) box.append(el('p', resultSource([last]), 'source-note'));
+    return box;
+  };
+  const combo = buildComboView({ user, years: { 2027: COMPASS_UNITS_2027, 2028: COMPASS_UNITS }, print: printResult, outlook, tones: BAND_TONES });
+  const find = buildFindView({ user, combo, loadRows: (u) => loadPercentiles(u), resultSource, print: printResult, openDetail: (item, scores, year) => openDetail(item, scores, year) });
   const show = (view) => {
-    pane.hidden = view !== pane; susi.hidden = view !== susi; find.hidden = view !== find;
-    for (const [button, target] of [[toFind, find], [toJeongsi, pane], [toSusi, susi]]) button.setAttribute('aria-pressed', String(target === view));
+    pane.hidden = view !== pane; susi.hidden = view !== susi; find.hidden = view !== find; combo.view.hidden = view !== combo.view;
+    for (const [button, target] of [[toFind, find], [toJeongsi, pane], [toCombo, combo.view], [toSusi, susi]]) button.setAttribute('aria-pressed', String(target === view));
   };
   const tabButton = (text, view) => { const b = el('button', text); b.type = 'button'; b.addEventListener('click', () => show(view)); tabs.append(b); return b; };
   const toFind = tabButton('대학 찾기', find);
   const toJeongsi = tabButton('정시 상담', pane);
+  const toCombo = tabButton('지원 조합', combo.view);
+  combo.onChange(() => { const n = combo.count(); toCombo.textContent = n ? `지원 조합 ${n}` : '지원 조합'; });
   const toSusi = tabButton('수시 상담', susi);
   show(find);
-  body.append(tabs, find, pane, susi);
+  body.append(tabs, find, pane, combo.view, susi);
   const yearNote = el('p', null, 'pilot-note');
   pane.append(yearNote);
 

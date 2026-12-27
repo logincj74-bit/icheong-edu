@@ -1,0 +1,233 @@
+// 가·나·다군 지원 조합 담기와 출력.
+// 군마다 한 곳만 담는다. 같은 군에 다시 담으면 앞의 것을 바꾼다.
+// 담은 조합은 이 기기에만 남긴다(계정별, 로그아웃하면 compass-keep.js의 clearKept가 지운다).
+// 합격 확률은 만들지 않는다. 내 점수 비교는 '대학 찾기'에서 계산한 참고 위치를 그때 넣은 성적과 함께 옮겨 적는다.
+export const COMBO_GROUPS = ['가', '나', '다'];
+
+export const emptyCombo = () => ({ 가: null, 나: null, 다: null });
+
+const cleanPick = (pick) => {
+  if (!pick || !COMBO_GROUPS.includes(pick.group)) return null;
+  const university = String(pick.university || '').trim();
+  const unit = String(pick.unit || '').trim();
+  if (!university || !unit) return null;
+  const quota = Number(pick.quota);
+  return {
+    year: String(pick.year || ''),
+    university,
+    unit,
+    group: pick.group,
+    quota: Number.isFinite(quota) && quota > 0 ? quota : null,
+    compare: cleanCompare(pick.compare),
+  };
+};
+
+// 대학 찾기에서 온 비교 결과. 하나라도 빠지면 비교하지 않은 것으로 둔다.
+function cleanCompare(c) {
+  if (!c || typeof c.band !== 'string' || !Number.isFinite(c.diff) || typeof c.scores !== 'string') return null;
+  return { band: c.band, diff: c.diff, scores: c.scores, lines: (Array.isArray(c.lines) ? c.lines : []).map(String) };
+}
+
+const round2 = (v) => Math.round(v * 100) / 100;
+// 내 점수와 작년 합격선을 어떻게 견줬는지 (대학 찾기 목록과 조합표가 같은 말을 쓴다)
+export function compareLines(item) {
+  const both = `내 ${round2(item.mine)} / 작년 ${item.cut}`;
+  const lines = [];
+  if (item.broad) lines.push({ text: `작년에는 ${item.broad}로 뽑음 · 그 합격선과 비교`, sure: false });
+  if (item.how === 'score') lines.push({ text: `참고만 · ${both}`, sure: false });
+  if (item.how === 'same') lines.push({ text: `${both} · 작년과 같은 계산 방식`, sure: true });
+  if (item.how === 'old') lines.push({ text: `${both} · 작년 방식으로 계산`, sure: true });
+  if (item.how === 'changed') lines.push({ text: '참고만 · 작년과 계산 방식이 다를 수 있음', sure: false });
+  if (item.kind === '평균') lines.push({ text: '작년 합격자 평균과 비교', sure: false });
+  return lines;
+}
+
+export const toPick = (item, year, scores) => ({
+  year, university: item.university, unit: item.unit, group: item.group, quota: item.quota,
+  compare: { band: item.band, diff: item.diff, scores, lines: compareLines(item).map((x) => x.text) },
+});
+
+export const samePick = (a, b) => Boolean(a && b && a.university === b.university && a.unit === b.unit && a.group === b.group);
+
+// 성적을 바꿔 다시 찾으면 담은 곳의 비교도 새 성적으로 바꾼다. 새로 견주지 못한 곳은 옛 비교를 지운다.
+export function refreshCompare(combo, items, year, scores) {
+  const next = emptyCombo();
+  for (const { group, pick } of comboRows(combo)) {
+    if (!pick) continue;
+    const item = items.find((x) => samePick(x, pick));
+    next[group] = item ? cleanPick(toPick(item, year, scores)) : { ...pick, compare: null };
+  }
+  return next;
+}
+
+// 같은 군에 담으면 교체하고, 무엇을 바꿨는지 알려 준다.
+export function putPick(combo, pick) {
+  const cleaned = cleanPick(pick);
+  if (!cleaned) return { combo, replaced: null, added: null };
+  const next = { ...emptyCombo(), ...combo };
+  const replaced = next[cleaned.group] || null;
+  next[cleaned.group] = cleaned;
+  return { combo: next, replaced, added: cleaned };
+}
+
+export function removePick(combo, group) {
+  const next = { ...emptyCombo(), ...combo };
+  if (COMBO_GROUPS.includes(group)) next[group] = null;
+  return next;
+}
+
+// 출력·표시용으로 가·나·다 순서대로, 빈 군도 함께 돌려준다.
+export const comboRows = (combo) => COMBO_GROUPS.map((group) => ({ group, pick: cleanPick(combo?.[group]) }));
+export const comboCount = (combo) => comboRows(combo).filter((r) => r.pick).length;
+
+// 저장해 둔 값을 되살릴 때 모양이 깨진 칸은 버린다.
+export function sanitizeCombo(raw) {
+  const combo = emptyCombo();
+  if (!raw || typeof raw !== 'object') return combo;
+  for (const group of COMBO_GROUPS) {
+    const pick = cleanPick(raw[group]);
+    if (pick && pick.group === group) combo[group] = pick;
+  }
+  return combo;
+}
+
+const el = (tag, text, cls) => {
+  const n = document.createElement(tag);
+  if (text != null) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+};
+
+const signed = (v) => `${v > 0 ? '+' : ''}${v}`;
+const nameOf = (pick) => `${pick.university.replace(/학교(?=$| )/, '')} ${pick.unit}`;
+
+// years: { 2027: COMPASS_UNITS_2027, 2028: COMPASS_UNITS } (대학명 → [{unit, group, quota}])
+// print(box): 상담 결과 출력, outlook(대학, 모집단위): 작년 충원과 두 해 합격선 상자(Promise)
+// 학년도마다 조합을 따로 둔다. 돌려주는 put·has·refresh·onChange는 '대학 찾기'가 쓴다.
+export function buildComboView({ user, years, print, outlook, tones = {}, store = globalThis.localStorage }) {
+  const view = el('div', null, 'compass-combo');
+  const key = `edu-compass:1:${user}:combo`;
+  const combos = Object.fromEntries(Object.keys(years).map((y) => [y, emptyCombo()]));
+  try {
+    const old = JSON.parse((user && store.getItem(key)) || 'null');
+    for (const y of Object.keys(combos)) combos[y] = sanitizeCombo(old?.[y]);
+  } catch { /* 읽지 못하면 빈 조합으로 시작한다 */ }
+  const listeners = [];
+  const changed = () => {
+    if (user) try { store.setItem(key, JSON.stringify(combos)); } catch { /* 저장 공간이 없으면 화면에서만 쓴다 */ }
+    draw(); listeners.forEach((f) => f());
+  };
+
+  const select = (label, box) => { const wrap = el('label', label); const s = el('select'); wrap.append(s); box.append(wrap); return s; };
+  const top = el('div', null, 'filters');
+  const yearSelect = select('학년도', top);
+  for (const year of Object.keys(years).sort()) { const o = el('option', `${year}학년도`); o.value = year; yearSelect.append(o); }
+  const notice = el('p', null, 'source-note'); notice.setAttribute('role', 'status');
+  const sheet = el('div', null, 'combo-sheet');
+  const actions = el('div', null, 'combo-actions');
+  const button = (text, cls) => { const b = el('button', text, cls); b.type = 'button'; return b; };
+  const printer = button('조합 출력'); const clear = button('조합 비우기', 'compass-clear');
+  actions.append(printer, clear);
+
+  const direct = el('details', null, 'find-extra'); direct.append(el('summary', '학과를 직접 골라 담기'));
+  const form = el('form', null, 'filters combo-form');
+  const univSelect = select('대학', form);
+  const searchWrap = el('label', '모집단위 검색'); const unitSearch = el('input'); unitSearch.type = 'search'; unitSearch.placeholder = '예: 간호';
+  searchWrap.append(unitSearch); form.append(searchWrap);
+  const unitSelect = select('모집단위 (수능위주)', form);
+  form.append(el('button', '조합에 담기'));
+  direct.append(el('p', '직접 고르면 내 점수 비교는 나오지 않아요. 성적을 넣고 대학 찾기를 하면 비교가 채워져요.', 'source-note'), form);
+  view.append(el('p', "'대학 찾기' 결과에서 담기를 누르면 가·나·다군에 한 곳씩 들어가요. 같은 군에 다시 담으면 바뀌어요. 이 기기에만 남고 로그아웃하면 지워져요.", 'source-note'), top, notice, sheet, actions, direct);
+
+  const unitsOf = () => years[yearSelect.value]?.[univSelect.value] || [];
+  function fillUnits() {
+    const q = unitSearch.value.trim(); const all = unitsOf();
+    unitSelect.replaceChildren(...all.map((u, i) => [u, i]).filter(([u]) => COMBO_GROUPS.includes(u.group) && (!q || u.unit.includes(q))).map(([u, i]) => {
+      const o = el('option', `${u.unit} (${u.group}군${u.quota ? ` · ${u.quota}명` : ''})`); o.value = String(i); return o;
+    }));
+  }
+  function fillUniversities() {
+    const before = univSelect.value;
+    const names = Object.keys(years[yearSelect.value] || {}).sort((a, b) => a.localeCompare(b, 'ko'));
+    univSelect.replaceChildren(...names.map((name) => { const o = el('option', name); o.value = name; return o; }));
+    if (names.includes(before)) univSelect.value = before;
+    fillUnits();
+  }
+
+  // 모집인원은 저장값이 아니라 지금 앱에 있는 자료를 쓴다(수시 이월 반영 뒤 옛 숫자가 남지 않게).
+  const quotaOf = (year, pick) => years[year]?.[pick.university]?.find((u) => samePick({ ...u, university: pick.university }, pick))?.quota;
+  let turn = 0;
+  function draw() {
+    const now = ++turn; const year = yearSelect.value; const rows = comboRows(combos[year]); const count = comboCount(combos[year]);
+    sheet.replaceChildren(el('h3', `${year}학년도 정시 지원 조합 (${count}/3)`));
+    const lines = [...new Set(rows.map((r) => r.pick?.compare?.scores).filter(Boolean))];
+    lines.forEach((text) => sheet.append(el('p', text, 'source-note')));
+    const waits = []; const cards = el('div', null, 'combo-row');
+    for (const { group, pick } of rows) {
+      const box = el('section', null, 'combo-card');
+      box.append(el('h4', `${group}군`));
+      if (!pick) box.append(el('p', '아직 담지 않았어요', 'source-note'));
+      else {
+        const quota = quotaOf(year, pick);
+        box.append(el('strong', nameOf(pick)), el('p', quota ? `올해 ${quota}명 모집` : '올해 모집인원은 모집요강에서 확인하세요'));
+        if (pick.compare) {
+          const verdict = el('p', null, 'compass-verdict');
+          verdict.append(el('span', pick.compare.band, `compass-badge ${tones[pick.compare.band] || ''}`), el('b', ` ${signed(pick.compare.diff)}`));
+          box.append(verdict, ...pick.compare.lines.map((t) => el('p', t, 'source-note')));
+        } else box.append(el('p', '내 점수 비교 없음', 'source-note'));
+        if (outlook) {
+          const slot = el('div'); slot.append(el('p', '작년 결과를 불러오는 중…', 'source-note')); box.append(slot);
+          waits.push(Promise.resolve().then(() => outlook(pick.university, pick)).then((x) => slot.replaceChildren(x),
+            () => slot.replaceChildren(el('p', '작년 결과를 불러오지 못했어요. 학년도를 다시 고르면 다시 불러와요.', 'compass-warn'))));
+        }
+        const out = button('빼기', 'combo-remove'); out.setAttribute('aria-label', `${group}군 ${nameOf(pick)} 빼기`);
+        out.addEventListener('click', () => { combos[year] = removePick(combos[year], group); notice.textContent = `${group}군을 비웠어요.`; changed(); });
+        box.append(out);
+      }
+      cards.append(box);
+    }
+    sheet.append(cards);
+    if (rows.some((r) => r.pick?.compare)) sheet.append(el('p', '+/− 숫자는 작년 합격선과의 차이를 백분위로 바꾼 어림값이에요. +면 내가 높아요.', 'source-note'));
+    if (year === '2028' && count) sheet.append(el('p', '2028학년도부터 수능이 통합형으로 바뀌어 작년 합격선과 바로 견줄 수 없어요. 참고만 하세요.', 'compass-warn'));
+    sheet.append(el('p', '모집인원은 수시 이월 전 자료라 늘어날 수 있어요. 원서를 내기 전에 대학 모집요강에서 최종 인원을 확인하세요.', 'source-note'));
+    clear.disabled = !count; printer.disabled = !count || waits.length > 0;
+    if (waits.length) Promise.all(waits).then(() => { if (now === turn) printer.disabled = false; });
+  }
+
+  function put(pick) {
+    const year = String(pick.year);
+    if (!combos[year]) return '이 학년도는 담을 수 없어요.';
+    const { combo, replaced, added } = putPick(combos[year], pick);
+    if (!added) return '모집군을 확인할 수 없어 담지 못했어요.';
+    combos[year] = combo;
+    if (yearSelect.value !== year) { yearSelect.value = year; fillUniversities(); }
+    const text = replaced && !samePick(replaced, added) ? `${added.group}군을 ${nameOf(replaced)}에서 ${nameOf(added)}(으)로 바꿨어요.` : `${added.group}군에 담았어요: ${nameOf(added)}`;
+    notice.textContent = text;
+    changed();
+    return text;
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const unit = unitSelect.value === '' ? null : unitsOf()[Number(unitSelect.value)];
+    if (!unit) { notice.textContent = '모집단위를 먼저 선택해 주세요.'; return; }
+    put({ year: yearSelect.value, university: univSelect.value, unit: unit.unit, group: unit.group, quota: unit.quota });
+  });
+  printer.addEventListener('click', () => print(sheet));
+  clear.addEventListener('click', () => {
+    if (!confirm('담은 조합을 모두 비울까요?')) return;
+    combos[yearSelect.value] = emptyCombo(); notice.textContent = '조합을 비웠어요.'; changed();
+  });
+  yearSelect.addEventListener('change', () => { notice.textContent = ''; fillUniversities(); draw(); listeners.forEach((f) => f()); });
+  univSelect.addEventListener('change', fillUnits);
+  unitSearch.addEventListener('input', fillUnits);
+  fillUniversities();
+  draw();
+  return {
+    view, put,
+    has: (year, item) => samePick(combos[year]?.[item.group], item),
+    count: () => comboCount(combos[yearSelect.value]),
+    refresh: (year, items, scores) => { if (comboCount(combos[year] || {})) { combos[year] = refreshCompare(combos[year], items, year, scores); changed(); } },
+    onChange: (f) => { listeners.push(f); f(); },
+  };
+}
