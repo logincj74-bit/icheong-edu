@@ -106,11 +106,22 @@ test('과목별 오르는 점수는 대학이 쓰는 지표로 계산한다', ()
 });
 
 test('수시 이월 때만 뽑는 학과: 인원은 비우고 계산 규칙은 있다', () => {
-  const want = {동덕여자대학교: 21, 국민대학교: 17, 인하대학교: 13, 경상국립대학교: 10, 경북대학교: 3, 세종대학교: 6, 가톨릭대학교: 1, 제주대학교: 1, 연세대학교: 1, 강원대학교: 8};
+  const want = {동덕여자대학교: 21, 국민대학교: 17, 인하대학교: 13, 경상국립대학교: 10, 경북대학교: 3, 세종대학교: 6, 가톨릭대학교: 1, 제주대학교: 1, 연세대학교: 1, 강원대학교: 8, 서강대학교: 1, 상명대학교: 1, '연세대학교 미래캠퍼스': 2, 가천대학교: 1, 중앙대학교: 3};
   for (const [name, n] of Object.entries(want)) {
     const list = COMPASS_UNITS_2027[name].filter((u) => u.carry); assert.equal(list.length, n, name);
     for (const u of list) { assert.equal(u.quota, null, u.unit); assert.ok(COMPASS_RULES_2027.some((r) => r.university === name && r.track === u.track), u.unit); assert.equal(COMPASS_UNITS_2027[name].filter((x) => x.unit === u.unit && x.group === u.group).length, 1, u.unit); }
   }
   const jeju = COMPASS_RULES_2027.find((r) => r.university === '제주대학교' && r.track === 'common');
   assert.equal(Math.round(Object.values(jeju.areas).reduce((a, x) => a + x.share, 0) * 100), 100); assert.equal(jeju.mathMultiplier, undefined);
+});
+
+test('연세 미래 국제계열·상명 국가안보: 모집요강 배점과 같다', () => {
+  const find = (u, t) => COMPASS_RULES_2027.find((r) => r.university === u && r.track === t);
+  const i = (p) => ({ name: 'a', type: 'social', standard: 60, percentile: p, maxStandard: 70, subject: '' });
+  const s = { korean: { standard: 120, percentile: 80, maxStandard: 147 }, math: { standard: 110, percentile: 60, type: 'calculus', maxStandard: 139 }, english: { grade: 2 }, history: { grade: 1 }, inquiry: [i(90), i(70)] };
+  const rule = find('연세대학교 미래캠퍼스', 'intl');
+  const want = ((120 + 110 + 95 * 3 + rule.inquiryTable[90] * 2) * 1000) / 900 + 10;
+  assert.ok(Math.abs(calculateCompass(s, rule).rawTotal - want) < 0.001);
+  const army = find('상명대학교', 'army');
+  assert.ok(Math.abs(calculateCompass(s, army).rawTotal - ((80 * 0.35 + 60 * 0.25 + 98 * 0.2 + 90 * 0.2) * 8 + 10)) < 0.001);
 });

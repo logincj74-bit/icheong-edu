@@ -1348,7 +1348,7 @@ COMPASS_RULES_2027.push(
   dku('cSport', '정시 실기 · 국어 40 · 영어 40 · 수학이나 탐구 20', { ...DKU_ART, ...dkuPart(40) }),
   dku('cMed', '정시 수능 · 국어 25 · 수학 35 · 영어 15 · 과탐 25', { mathTypes: HARD_MATH, inquiryTypes: SCI, scienceTwoBonus: 1.05, ratioDecimals: 2, needs: ['koreanMathMax'],
     areas: { korean: rt(25, 0.25), math: rt(35, 0.35), english: en(0.15, 0.15), inquiry: pc(0.25, 0.25) }, englishGradeTable: table(100, 90, 70, 40, 30, 20, 15, 5, 0),
-    notes: ['국어·수학은 표준점수 ÷ “표준점수 만점” × 100이에요. 만점이 몇 점인지는 모집요강에 없어 그해 전국 최고 표준점수로 보고 계산해요.', '과탐Ⅱ 과목은 백분위의 5%를 더한 뒤 2과목 평균을 써요.', '2026학년도의 지역메디바이오인재 전형은 없어지고 일반학생으로만 뽑아요.'] }),
+    notes: ['국어·수학은 표준점수 ÷ “표준점수 만점” × 100이에요. 만점은 그해 전국 최고 표준점수로 계산해요. 모집요강에는 값이 없지만, 작년에 발표된 합격선이 이 방식과 맞아요.', '과탐Ⅱ 과목은 백분위의 5%를 더한 뒤 2과목 평균을 써요.', '2026학년도의 지역메디바이오인재 전형은 없어지고 일반학생으로만 뽑아요.'] }),
   knu('hum', '정시 수능 · 국어 30 · 수학 20 · 영어 30 · 탐구 20', { areas: four(30, 20, 30, 20), inquiryBonus: { social: 1.1 } }),
   knu('nat1', '정시 수능 · 국어 20 · 수학 30 · 영어 20 · 탐구 30', { areas: four(20, 30, 20, 30), mathMultiplier: 1.1, inquiryBonus: { science: 1.1 }, notes: ['간호학과 20명은 일반 17명·지역인재 3명이에요.'] }),
   knu('nat2', '정시 수능 · 국어 20 · 수학 30 · 영어 20 · 과탐 30', { areas: four(20, 30, 20, 30), mathMultiplier: 1.1, inquiryTypes: SCI, notes: ['탐구는 과탐 2과목이 필수예요.', '의예과 22명은 일반 14명·지역인재 8명, 약학과 12명은 일반 9명·지역인재 3명이에요.'] }),
@@ -2907,6 +2907,7 @@ COMPASS_RULES_2027.push(
   kus('pharm', '정시 수능 · 국어 20 · 수학 35 · 영어 20 · 탐구 25', { ...kusOf(20, 35, 20, 25), mathTypes: HARD_MATH, inquiryTypes: SCI }),
   mirae('one', '정시 수능 · 국어 200 · 수학 200 · 영어 100 · 탐구 1과목 200', { areas: { korean: sd(1, 2 / 7), math: sd(1, 2 / 7), english: en(1, 1 / 7), inquiry: tb(2, 2 / 7) }, scale: ymOf(700), notes: ['탐구는 높은 1과목만 반영해요.'] }),
   mirae('two', '정시 수능 · 국어 200 · 수학 300 · 영어 100 · 과학탐구 1과목 200', { areas: { korean: sd(1, 0.25), math: sd(1.5, 0.375), english: en(1, 0.125), inquiry: tb(2, 0.25) }, inquiryTypes: SCI, scale: ymOf(800), notes: ['탐구는 과학탐구 높은 1과목만 반영해요.'] }),
+  mirae('intl', '정시 수능 · 국어 200 · 수학 200 · 영어 300 · 탐구 1과목 200', { areas: { korean: sd(1, 2 / 9), math: sd(1, 2 / 9), english: en(3, 3 / 9), inquiry: tb(2, 2 / 9) }, scale: ymOf(900), notes: ['탐구는 높은 1과목만 반영해요.'] }),
   mirae('med', '정시 수능 · 국어 200 · 수학 300 · 영어 100 · 과학탐구 300', { areas: { korean: sd(1, 2 / 9), math: sd(1.5, 3 / 9), english: en(1, 1 / 9), inquiry: tb(1.5, 3 / 9) }, inquiryTypes: SCI, inquiryCount: 2, mathTypes: HARD_MATH, englishGradeTable: table(100, 95, 87.5, 75, 60, 40, 25, 12.5, 5), historyBonusTable: table(10, 10, 10, 9.5, 9, 8.5, 8, 7.5, 7), scale: ymOf(900) }),
   mirae('design', '정시 실기 · 국어 200 · 영어 100', { areas: { korean: sd(1, 2 / 3), english: en(1, 1 / 3) }, historyBonusTable: null, scale: times(1, '수능 300점 만점'), excludedNotes: ['실기 700점은 더하지 않았어요.'] }),
   uos('hum1', '정시 수능 · 국어 35 · 수학 35 · 영어 15 · 탐구 15', { areas: topAreas(350, 350, 150, 150), bothSocial: 1.03, englishGradeTable: table(150, 146, 135, 120, 95, 75, 45, 15, 0) }),
@@ -3550,6 +3551,7 @@ const SMU_NAT = { areas: four(25, 35, 20, 20), mathMultiplier: 1.1, inquiryBonus
 const SMU_TOP2 = { areas: four(40, 40, 40, 20), pick: { areas: ['korean', 'math', 'english'], count: 2 }, source: SMU_CHEONAN };
 COMPASS_RULES_2027.push(
   smu('hum', '정시 수능 · 국어 35 · 수학 25 · 영어 20 · 탐구 20', { areas: four(35, 25, 20, 20), notes: [SMU_ONE] }),
+  smu('army', '정시 수능 80 + 체력검정 20 · 국어 35 · 수학 25 · 영어 20 · 탐구 20', { areas: four(35, 25, 20, 20), scale: times(8, '수능 800점 만점 + 한국사 가산점'), notes: [SMU_ONE], excludedNotes: ['체력검정 200점은 더하지 않았어요. 신체검사도 통과해야 해요.'] }),
   smu('nat', '정시 수능 · 국어 25 · 수학 35 · 영어 20 · 탐구 20', SMU_NAT),
   smu('anime', '정시 수능 · 애니메이션전공 · 국어 25 · 수학 35 · 영어 20 · 탐구 20', { areas: four(25, 35, 20, 20), notes: [SMU_ONE, '이 전공은 미적분·기하와 과탐 가산점이 없어요.'] }),
   smu('cHum', '정시 수능 · 국어·수학·영어 중 높은 2개 각 40 · 탐구 20', { ...SMU_TOP2, notes: [SMU_ONE] }),
@@ -4194,6 +4196,24 @@ export const LAST_YEAR_RULES = {
 
 // 수시에서 못 채운 인원이 있을 때만 정시로 뽑는 학과(요강의 ◉ ☆ ◇ ★ '이월인원' 표시). 인원은 최종 공고 전이라 비워 둔다.
 const CARRY_2027 = {
+  서강대학교: [
+    ['게페르트국제학부', '나', 'hum'],
+  ],
+  상명대학교: [
+    ['국가안보학과', '나', 'army'],
+  ],
+  '연세대학교 미래캠퍼스': [
+    ['동아시아국제학부', '나', 'intl'],
+    ['글로벌엘리트학부', '나', 'intl'],
+  ],
+  가천대학교: [
+    ['자유전공학부 자유전공', '다', 'general'],
+  ],
+  중앙대학교: [
+    ['유럽문화학부 독일어문학', '나', 'hum'],
+    ['유럽문화학부 프랑스어문학', '나', 'hum'],
+    ['유럽문화학부 러시아어문학', '나', 'hum'],
+  ],
   동덕여자대학교: [
     ['국어국문학전공', '가', 'general'],
     ['국사학전공', '가', 'general'],
