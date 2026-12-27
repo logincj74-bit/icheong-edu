@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comboCount, comboRows, emptyCombo, putPick, removePick, sanitizeCombo } from '../compass-combo.js';
+import { compareLines, refreshCompare, toPick, comboCount, comboRows, emptyCombo, putPick, removePick, sanitizeCombo } from '../compass-combo.js';
 
 // 가상 데이터만 쓴다.
 const pick = (group, university = '가상대학교', unit = '가상학과') => ({ year: '2027', university, unit, group, quota: 10 });
@@ -40,4 +40,26 @@ test('빼기와 저장값 되살리기에서 깨진 칸은 버린다', () => {
 test('모집인원이 없으면 확인 필요로 남기고 지어내지 않는다', () => {
   const { added } = putPick(emptyCombo(), { year: '2027', university: '가상대학교', unit: '가상학과', group: '다' });
   assert.equal(added.quota, null);
+});
+
+const item = { university: '가상대학교', unit: '가상학과', group: '가', quota: 10, band: '비슷', diff: 0.5, how: 'same', mine: 700.123, cut: 699 };
+
+test('대학 찾기의 비교를 넣은 성적과 함께 옮긴다', () => {
+  const { added } = putPick(emptyCombo(), toPick(item, '2027', '성적A'));
+  assert.deepEqual(added.compare, { band: '비슷', diff: 0.5, scores: '성적A', lines: ['내 700.12 / 작년 699 · 작년과 같은 계산 방식'] });
+  assert.deepEqual(compareLines({ how: 'average', kind: '평균' }), [{ text: '작년 합격자 평균과 비교', sure: false }]);
+});
+
+test('성적을 바꿔 다시 찾으면 비교도 바뀌고, 견주지 못한 곳은 옛 비교가 남지 않는다', () => {
+  let combo = putPick(emptyCombo(), toPick(item, '2027', '성적A')).combo;
+  combo = putPick(combo, toPick({ ...item, group: '나', unit: '다른학과' }, '2027', '성적A')).combo;
+  const next = refreshCompare(combo, [{ ...item, diff: -3, band: '낮음' }], '2027', '성적B');
+  assert.equal(next['가'].compare.scores, '성적B');
+  assert.equal(next['가'].compare.diff, -3);
+  assert.equal(next['나'].unit, '다른학과');
+  assert.equal(next['나'].compare, null);
+});
+
+test('저장된 비교가 깨졌으면 비교 없이 되살린다', () => {
+  assert.equal(sanitizeCombo({ 가: { ...pick('가'), compare: { band: '여유' } } })['가'].compare, null);
 });
