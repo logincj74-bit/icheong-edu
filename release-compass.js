@@ -12,6 +12,7 @@ import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.
 import { lastYearRow } from './compass-find.js?v=compass44';
 import { buildSusiView } from './release-susi.js?v=compass44';
 import { buildFindView } from './release-find.js?v=compass44';
+import { buildComboView } from './compass-combo.js?v=compass44';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -233,16 +234,18 @@ export function buildCompassView(db, user) {
   const pane = el('div', null, 'compass-jeongsi');
   const susi = buildSusiView(db, printResult, user);
   const find = buildFindView({ user, loadRows: (u) => loadPercentiles(u), resultSource, print: printResult, openDetail: (item, scores, year) => openDetail(item, scores, year) });
+  const combo = buildComboView({ user, years: { 2027: COMPASS_UNITS_2027, 2028: COMPASS_UNITS }, print: printResult });
   const show = (view) => {
-    pane.hidden = view !== pane; susi.hidden = view !== susi; find.hidden = view !== find;
-    for (const [button, target] of [[toFind, find], [toJeongsi, pane], [toSusi, susi]]) button.setAttribute('aria-pressed', String(target === view));
+    pane.hidden = view !== pane; susi.hidden = view !== susi; find.hidden = view !== find; combo.hidden = view !== combo;
+    for (const [button, target] of [[toFind, find], [toJeongsi, pane], [toCombo, combo], [toSusi, susi]]) button.setAttribute('aria-pressed', String(target === view));
   };
   const tabButton = (text, view) => { const b = el('button', text); b.type = 'button'; b.addEventListener('click', () => show(view)); tabs.append(b); return b; };
   const toFind = tabButton('대학 찾기', find);
   const toJeongsi = tabButton('정시 상담', pane);
+  const toCombo = tabButton('조합 담기', combo);
   const toSusi = tabButton('수시 상담', susi);
   show(find);
-  body.append(tabs, find, pane, susi);
+  body.append(tabs, find, pane, combo, susi);
   const yearNote = el('p', null, 'pilot-note');
   pane.append(yearNote);
 
