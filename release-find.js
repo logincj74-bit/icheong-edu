@@ -1,9 +1,10 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass43';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass43';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass43';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass43';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass43';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass44';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass44';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass44';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass44';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass44';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass44';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -14,10 +15,10 @@ const el = (tag, text, cls) => {
 const signed = (v) => `${v > 0 ? '+' : ''}${v}`;
 const short = (name) => name.replace(/대학교/, '대');
 const SECTIONS = [
-  ['적정', '작년 합격선보다 조금 높아요', 'fit'],
-  ['소신', '작년 합격선과 비슷해요', 'reach'],
-  ['안정', '작년 합격선보다 여유가 있어요', 'safe'],
-  ['상향', '작년 합격선보다 낮아요 (차이 8 이내만)', 'high'],
+  ['조금 높음', '작년 합격선보다 조금 높아요', 'fit'],
+  ['비슷', '작년 합격선과 비슷해요', 'reach'],
+  ['여유', '작년 합격선보다 여유가 있어요', 'safe'],
+  ['낮음', '작년 합격선보다 낮아요 (차이 8 이내만)', 'high'],
 ];
 const FIRST = 10;
 const REACH = -8;
@@ -96,7 +97,7 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail 
     subjectHead.hidden = next;
     form.classList.toggle('find-next', next);
     first.textContent = next ? '통합사회' : '탐구 1'; second.textContent = next ? '통합과학' : '탐구 2';
-    extraTitle.textContent = next ? '충북대도 찾기 (선택)' : '충북대·전남대·경상국립대와 건국대 글로컬 의예과도 찾기 (선택)';
+    extraTitle.textContent = next ? '충북대도 찾기 (선택)' : '충북대·전남대·경상국립대·서울과기대와 건국대 글로컬 의예과도 찾기 (선택)';
     extraNote.textContent = `${next ? '충북대는' : '이 대학들은'} 과목별 전국 최고 표준점수를 써요. 네 칸을 모두 넣으면 함께 찾아요.`;
   }
   year.addEventListener('change', showYear);
@@ -146,6 +147,10 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail 
     const open = el('button', null, 'find-item'); open.type = 'button';
     const words = el('span');
     words.append(el('strong', `${short(item.university)} ${item.unit}`), el('small', [`${item.group}군`, item.quota && `${item.quota}명`, item.region].filter(Boolean).join(' · ')));
+    const last = item.broad ? '' : admitsText(item.row);
+    if (last) words.append(el('small', last));
+    const moved = item.broad ? '' : groupChange(item.group, item.row);
+    if (moved) words.append(el('small', moved, 'find-unsure'));
     if (item.broad) words.append(el('small', `작년에는 ${item.broad}로 뽑음 · 그 합격선과 비교`, 'find-unsure'));
     if (item.how === 'score') words.append(el('small', `참고만 · 내 ${Math.round(item.mine * 100) / 100} / 작년 ${item.cut}`, 'find-unsure'));
     if (item.how === 'same') words.append(el('small', `내 ${Math.round(item.mine * 100) / 100} / 작년 ${item.cut} · 작년과 같은 계산 방식`, 'find-same'));
@@ -172,8 +177,8 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail 
       for (const [band, text, tone] of SECTIONS) {
         const items = mine.filter((x) => x.band === band && x.diff >= REACH);
         if (!items.length) continue;
-        // 안정은 합격선에 가까운 학과부터, 나머지는 여유가 큰 학과부터
-        if (band === '안정') items.reverse();
+        // 여유는 합격선에 가까운 학과부터, 나머지는 여유가 큰 학과부터
+        if (band === '여유') items.reverse();
         const box = el('section', null, 'find-section');
         const head = el('h4'); head.append(el('span', band, `compass-badge ${tone}`), el('span', ` ${items.length}곳`));
         const ul = el('ul');
@@ -207,11 +212,11 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail 
     if (noData.length) ul.append(el('li', `비교할 작년 자료가 없는 학과 ${noData.length}개: ${schools(noData)}`));
     if (top.length) ul.append(el('li', `전국 최고점을 넣어야 하는 학과 ${top.length}개: ${schools(top)}`));
     if (held.length > top.length) ul.append(el('li', `탐구·수학 과목 조건이 맞지 않거나 추가 입력이 필요한 학과 ${held.length - top.length}개: ${schools(held.filter((x) => !top.includes(x)))}`));
-    ul.append(el('li', '예체능 학과와 지역인재·농어촌 등 특별전형은 빼고 찾았어요.'), el('li', '정시 계산을 연결하지 않은 대학은 나오지 않아요.'));
+    ul.append(el('li', '예체능 학과와 지역인재·농어촌 등 특별전형은 빼고 찾았어요.'), el('li', '점수 계산을 아직 연결하지 않은 대학은 나오지 않아요.'));
     rest.append(ul);
     out.append(rest);
     if (missed.length) out.append(el('p', `불러오지 못한 대학: ${missed.map(short).join(', ')}. 다시 찾아 주세요.`, 'compass-warn'));
-    out.append(el('p', '합격 예측이 아니라 작년 결과와 견준 참고 위치예요. 구분은 임시 기준(안정 +4 이상, 적정 +1 이상, 소신 −2 이상)이에요. 지원자와 모집인원에 따라 합격선은 해마다 달라져요.', 'compass-warn'));
+    out.append(el('p', '합격 예측이 아니라 작년 결과와 견준 참고 위치예요. 구분은 임시 기준(여유 +4 이상, 조금 높음 +1 이상, 비슷 −2 이상)이에요. 지원자와 모집인원에 따라 합격선은 해마다 달라져요.', 'compass-warn'));
     const used = new Set(list.map((x) => x.university.split(' ')[0]));
     out.append(el('p', resultSource(rows.filter((r) => used.has(r.university) && r.result_year === PERCENTILE_YEAR)), 'source-note'));
     const printer = el('button', '찾은 결과 출력'); printer.type = 'button';

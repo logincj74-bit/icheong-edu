@@ -2,14 +2,16 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 수동 입력(가상 기본값)만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass43';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass43';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass43';
-import { referencePosition } from './compass-reference.js?v=compass43';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass43';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass43';
-import { buildSusiView } from './release-susi.js?v=compass43';
-import { buildFindView } from './release-find.js?v=compass43';
+import { calculateCompass } from './compass-engine.js?v=compass44';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass44';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass44';
+import { referencePosition } from './compass-reference.js?v=compass44';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass44';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass44';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass44';
+import { lastYearRow } from './compass-find.js?v=compass44';
+import { buildSusiView } from './release-susi.js?v=compass44';
+import { buildFindView } from './release-find.js?v=compass44';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -116,12 +118,12 @@ function showReference(box, university, unit, found, year) {
   box.replaceChildren(el('h4', '참고 위치 (원장 시험 중)'));
   if (found.status === 'ok') {
     const verdict = el('p', null, 'compass-verdict');
-    const tone = { 안정: 'safe', 적정: 'fit', 소신: 'reach', 상향: 'high' }[found.label];
+    const tone = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' }[found.label];
     verdict.append(el('strong', found.label, `compass-badge ${tone}`), el('span', `${unit} (참고)`));
     box.append(verdict);
     if (found.warning) box.append(el('p', `⚠ ${found.warning}`, 'compass-warn'));
     box.append(el('p', `내 백분위 ${fmt(found.mine)} / ${found.latest.result_year}학년도 70% 컷 ${fmt(found.cut)} / 차이 ${found.diff > 0 ? '+' : ''}${fmt(found.diff)}`));
-    box.append(el('p', `비교에 쓴 자료 ${found.years}개년. 구간은 임시 기준(안정 +4 이상, 적정 +1 이상, 소신 −2 이상, 상향 −2 미만)이며 합격 확률이 아니에요.${year === '2028' ? ' 2028학년도는 수능 체제가 바뀌어 작년과 다를 수 있어요.' : ''}`, 'source-note'));
+    box.append(el('p', `비교에 쓴 자료 ${found.years}개년. 구간은 임시 기준(여유 +4 이상, 조금 높음 +1 이상, 비슷 −2 이상, 낮음 −2 미만)이며 합격 확률이 아니에요.${year === '2028' ? ' 2028학년도는 수능 체제가 바뀌어 작년과 다를 수 있어요.' : ''}`, 'source-note'));
   } else {
     box.append(el('p', `비교 불가: ${found.reason}`, 'empty-state'));
   }
@@ -209,6 +211,21 @@ function printResult(result) {
   window.print();
 }
 
+// 작년 모집·충원, 모집군 변경, 두 해 합격선. 발표한 값만 보여 주고 예측하지 않는다.
+function showOutlook(rows, university, unit) {
+  const box = el('ul', null, 'compass-outlook');
+  const now = lastYearRow(rows, university, unit);
+  if (!now) { box.append(el('li', '작년 같은 학과의 일반전형 결과를 찾지 못했어요')); return box; }
+  if (now.broad) box.append(el('li', `작년에는 ${now.broad}로 뽑아 이 학과만의 충원 자료가 없어요`));
+  else {
+    const moved = groupChange(unit.group, now);
+    if (moved) box.append(el('li', moved, 'find-unsure'));
+    box.append(el('li', admitsText(now) || '작년 충원 인원은 발표되지 않았어요'));
+  }
+  box.append(el('li', trendText(cutTrend(now, lastYearRow(rows, university, unit, now.result_year - 1)))));
+  return box;
+}
+
 export function buildCompassView(db, user) {
   const body = el('div', null, 'compass-body');
   body.append(banner('div', 'compass-hero'));
@@ -222,7 +239,7 @@ export function buildCompassView(db, user) {
   };
   const tabButton = (text, view) => { const b = el('button', text); b.type = 'button'; b.addEventListener('click', () => show(view)); tabs.append(b); return b; };
   const toFind = tabButton('대학 찾기', find);
-  const toJeongsi = tabButton('정시 계산', pane);
+  const toJeongsi = tabButton('정시 상담', pane);
   const toSusi = tabButton('수시 상담', susi);
   show(find);
   body.append(tabs, find, pane, susi);
@@ -412,7 +429,7 @@ export function buildCompassView(db, user) {
   function showUnitInputs() {
     const rule = currentRule();
     const toggle = (input, on) => { input.closest('label').hidden = !on; input.disabled = !on; };
-    const combo = Boolean(rule?.scienceCombo || rule?.scienceFirst);
+    const combo = Boolean(rule?.scienceCombo || rule?.scienceFirst || rule?.scienceTwoBonus);
     toggle(inq1Subject, combo && inq1Type.value === 'science');
     toggle(inq2Subject, combo && inq2Type.value === 'science');
     toggle(secondLanguage, Boolean(rule?.secondLanguageTable));
@@ -484,7 +501,11 @@ export function buildCompassView(db, user) {
     print.addEventListener('click', () => printResult(result));
     const compared = compare(compareBox, unit, scores);
     const referred = loadResults(university)
-      .then((rows) => showReference(reference, university, unit, referencePosition(rows, university, unit, r), year))
+      .then((rows) => {
+        showReference(reference, university, unit, referencePosition(rows, university, unit, r), year);
+        const picked = yearData().units[university]?.find((x) => x.unit === unit);
+        if (picked) reference.querySelector('h4').after(showOutlook(rows, university, picked));
+      })
       .catch(() => reference.replaceChildren(el('p', '지난 입결을 불러오지 못했어요. 다시 계산해 주세요.', 'empty-state')));
     Promise.allSettled([referred, compared]).then(() => { print.disabled = false; });
     for (const note of new Set(rule.notes || [])) result.append(el('p', '· ' + note, 'source-note'));

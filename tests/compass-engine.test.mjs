@@ -207,10 +207,10 @@ const unit = '의과학대학 통합선발(식품영양학과·재활학과·운
 test('참고 위치: 통합선발 이름을 맞추고 최신 게시 컷과 비교한다', () => {
   assert.equal(normalizeUnit(unit), '의과학대학');
   const r = referencePosition([past({ result_year: 2025, final_cut_70: 90 }), past({})], '전주대학교', unit, calc);
-  assert.deepEqual([r.status, r.label, r.diff, r.years], ['ok', '적정', 2, 2]);
-  const bands = [[58, '안정'], [61, '적정'], [62, '소신'], [64, '소신'], [64.01, '상향']]
+  assert.deepEqual([r.status, r.label, r.diff, r.years], ['ok', '조금 높음', 2, 2]);
+  const bands = [[58, '여유'], [61, '조금 높음'], [62, '비슷'], [64, '비슷'], [64.01, '낮음']]
     .map(([cut]) => referencePosition([past({ final_cut_70: cut })], '전주대학교', unit, calc).label);
-  assert.deepEqual(bands, ['안정', '적정', '소신', '소신', '상향']);
+  assert.deepEqual(bands, ['여유', '조금 높음', '비슷', '비슷', '낮음']);
 });
 
 test('참고 위치: 초안·다른 기준·다른 대학·계산 보류는 비교 불가', () => {

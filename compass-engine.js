@@ -311,7 +311,9 @@ export function calculateCompass(scores, rule) {
         const v = read(x, spec.metric, x.name || '탐구');
         // bothScience: 과탐만 2과목 본 학생에게만 더한다.
         const extra = rule.inquiryBonus?.[x.type] || (rule.bothScience && list.every((y) => y.type === 'science') ? rule.bothScience : null)
-          || (rule.bothSocial && list.every((y) => y.type === 'social') ? rule.bothSocial : null);
+          || (rule.bothSocial && list.every((y) => y.type === 'social') ? rule.bothSocial : null)
+          // scienceTwoBonus: 과탐 Ⅱ를 본 과목에만 더하는 대학
+          || (rule.scienceTwoBonus && String(x.subject).endsWith('Ⅱ') ? rule.scienceTwoBonus : null);
         // inquiryAdd: 과목마다 정해진 점수를 더하는 대학
         const add = rule.inquiryAdd?.[x.type] || 0;
         return v && { ...v, type: x.type, percentile: x.percentile, raw: v.value, value: v.value * (extra || 1) + add, input: `${x.name || x.type} ${v.input}${add ? ` (+${add}점)` : ''}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}` };
@@ -323,7 +325,9 @@ export function calculateCompass(scores, rule) {
       if (rule.inquiryWeights) used.forEach((v, i) => { v.value *= rule.inquiryWeights[i]; v.input += ` ×${rule.inquiryWeights[i]}`; });
       usedInquiry = used;
       if ((spec.metric === 'ratio' && rule.inquiryRatioEach) || rule.inquiryMax) {
-        const each = used.reduce((n, v) => n + v.value / v.max, 0) / used.length;
+        // inquiryRoundAverage: 두 과목 평균을 먼저 그 자리에서 반올림한 뒤 표 최고점으로 나누는 대학
+        const each = rule.inquiryRoundAverage ? roundHalfUp(used.reduce((n, v) => n + v.value, 0) / used.length, rule.inquiryRoundAverage) / used[0].max
+          : used.reduce((n, v) => n + v.value / v.max, 0) / used.length;
         const c = { ...finish(area, spec, used.map((v) => v.input).join(' · '), each, 1), converted: each * 100, points: (spec.base || 0) + each * spec.real };
         // truncateEach: 과목마다 배점을 나눠 계산하고 그 자리에서 버림한 뒤 더한다.
         if (rule.truncateEach) c.points = used.reduce((n, v) => n + Math.floor((v.value / v.max) * (spec.real / used.length) * 10 ** rule.truncateEach + 1e-6), 0) / 10 ** rule.truncateEach;
@@ -376,6 +380,7 @@ export function calculateCompass(scores, rule) {
         const count = s.inquiry.filter((x) => String(x.subject).endsWith('Ⅱ')).length;
         bonuses.push({ label: '과학탐구 조정점수', points: rule.scienceLevelBonus[count], note: ['Ⅰ+Ⅰ', 'Ⅰ+Ⅱ', 'Ⅱ+Ⅱ'][count] });
       }
+      if (rule.scienceTwoBonus && s.inquiry.some((x) => x.type === 'science' && !x.subject)) { bonuses.push({ label: '미반영 요소', points: 0, note: '과탐 Ⅱ를 봤으면 과목을 골라 주세요. Ⅱ 과목 가산점은 아직 더하지 않았어요.' }); pending = true; }
       // scienceNote: 과탐 가산 방식이 원문만으로 정해지지 않으면 더하지 않고 그 사실을 알린다.
       if (rule.scienceNote && usedInquiry.some((x) => x.type === 'science')) { bonuses.push({ label: '미반영 요소', points: 0, note: rule.scienceNote }); pending = true; }
     }
