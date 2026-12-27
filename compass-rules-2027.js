@@ -1246,7 +1246,7 @@ const JNU_NAT = jnuAreas(240, 320, 240, 200);
 const dku = make('dankook', '단국대학교', {
   inquiryTypes: SOC, inquiryCount: 2, inquiryAverage: true, roundEach: 3, roundingDecimals: 2,
   englishGradeTable: table(100, 98, 95, 85, 70, 40, 15, 5, 0), historyBonusTable: table(5, 5, 5, 4, 3, 2, 1, 0, 0),
-  scale: times(10, '수능 1,000점 만점 + 한국사 가산점'), notes: ['천안캠퍼스 의예과·치의예과·약학과는 국어·수학 “표준점수 만점”이 몇 점인지 모집요강에 없어서 넣지 않았어요.'],
+  scale: times(10, '수능 1,000점 만점 + 한국사 가산점'), notes: ['천안캠퍼스 의예과·치의예과·약학과는 국어·수학 “표준점수 만점”이 몇 점인지 모집요강에 없어 전국 최고 표준점수 입력이 필요해요.'],
   source: src2('단국대학교 2027학년도 정시모집요강', 'https://ipsi.dankook.ac.kr/bbs/filedown.php?bbsid=juk_info&file_seq=6992', '인쇄 24~25쪽·44~45쪽(인원), 28~29쪽·48~49쪽(반영 방법)'),
 });
 const DKU_J = { mathMultiplier: 1.05, inquiryBonus: { science: 1.05 } };
@@ -1292,6 +1292,10 @@ COMPASS_RULES_2027.push(
   dku('cNat', '정시 수능 · 국어 20 · 수학 35 · 영어 20 · 탐구 25', { ...DKU_C, mathMultiplier: 1.05, areas: four(20, 35, 20, 25) }),
   dku('cArt', '정시 실기 · 국어 40 · 영어 40 · 수학이나 탐구 20', { ...DKU_ART, ...dkuPart(30) }),
   dku('cSport', '정시 실기 · 국어 40 · 영어 40 · 수학이나 탐구 20', { ...DKU_ART, ...dkuPart(40) }),
+  dku('cMed', '정시 수능 · 국어 25 · 수학 35 · 영어 15 · 과탐 25 (천안 의예·치의예·약학)', { inquiryCount: 2, inquiryAverage: true, inquiryTypes: SCI, mathTypes: HARD_MATH, scienceTwoBonus: 1.05,
+    areas: { korean: { metric: 'ratio', base: 0, real: 250, share: 0.25 }, math: { metric: 'ratio', base: 0, real: 350, share: 0.35 }, english: en(1.5, 0.15), inquiry: pc(2.5, 0.25) },
+    englishGradeTable: table(100, 90, 70, 40, 30, 20, 15, 5, 0), needs: ['maxStandard'],
+    notes: ['국어·수학은 (취득 표준점수 ÷ 표준점수 만점) × 100이에요. 만점이 몇 점인지 모집요강에 없어 전국 최고 표준점수를 넣어 주세요.', '과탐Ⅱ를 본 과목은 백분위에 5%를 더한 뒤 2과목 평균을 써요.'] }),
   knu('hum', '정시 수능 · 국어 30 · 수학 20 · 영어 30 · 탐구 20', { areas: four(30, 20, 30, 20), inquiryBonus: { social: 1.1 } }),
   knu('nat1', '정시 수능 · 국어 20 · 수학 30 · 영어 20 · 탐구 30', { areas: four(20, 30, 20, 30), mathMultiplier: 1.1, inquiryBonus: { science: 1.1 }, notes: ['간호학과 20명은 일반 17명·지역인재 3명이에요.'] }),
   knu('nat2', '정시 수능 · 국어 20 · 수학 30 · 영어 20 · 과탐 30', { areas: four(20, 30, 20, 30), mathMultiplier: 1.1, inquiryTypes: SCI, notes: ['탐구는 과탐 2과목이 필수예요.', '의예과 22명은 일반 14명·지역인재 8명, 약학과 12명은 일반 9명·지역인재 3명이에요.'] }),
@@ -1478,6 +1482,9 @@ Object.assign(COMPASS_UNITS_2027, {
     { unit: '식품자원경제학과 (천안)', group: '가', quota: 11, track: 'cHum' },
     { unit: '보건행정학과 (천안)', group: '가', quota: 14, track: 'cHum' },
     { unit: '심리학과 (천안)', group: '가', quota: 13, track: 'c30' },
+    { unit: '의예과 (천안)', group: '다', quota: 16, track: 'cMed' },
+    { unit: '치의예과 (천안)', group: '나', quota: 28, track: 'cMed' },
+    { unit: '약학과 (천안)', group: '가', quota: 13, track: 'cMed' },
     { unit: '수학과 (천안)', group: '가', quota: 13, track: 'cNat' },
     { unit: '물리학과 (천안)', group: '가', quota: 12, track: 'cNat' },
     { unit: '화학과 (천안)', group: '나', quota: 13, track: 'cNat' },
@@ -4116,6 +4123,12 @@ Object.assign(COMPASS_UNITS_2027, {
 
 // 작년(2026학년도) 계산 방식이 올해와 달라, 작년 합격선과 견줄 때만 쓰는 규칙. 대학 → 올해 track → 규칙
 export const LAST_YEAR_RULES = {
+  국민대학교: {
+    hum: { ...kookminRule('hum', '2026 정시 수능 · 국어 30 · 수학 30 · 영어 20 · 탐구 20', [300, 300, 200, 200], 1000, 1000),
+      id: 'kookmin-2026-hum', admissionYear: 2026, source: src2('국민대학교 2026학년도 정시 모집요강', 'http://admission.kookmin.ac.kr/datafiles/contents/2026학년도_정시_모집요강_최종본.pdf', '인쇄 50~51쪽(반영 방법)') },
+    natural: { ...kookminRule('natural', '2026 정시 수능 · 국어 20 · 수학 30 · 영어 20 · 탐구 30', [200, 300, 200, 300], 1000, 1000, { mathMultiplier: 1.03, inquiryBonus: { science: 1.03 } }),
+      id: 'kookmin-2026-natural', admissionYear: 2026, source: src2('국민대학교 2026학년도 정시 모집요강', 'http://admission.kookmin.ac.kr/datafiles/contents/2026학년도_정시_모집요강_최종본.pdf', '인쇄 50~51쪽(반영 방법)') },
+  },
   가천대학교: {
     general: { ...gachon('general', '2026 일반전형1 · 국어·수학·영어 높은 순 35·25·20 + 탐구 20', { areas: four(35, 25, 20, 20), order: [{ areas: ['korean', 'math', 'english'], shares: [0.35, 0.25, 0.2] }], inquiryTypes: SOC, inquiryCount: 1 }),
       id: 'gachon-2026-general', admissionYear: 2026, source: src2('가천대학교 2026학년도 정시모집요강 (대입정보포털 어디가)', 'https://www.adiga.kr/ucp/uvt/uni/univDetail.do?menuId=PCUVTINF2000&searchSyr=2026&unvCd=0000063', '인쇄 60쪽(반영 방법)') },
