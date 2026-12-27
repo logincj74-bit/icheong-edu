@@ -2,17 +2,17 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass51';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass51';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass51';
-import { referencePosition } from './compass-reference.js?v=compass51';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass51';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass51';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass51';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass51';
-import { buildSusiView } from './release-susi.js?v=compass51';
-import { buildFindView } from './release-find.js?v=compass51';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass51';
+import { calculateCompass } from './compass-engine.js?v=compass52';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass52';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass52';
+import { referencePosition } from './compass-reference.js?v=compass52';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass52';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass52';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass52';
+import { findPlaces, lastYearRow } from './compass-find.js?v=compass52';
+import { buildSusiView } from './release-susi.js?v=compass52';
+import { buildFindView } from './release-find.js?v=compass52';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass52';
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {
@@ -223,6 +223,7 @@ function printSheet(result, { name, memo }) {
   document.getElementById('compassPrint')?.remove();
   const box = el('div');
   box.id = 'compassPrint';
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) box.className = 'print-ios';
   box.append(el('h2', '이청 Edu 합격나침반 상담 결과'));
   box.append(el('p', `상담일 ${new Date().toLocaleDateString('ko-KR')}    학생 이름: ${name || '________________'}`));
   const copy = result.cloneNode(true);
@@ -233,7 +234,8 @@ function printSheet(result, { name, memo }) {
   copy.querySelectorAll('button').forEach((b) => b.remove());
   const heading = copy.querySelector('.compass-reference h4');
   if (heading) heading.textContent = '참고 위치';
-  const opinion = [el('h4', '상담 의견'), el('div', memo || null, 'compass-memo')];
+  const opinion = el('section', null, 'print-opinion');
+  opinion.append(el('h4', '상담 의견'), el('div', memo || null, 'compass-memo'));
   const foot = el('div', null, 'print-foot');
   foot.append(el('p', '이 자료는 상담용 참고 자료이며 합격을 보장하지 않습니다. 최종 지원은 대학 모집요강을 확인한 뒤 결정하세요.'));
   const contact = el('p', null, 'print-contact');
@@ -241,7 +243,7 @@ function printSheet(result, { name, memo }) {
   foot.append(contact);
   // 아이폰은 쪽수를 적게 세어 맨 끝을 잘라 버릴 때가 있다. 상담 의견은 언제나 첫 장에 둔다.
   const cards = copy.querySelector('.combo-row');
-  if (cards) { cards.remove(); box.append(...copy.childNodes, ...opinion, foot, cards); } else box.append(...opinion, ...copy.childNodes, foot);
+  if (cards) { cards.remove(); box.append(...copy.childNodes, opinion, foot, cards); } else box.append(opinion, ...copy.childNodes, foot);
   document.body.append(box);
   document.body.classList.add('compass-printing');
   addEventListener('afterprint', () => { document.body.classList.remove('compass-printing'); box.remove(); }, { once: true });
