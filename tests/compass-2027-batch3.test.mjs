@@ -37,6 +37,15 @@ test('단국대: 요강 29·49쪽 산출식대로 계산한다', () => {
   assert.equal(total(soc, 'dankook-2027-jMusic'), 192); // (45+49)×2+4
 });
 
+test('단국대 천안 의예·치의예·약학: 최고 표준점수, 과탐Ⅱ 가산', () => {
+  const med = (first, second, max = 140) => ({ ...scores({ standard: 133, percentile: 90, maxStandard: max }, { standard: 130, percentile: 90, maxStandard: max }, 'calculus', 2, 1, [first, second]) });
+  const one = { ...x('science', 80), subject: '화학Ⅰ' }; const two = { ...x('science', 80), subject: '화학Ⅱ' };
+  assert.equal(total(med(one, one), 'dankook-2027-cMed'), 902.51); // (95×25 + 92.86×35 + 90×15 + 80×25)÷100×10+5
+  assert.equal(total(med(one, two), 'dankook-2027-cMed'), 907.51); // 탐구 (80+84)÷2=82
+  assert.equal(run(med(one, one, 0), 'dankook-2027-cMed').status, 'hold');
+  assert.equal(run(med(x('social', 80), one), 'dankook-2027-cMed').status, 'hold');
+});
+
 test('강원대: 캠퍼스별 산출 방법과 가산점', () => {
   const soc = scores(a(90), a(80), 'probability', 2, 2, [x('social', 90), x('social', 80)]);
   assert.equal(total(soc, 'kangwon-2027-hum'), 455); // 135+80+145.5+85×1.1+1
@@ -57,7 +66,7 @@ test('세 대학의 모집인원 합계가 요강과 같고 규칙·모집단위
   const sum = (u, f = () => true) => COMPASS_UNITS_2027[u].filter(f).reduce((n, y) => n + y.quota, 0);
   assert.equal(sum('전남대학교'), 916);
   assert.equal(sum('단국대학교', (y) => !y.unit.includes('(천안)')), 797 + 69);
-  assert.equal(sum('단국대학교', (y) => y.unit.includes('(천안)')), 763 + 148 - 57); // 의예 16·치의예 28·약학 13 제외
+  assert.equal(sum('단국대학교', (y) => y.unit.includes('(천안)')), 763 + 148);
   assert.equal(sum('강원대학교', (y) => !/\((삼척·도계|강릉|원주)\)/.test(y.unit)), 650); // 만학도전형 6 제외
   assert.equal(sum('강원대학교', (y) => y.unit.includes('(삼척·도계)')), 143);
   assert.equal(sum('강원대학교', (y) => /\((강릉|원주)\)/.test(y.unit)), 91);

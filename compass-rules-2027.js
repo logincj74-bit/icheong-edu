@@ -1246,7 +1246,7 @@ const JNU_NAT = jnuAreas(240, 320, 240, 200);
 const dku = make('dankook', '단국대학교', {
   inquiryTypes: SOC, inquiryCount: 2, inquiryAverage: true, roundEach: 3, roundingDecimals: 2,
   englishGradeTable: table(100, 98, 95, 85, 70, 40, 15, 5, 0), historyBonusTable: table(5, 5, 5, 4, 3, 2, 1, 0, 0),
-  scale: times(10, '수능 1,000점 만점 + 한국사 가산점'), notes: ['천안캠퍼스 의예과·치의예과·약학과는 국어·수학 “표준점수 만점”이 몇 점인지 모집요강에 없어서 넣지 않았어요.'],
+  scale: times(10, '수능 1,000점 만점 + 한국사 가산점'), 
   source: src2('단국대학교 2027학년도 정시모집요강', 'https://ipsi.dankook.ac.kr/bbs/filedown.php?bbsid=juk_info&file_seq=6992', '인쇄 24~25쪽·44~45쪽(인원), 28~29쪽·48~49쪽(반영 방법)'),
 });
 const DKU_J = { mathMultiplier: 1.05, inquiryBonus: { science: 1.05 } };
@@ -1292,6 +1292,9 @@ COMPASS_RULES_2027.push(
   dku('cNat', '정시 수능 · 국어 20 · 수학 35 · 영어 20 · 탐구 25', { ...DKU_C, mathMultiplier: 1.05, areas: four(20, 35, 20, 25) }),
   dku('cArt', '정시 실기 · 국어 40 · 영어 40 · 수학이나 탐구 20', { ...DKU_ART, ...dkuPart(30) }),
   dku('cSport', '정시 실기 · 국어 40 · 영어 40 · 수학이나 탐구 20', { ...DKU_ART, ...dkuPart(40) }),
+  dku('cMed', '정시 수능 · 국어 25 · 수학 35 · 영어 15 · 과탐 25', { mathTypes: HARD_MATH, inquiryTypes: SCI, scienceTwoBonus: 1.05, ratioDecimals: 2, needs: ['koreanMathMax'],
+    areas: { korean: rt(25, 0.25), math: rt(35, 0.35), english: en(0.15, 0.15), inquiry: pc(0.25, 0.25) }, englishGradeTable: table(100, 90, 70, 40, 30, 20, 15, 5, 0),
+    notes: ['국어·수학은 표준점수 ÷ “표준점수 만점” × 100이에요. 만점이 몇 점인지는 모집요강에 없어 그해 전국 최고 표준점수로 보고 계산해요.', '과탐Ⅱ 과목은 백분위의 5%를 더한 뒤 2과목 평균을 써요.', '2026학년도의 지역메디바이오인재 전형은 없어지고 일반학생으로만 뽑아요.'] }),
   knu('hum', '정시 수능 · 국어 30 · 수학 20 · 영어 30 · 탐구 20', { areas: four(30, 20, 30, 20), inquiryBonus: { social: 1.1 } }),
   knu('nat1', '정시 수능 · 국어 20 · 수학 30 · 영어 20 · 탐구 30', { areas: four(20, 30, 20, 30), mathMultiplier: 1.1, inquiryBonus: { science: 1.1 }, notes: ['간호학과 20명은 일반 17명·지역인재 3명이에요.'] }),
   knu('nat2', '정시 수능 · 국어 20 · 수학 30 · 영어 20 · 과탐 30', { areas: four(20, 30, 20, 30), mathMultiplier: 1.1, inquiryTypes: SCI, notes: ['탐구는 과탐 2과목이 필수예요.', '의예과 22명은 일반 14명·지역인재 8명, 약학과 12명은 일반 9명·지역인재 3명이에요.'] }),
@@ -1478,6 +1481,9 @@ Object.assign(COMPASS_UNITS_2027, {
     { unit: '식품자원경제학과 (천안)', group: '가', quota: 11, track: 'cHum' },
     { unit: '보건행정학과 (천안)', group: '가', quota: 14, track: 'cHum' },
     { unit: '심리학과 (천안)', group: '가', quota: 13, track: 'c30' },
+    { unit: '의예과 (천안)', group: '다', quota: 16, track: 'cMed' },
+    { unit: '치의예과 (천안)', group: '나', quota: 28, track: 'cMed' },
+    { unit: '약학과 (천안)', group: '가', quota: 13, track: 'cMed' },
     { unit: '수학과 (천안)', group: '가', quota: 13, track: 'cNat' },
     { unit: '물리학과 (천안)', group: '가', quota: 12, track: 'cNat' },
     { unit: '화학과 (천안)', group: '나', quota: 13, track: 'cNat' },

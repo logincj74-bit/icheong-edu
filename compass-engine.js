@@ -280,7 +280,8 @@ export function calculateCompass(scores, rule) {
     // areaCap: 가산점을 더한 영역 점수가 이 값을 넘으면 이 값으로 본다.
     const finish = (area, spec, input, full, max, value = rule.areaCap ? Math.min(full, rule.areaCap) : full) => ({
       area, label: AREA_LABEL[area], input, converted: value, weight: spec.share,
-      points: spec.metric === 'ratio' ? spec.base + (value / max) * spec.real : value * spec.factor,
+      // ratioDecimals: 표준점수 ÷ 최고점 × 100을 먼저 반올림하는 대학
+      points: spec.metric !== 'ratio' ? value * spec.factor : spec.base + (rule.ratioDecimals == null ? value / max : roundHalfUp((value / max) * 100, rule.ratioDecimals) / 100) * spec.real,
     });
     const valueOf = (area) => {
       const spec = rule.areas[area];
