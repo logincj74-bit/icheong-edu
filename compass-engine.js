@@ -305,6 +305,8 @@ export function calculateCompass(scores, rule) {
       }
       if (rule.needSocial && !list.some((x) => x.type === 'social')) { reasons.push('이 학과는 사회탐구를 1과목 이상 봐야 해요.'); return null; }
       if (rule.needScience && !list.some((x) => x.type === 'science')) { reasons.push('이 학과는 과학탐구를 1과목 이상 봐야 해요.'); return null; }
+      // scienceNeed: 이 가운데 한 과목은 꼭 봐야 지원할 수 있는 대학. 과목을 고르지 않았으면 막지 않고 알려 준다.
+      if (rule.scienceNeed && list.every((x) => x.subject) && !list.some((x) => rule.scienceNeed.includes(x.subject))) { reasons.push(`이 학과는 ${rule.scienceNeed.join('이나 ')} 중 한 과목을 꼭 봐야 해요.`); return null; }
       if (rule.scienceCombo) {
         const problem = scienceComboProblem(list, rule.scienceCombo);
         if (problem) { reasons.push(problem); return null; }
@@ -386,6 +388,7 @@ export function calculateCompass(scores, rule) {
         bonuses.push({ label: '과학탐구 조정점수', points: rule.scienceLevelBonus[count], note: ['Ⅰ+Ⅰ', 'Ⅰ+Ⅱ', 'Ⅱ+Ⅱ'][count] });
       }
       if (rule.scienceTwoBonus && s.inquiry.some((x) => x.type === 'science' && !x.subject)) { bonuses.push({ label: '미반영 요소', points: 0, note: '과탐 Ⅱ를 봤으면 과목을 골라 주세요. Ⅱ 과목 가산점은 아직 더하지 않았어요.' }); pending = true; }
+      if (rule.scienceNeed && s.inquiry.some((x) => !x.subject) && !s.inquiry.some((x) => rule.scienceNeed.includes(x.subject))) { bonuses.push({ label: '확인할 것', points: 0, note: `${rule.scienceNeed.join('이나 ')} 중 한 과목을 봐야 지원할 수 있어요. 탐구 과목을 골라 주세요.` }); pending = true; }
       if (rule.bothScienceBy && s.inquiry.length === 2 && s.inquiry.every((x) => x.type === 'science') && s.inquiry.some((x) => !x.subject) && !s.inquiry.some((x) => rule.bothScienceBy.subjects.includes(x.subject))) { bonuses.push({ label: '미반영 요소', points: 0, note: `${rule.bothScienceBy.subjects.join('나 ')}를 봤으면 과목을 골라 주세요. 가산 비율이 더 높아요.` }); pending = true; }
       // scienceNote: 과탐 가산 방식이 원문만으로 정해지지 않으면 더하지 않고 그 사실을 알린다.
       if (rule.scienceNote && usedInquiry.some((x) => x.type === 'science')) { bonuses.push({ label: '미반영 요소', points: 0, note: rule.scienceNote }); pending = true; }
