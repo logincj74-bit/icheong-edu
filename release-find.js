@@ -1,11 +1,11 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass57';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass57';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass57';
-import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass57';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass57';
-import { admitsText, groupChange } from './compass-outlook.js?v=compass57';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass57';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass58';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass58';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass58';
+import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass58';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass58';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass58';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass58';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -98,7 +98,7 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail,
     subjectHead.hidden = next;
     form.classList.toggle('find-next', next);
     first.textContent = next ? '통합사회' : '탐구 1'; second.textContent = next ? '통합과학' : '탐구 2';
-    extraTitle.textContent = next ? '충북대도 찾기 (선택)' : '충북대·전남대·경상국립대·서울과기대, 건국대 글로컬 의예과, 단국대 천안 의약계열도 찾기 (선택)';
+    extraTitle.textContent = next ? '충북대도 찾기 (선택)' : '충북대·전남대·경상국립대·서울과기대, 건국대 글로컬·대구가톨릭대·울산대·한림대 의대, 단국대 천안 의약계열도 찾기 (선택)';
     extraNote.textContent = `${next ? '충북대는' : '이 대학들은'} 과목별 전국 최고 표준점수를 써요. 네 칸을 모두 넣으면 함께 찾아요.`;
   }
   year.addEventListener('change', showYear);

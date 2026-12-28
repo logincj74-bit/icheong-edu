@@ -312,7 +312,10 @@ export function calculateCompass(scores, rule) {
       const values = list.map((x) => {
         const v = read(x, spec.metric, x.name || '탐구');
         // bothScience: 과탐만 2과목 본 학생에게만 더한다.
-        const extra = rule.inquiryBonus?.[x.type] || (rule.bothScience && list.every((y) => y.type === 'science') ? rule.bothScience : null)
+        const extra = rule.inquiryBonus?.[x.type]
+          // bothScienceBy: 정해진 과목(화학Ⅱ 등)이 하나라도 있으면 두 과목 모두에 더 높은 비율을 쓰는 대학
+          || (rule.bothScienceBy && list.every((y) => y.type === 'science') && list.some((y) => rule.bothScienceBy.subjects.includes(y.subject)) ? rule.bothScienceBy.factor : null)
+          || (rule.bothScience && list.every((y) => y.type === 'science') ? rule.bothScience : null)
           || (rule.bothSocial && list.every((y) => y.type === 'social') ? rule.bothSocial : null)
           // scienceTwoBonus: 과탐 Ⅱ를 본 과목에만 더하는 대학
           || (rule.scienceTwoBonus && String(x.subject).endsWith('Ⅱ') ? rule.scienceTwoBonus : null);
@@ -383,6 +386,7 @@ export function calculateCompass(scores, rule) {
         bonuses.push({ label: '과학탐구 조정점수', points: rule.scienceLevelBonus[count], note: ['Ⅰ+Ⅰ', 'Ⅰ+Ⅱ', 'Ⅱ+Ⅱ'][count] });
       }
       if (rule.scienceTwoBonus && s.inquiry.some((x) => x.type === 'science' && !x.subject)) { bonuses.push({ label: '미반영 요소', points: 0, note: '과탐 Ⅱ를 봤으면 과목을 골라 주세요. Ⅱ 과목 가산점은 아직 더하지 않았어요.' }); pending = true; }
+      if (rule.bothScienceBy && s.inquiry.length === 2 && s.inquiry.every((x) => x.type === 'science') && s.inquiry.some((x) => !x.subject) && !s.inquiry.some((x) => rule.bothScienceBy.subjects.includes(x.subject))) { bonuses.push({ label: '미반영 요소', points: 0, note: `${rule.bothScienceBy.subjects.join('이나 ')}를 봤으면 과목을 골라 주세요. 가산 비율이 더 높아요.` }); pending = true; }
       // scienceNote: 과탐 가산 방식이 원문만으로 정해지지 않으면 더하지 않고 그 사실을 알린다.
       if (rule.scienceNote && usedInquiry.some((x) => x.type === 'science')) { bonuses.push({ label: '미반영 요소', points: 0, note: rule.scienceNote }); pending = true; }
     }

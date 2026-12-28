@@ -2,17 +2,17 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass57';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass57';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass57';
-import { referencePosition } from './compass-reference.js?v=compass57';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass57';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass57';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass57';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass57';
-import { buildSusiView } from './release-susi.js?v=compass57';
-import { buildFindView } from './release-find.js?v=compass57';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass57';
+import { calculateCompass } from './compass-engine.js?v=compass58';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass58';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass58';
+import { referencePosition } from './compass-reference.js?v=compass58';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass58';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass58';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass58';
+import { findPlaces, lastYearRow } from './compass-find.js?v=compass58';
+import { buildSusiView } from './release-susi.js?v=compass58';
+import { buildFindView } from './release-find.js?v=compass58';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass58';
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {
@@ -488,7 +488,7 @@ const outlook = async (university, unit) => {
   function showUnitInputs() {
     const rule = currentRule();
     const toggle = (input, on) => { input.closest('label').hidden = !on; input.disabled = !on; };
-    const combo = Boolean(rule?.scienceCombo || rule?.scienceFirst || rule?.scienceTwoBonus);
+    const combo = Boolean(rule?.scienceCombo || rule?.scienceFirst || rule?.scienceTwoBonus || rule?.bothScienceBy);
     toggle(inq1Subject, combo && inq1Type.value === 'science');
     toggle(inq2Subject, combo && inq2Type.value === 'science');
     toggle(secondLanguage, Boolean(rule?.secondLanguageTable));
@@ -513,7 +513,7 @@ const outlook = async (university, unit) => {
     const rules = comboRules(); const any = (f) => rules.some(f);
     const toggle = (input, on) => { input.closest('label').hidden = !on; input.disabled = !on; };
     const needs = (name) => any((r) => COMPASS_RULES_2027.some((x) => x.university === r.university && x.needs?.includes(name)));
-    const science = any((r) => r.scienceCombo || r.scienceFirst || r.scienceTwoBonus);
+    const science = any((r) => r.scienceCombo || r.scienceFirst || r.scienceTwoBonus || r.bothScienceBy);
     toggle(mathType, true);
     toggle(inq1Subject, science && inq1Type.value === 'science'); toggle(inq2Subject, science && inq2Type.value === 'science');
     toggle(secondLanguage, any((r) => r.secondLanguageTable));
@@ -521,7 +521,7 @@ const outlook = async (university, unit) => {
     toggle(mathGrade, byGrade || any((r) => r.mathGradeTable)); for (const input of [koreanGrade, inq1Grade, inq2Grade]) toggle(input, byGrade);
     for (const input of [inq1Std, inq2Std]) toggle(input, needs('inquiryStandard'));
     for (const input of [koreanMax, mathMax]) toggle(input, needs('maxStandard') || any((r) => r.needs?.includes('koreanMathMax')));
-    for (const input of [inqMax, inq2Max]) toggle(input, needs('maxStandard'));
+    for (const input of [inqMax, inq2Max]) toggle(input, needs('maxStandard') || needs('inquiryMax'));
   }
   function setTogether(on) {
     const picks = combo.picks('2027');
@@ -665,7 +665,8 @@ const outlook = async (university, unit) => {
     const needs = (name) => !is2027 || COMPASS_RULES_2027.some((r) => r.university === univSelect.value && r.needs?.includes(name));
     toggle(mathType, is2027);
     for (const input of [inq1Std, inq2Std]) toggle(input, needs('inquiryStandard'));
-    for (const input of [koreanMax, mathMax, inqMax, inq2Max]) toggle(input, needs('maxStandard'));
+    for (const input of [koreanMax, mathMax]) toggle(input, needs('maxStandard'));
+    for (const input of [inqMax, inq2Max]) toggle(input, needs('maxStandard') || needs('inquiryMax'));
   }
   function fillYear() {
     const is2027 = yearSelect.value === '2027';

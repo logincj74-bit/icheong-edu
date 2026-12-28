@@ -1,19 +1,19 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass57';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass57';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass57';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass57';
+import { calculateCompass } from './compass-engine.js?v=compass58';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass58';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass58';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass58';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
   전북: ['전북대학교', '원광대학교', '전주대학교', '국립군산대학교', '우석대학교', '전주교육대학교', '예수대학교', '호원대학교'],
   '광주·전남': ['전남대학교', '조선대학교'],
-  충청: ['충남대학교', '충북대학교', '한국기술교육대학교', '고려대학교 세종캠퍼스', '건국대학교 글로컬캠퍼스'],
+  충청: ['충남대학교', '충북대학교', '한국기술교육대학교', '고려대학교 세종캠퍼스', '건국대학교 글로컬캠퍼스', '건양대학교', '순천향대학교'],
   '경기·인천': ['가천대학교', '경기대학교', '가톨릭대학교', '아주대학교', '단국대학교', '인하대학교', '한국항공대학교'],
-  강원: ['강원대학교', '연세대학교 미래캠퍼스'],
-  경상: ['경상국립대학교', '부산대학교', '경북대학교', '동국대학교(WISE)'],
+  강원: ['강원대학교', '연세대학교 미래캠퍼스', '가톨릭관동대학교', '한림대학교'],
+  경상: ['경상국립대학교', '부산대학교', '경북대학교', '동국대학교(WISE)', '계명대학교', '고신대학교', '대구가톨릭대학교', '동아대학교', '영남대학교', '울산대학교'],
   제주: ['제주대학교'],
 };
 // 작년 결과가 환산점수뿐인 대학 가운데 2026·2027 모집요강을 나란히 읽어 계산 방식이 같음을 확인한 곳.
@@ -56,6 +56,7 @@ const ALIAS = {
     ICT융합공학과: '스마트ICT융합공학과', 미래에너지학과: '미래에너지융합학과', '산업공학부(산업정보시스템전공)자연': '산업공학과 산업정보시스템전공(자연)', '산업공학부(ITM전공)자연': '산업공학과 ITM전공(자연)',
     '경영학과(글로벌테크노경영전공)인문': '경영학과(글로벌테크노경영전공)_인문',
   },
+  가톨릭관동대학교: { '의학과(의예과)': '의학과' },
   '동국대학교(WISE)': { 자동차소재부품공학과: '자동차소재부품공학전공', 글로벌무역학과: '항공서비스무역학과', '한의예과(유형Ⅰ)': '한의예과(자연)', '한의예과(유형Ⅱ)': '한의예과(인문)' },
 };
 const campusOf = (text) => (String(text || '').match(CAMPUS) || [''])[0];
@@ -162,11 +163,13 @@ function moved(x, percentile, spread) {
   const standard = x.standard + spread * (spot(p) - spot(x.percentile));
   return { ...x, percentile: p, standard: Math.max(0, x.maxStandard > 0 ? Math.min(x.maxStandard, standard) : standard) };
 }
-function cutScores(mine, cut) {
+// top: 그해 국어·수학 전국 최고 표준점수. 어림한 표준점수가 이보다 높아져 계산이 막히지 않게 한다.
+function cutScores(mine, cut, top) {
+  const cap = (x) => (top && x.standard > top ? { ...x, standard: top } : x);
   return {
     ...mine,
-    korean: moved(mine.korean, cut.korean, 20),
-    math: moved(mine.math, cut.math, 20),
+    korean: cap(moved(mine.korean, cut.korean, 20)),
+    math: cap(moved(mine.math, cut.math, 20)),
     english: { grade: cut.english || mine.english.grade },
     history: { grade: cut.history || mine.history.grade },
     inquiry: cut.inquiry.map(([type, value], i) => ({ ...moved(mine.inquiry[i], value, 10), type: type || mine.inquiry[i].type, subject: '' })),
@@ -194,7 +197,7 @@ export function compareUnit(scores, rule, calculation, row, nextYear = false) {
   const area = areaCuts(row);
   if (area && nextYear) { const mean = (area.inquiry[0][1] + area.inquiry[1][1]) / 2; area.inquiry = [[null, mean], [null, mean]]; }
   if (area && slope) {
-    const cut = calculateCompass(cutScores(scores, area), rule);
+    const cut = calculateCompass(cutScores(scores, area, rule.topStandard), rule);
     if (cut.status === 'ok') {
       const gap = !nextYear && SAME_SCALE.includes(rule.university) && row.final_cut_70 != null ? Math.abs(cut.rawTotal - Number(row.final_cut_70)) / slope : 0;
       return { how: gap > 4 ? 'changed' : 'area', diff: round1((calculation.rawTotal - cut.rawTotal) / slope), ...(nextYear ? {} : { points: { mine: calculation.total, cut: cut.total, unit: '점', rough: true }, subjects: area }) };
