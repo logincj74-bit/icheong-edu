@@ -1,6 +1,6 @@
 // 합격나침반 상담 보조 (순수 함수). 과목별로 오르는 점수, 같은 학과의 군별 모집·작년 백분위를 정리한다.
 // 백분위는 대학이 공개한 값만 쓴다. 합격 확률이나 판정은 만들지 않는다.
-import { calculateCompass } from './compass-engine.js?v=compass56';
+import { calculateCompass } from './compass-engine.js?v=compass58';
 
 // 정시 백분위를 공개해 원문 대조까지 끝난 대학. 새 대학을 게시하면 여기에 더한다.
 // 목포대·대전대(원문 값이 1)와 상지대(반영 영역 2개라 과목별 컷이 맞지 않음)는 비교에 쓸 수 없어 넣지 않는다.
@@ -37,7 +37,10 @@ export function subjectGains(scores, rule) {
   const g = scores.english?.grade;
   if (g > 1) tryWith(`영어 ${g}등급 → ${g - 1}등급`, (n) => { n.english.grade = g - 1; });
   if (rule.secondLanguageTable && scores.secondLanguage?.grade > 1) tryWith(`제2외국어/한문 ${scores.secondLanguage.grade}등급 → ${scores.secondLanguage.grade - 1}등급`, (n) => { n.secondLanguage.grade -= 1; });
-  if (rule.mathGradeTable && scores.math?.grade > 1) tryWith(`수학 ${scores.math.grade}등급 → ${scores.math.grade - 1}등급`, (n) => { n.math.grade -= 1; });
+  const byGrade = rule.kind === 'gradeTop';
+  if (byGrade && scores.korean?.grade > 1) tryWith(`국어 ${scores.korean.grade}등급 → ${scores.korean.grade - 1}등급`, (n) => { n.korean.grade -= 1; });
+  if (byGrade) (scores.inquiry || []).forEach((x, i) => { if (x.grade > 1) tryWith(`탐구 ${i + 1} ${x.grade}등급 → ${x.grade - 1}등급`, (n) => { n.inquiry[i].grade -= 1; }); });
+  if ((rule.mathGradeTable || byGrade) && scores.math?.grade > 1) tryWith(`수학 ${scores.math.grade}등급 → ${scores.math.grade - 1}등급`, (n) => { n.math.grade -= 1; });
   const mixed = rule.gainUnit?.inquiry === 'percentile';
   const standard = (rule.gainUnit?.main === 'standard' && !mixed) || rule.metric === 'ratio' || (rule.pointAreas || []).some((a) => String(a.metric).startsWith('standard'));
   const table = rule.kind === 'standardSum' || mixed; // 국어·수학은 표준점수, 탐구는 백분위

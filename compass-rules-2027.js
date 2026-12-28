@@ -4192,6 +4192,84 @@ Object.assign(COMPASS_UNITS_2027, {
   ],
 });
 
+// ---- 전북권 3개 대학 (2027 정시 모집요강, 뮤즈 수집 뒤 공식 원문과 재대조 2026-12-28) ----
+const src9 = (title, url, pages) => ({ title, url, pages, checkedOn: '2026-12-28' });
+const jnue = make('jnue', '전주교육대학교', { source: src9('전주교육대학교 2027학년도 정시 신입생 모집요강', 'https://portal.jnue.kr/ext/html5fileupload/fileDownload.do?fileId=1a05f62763875&fileSeq=1&fileStoreDir=bbs', '인쇄 4쪽(인원), 8~10쪽(반영 방법·면접·산출)') });
+const yesu = make('yesu', '예수대학교', { source: src9('예수대학교 2027학년도 정시 신입생 모집요강', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000256762&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000228&searchSyr=2027', '인쇄 4쪽(인원), 7~8쪽(반영비율·산출식)') });
+const howon = make('howon', '호원대학교', {
+  kind: 'gradeTop', topCount: 2, inquiryTypes: ALL, gradePoints: table(600, 540, 480, 420, 360, 300, 240, 180, 120), scale: times(1, '수능 600점 만점 (학생부 점수는 따로 더함)'),
+  notes: ['국어·수학·영어·탐구(높은 1과목) 가운데 등급이 좋은 2개 영역만 50%씩 반영해요. 한국사는 반영하지 않아요.'],
+  source: src9('호원대학교 2027학년도 신입생 정시모집요강', 'https://howon.ac.kr/web/_admission/download_board.php?param=SDAzM6HcNDOh3DE3OTE2Mjc5ODUuaHdwodwxNzg4MTM5MjE0LnBkZqHc&gubun=pdf', '인쇄 4쪽(인원), 10·12~15쪽(반영비율·등급점수)'),
+});
+COMPASS_RULES_2027.push(
+  jnue('elem', '정시 수능 · 국어·수학·영어·탐구 25%씩 (수능 900점 + 면접 100점)', {
+    areas: { korean: pc(2.25, 0.25), math: pc(2.25, 0.25), english: en(1, 0.25), inquiry: pc(2.25, 0.25) },
+    englishGradeTable: table(225, 202.5, 180, 157.5, 112.5, 90, 67.5, 45, 0), inquiryTypes: SOC, inquiryCount: 2, inquiryAverage: true, roundEach: 2,
+    scale: times(1, '수능 900점 만점'), excludedNotes: ['면접 100점(기본 80점)은 더하지 않았어요.'],
+    notes: ['수능 점수로 모집인원의 2배를 먼저 뽑고, 면접을 더해 합격자를 정해요.', '탐구는 사탐·과탐 2과목 평균이에요. 한국사 반영은 모집요강에 나와 있지 않아요.'],
+  }),
+  yesu('nursing', '정시 수능 · 국어 25 · 수학 35 · 영어 25 · 탐구 1과목 15', {
+    areas: { korean: pc(0.25, 0.25), math: pc(0.35, 0.35), english: en(0.25, 0.25), inquiry: pc(0.15, 0.15) }, areaBase: { base: 600, per: 4 },
+    englishGradeTable: table(1000, 988, 976, 964, 952, 940, 928, 916, 904), inquiryTypes: SOC, inquiryCount: 1, mathMultiplier: 1.1, inquiryBonus: { science: 1.03 },
+    scale: times(1, '1,000점 만점 (가산점을 받으면 넘을 수 있음)'),
+    notes: ['과목마다 기본점수 600점이 들어 있어요. 미적분·기하는 수학 점수의 10%, 과탐은 탐구 점수의 3%를 더해요.', '탐구는 높은 1과목만 반영하고 직업탐구는 반영하지 않아요. 한국사는 꼭 봐야 해요.', NO_ROUND],
+  }),
+  howon('general', '정시 수능 · 우수한 2개 영역 등급 (수능 600점 + 학생부 400점)', { excludedNotes: ['학생부 400점은 더하지 않았어요.'] }),
+  howon('nursing', '정시 수능 · 우수한 2개 영역 등급 (수능 600점 + 학생부 + 면접)', { excludedNotes: ['학생부와 면접 점수는 더하지 않았어요.'] }),
+);
+Object.assign(COMPASS_UNITS_2027, {
+  전주교육대학교: [{ unit: '초등교육과', group: '나', quota: 79, track: 'elem' }],
+  예수대학교: [{ unit: '간호학부', group: '다', quota: 15, track: 'nursing' }],
+  호원대학교: [['자동차기계공학과', 1], ['경영학과', 1], ['유아교육과', 1], ['호텔외식조리학과', 1], ['한국어학과', 1], ['자유전공학부', 1], ['간호학과', 19], ['물리치료학과', 3], ['응급구조학과', 1], ['치위생학과', 1]]
+    .map(([unit, quota]) => ({ unit, group: '가', quota, track: unit === '간호학과' ? 'nursing' : 'general' })),
+});
+
+// ---- 의대 10개 대학(의예·약학만) (2027 정시 모집요강, 뮤즈 수집 뒤 공식 원문과 재대조 2026-12-28) ----
+const MED_NOTE = '지역의사선발처럼 수시 이월이 있을 때만 뽑는 전형은 인원에 넣지 않았어요.';
+const TWO_SCI = '수학은 미적분이나 기하, 탐구는 과탐 2과목이 필수예요.';
+const med = (code, university, common, title, url, pages) => make(code, university, { inquiryCount: 2, notes: [MED_NOTE], ...common, source: src9(title || `${university} 2027학년도 정시모집요강`, url, pages) });
+const SCI_MATH = { mathTypes: HARD_MATH, inquiryTypes: SCI };
+const pcAvg = (k, m, e, t, total) => ({ inquiryAverage: true, areas: { korean: pc(k, k * 100 / total), math: pc(m, m * 100 / total), english: en(e, e * 100 / total), inquiry: pc(t, t * 100 / total) } });
+const STD = { needs: ['inquiryStandard'], gainUnit: { main: 'standard', inquiry: 'standard' }, topStandard: TOP };
+const STD_MAX = { ...STD, needs: ['inquiryStandard', 'inquiryMax'], inquiryRatioEach: true };
+const EACH_MAX = '탐구는 과목마다 그 과목의 전국 최고 표준점수로 나눠요.';
+COMPASS_RULES_2027.push(
+  med('konyang', '건양대학교', { ...pcAvg(2, 3, 2, 3, 1000), inquiryTypes: SCI, roundingDecimals: 2, englishGradeTable: table(100, 98, 96, 94, 92, 90, 88, 86, 84), scale: times(1, '수능 1,000점 만점') },
+    '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000257543&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000054&searchSyr=2027', '인쇄 3쪽(인원), 37쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 20 · 수학 30 · 영어 20 · 과탐 30', { notes: ['과탐 2과목이 필수예요. 선택과목 가산점은 없고 한국사는 꼭 봐야 해요.', '모집인원 6명은 일반 5명과 지역인재 1명이에요.'] }),
+  med('schu', '순천향대학교', { areas: four(20, 30, 30, 20), inquiryAverage: true, inquiryTypes: SOC, mathMultiplier: 1.1, inquiryBonus: { science: 1.1 }, englishGradeTable: table(96, 92, 85, 73, 56, 36, 19, 7, 0), scale: { base: 800, multiplier: 2, label: '최고 1,007.6점 (기본점수 800점 포함)' } },
+    '', 'https://ipsi.sch.ac.kr/detail.do?menuurl=UuR5jPJGB61aBAhExR4cMg%3d%3d&board_seq=13122', '인쇄 4쪽(인원), 13쪽(전형), 42쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 20 · 수학 30 · 영어 30 · 탐구 20', { notes: ['미적분·기하는 수학 백분위에, 과탐은 본 과목마다 백분위에 10%를 더해요. 직업탐구를 보면 지원할 수 없어요.', NO_ROUND] }),
+  med('cku', '가톨릭관동대학교', { areas: four(20, 30, 20, 30), inquiryAverage: true, inquiryTypes: SOC, bothScience: 1.05, bothScienceBy: { subjects: ['화학Ⅱ', '생명과학Ⅱ'], factor: 1.07 }, englishGradeTable: table(100, 98, 95, 92, 89, 86, 83, 80, 78), historyBonusTable: table(10, 10, 10, 10, 9, 9, 9, 8, 8), scale: times(10, '수능 1,000점 만점 + 한국사 가산점') },
+    '', 'https://www.cku.ac.kr/pdfView/iphak/7/fileDownload.do', '인쇄 24쪽(인원), 63쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 20 · 수학 30 · 영어 20 · 탐구 30', { notes: ['과탐 2과목이면 탐구 평균의 5%, 그중 화학Ⅱ나 생명과학Ⅱ가 있으면 7%를 더해요.', '면접은 합격·불합격만 봐요. 모집인원 19명은 일반 16명과 지역인재 3명이에요.', NO_ROUND] }),
+  med('hallym', '한림대학교', { ...STD_MAX, ...SCI_MATH, areas: { korean: top(200, 0.2), math: top(400, 0.4), english: en(1, 0.1), inquiry: rt(300, 0.3) }, roundEach: 5, roundingDecimals: 2, englishGradeTable: table(100, 95, 88, 76, 59, 39, 22, 10, 0), scale: times(1, '1단계 수능 1,000점 만점') },
+    '', 'https://admission.hallym.ac.kr/bbs/admission/957/232508/download.do', '인쇄 22쪽(인원), 44~45쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 20 · 수학 40 · 영어 10 · 과탐 30 (1단계)', { notes: [TWO_SCI, TOP_NOTE, EACH_MAX], excludedNotes: ['1단계(4배수) 점수예요. 2단계는 수능 900점과 면접 100점이에요.'] }),
+  med('ulsan', '울산대학교', { ...STD_MAX, ...SCI_MATH, areas: { korean: top(200, 0.2), math: top(300, 0.3), english: en(1.9, 0.19), inquiry: rt(300, 0.3) }, englishGradeTable: table(100, 98, 96, 93, 90, 85, 80, 70, 60), historyBonusTable: table(10, 10, 10, 10, 9, 8, 7, 6, 5), scale: times(1, '수능 1,000점 만점 (한국사 10점 포함)') },
+    '', 'https://iphak.ulsan.ac.kr/board/download.do?no=772', '인쇄 47쪽(인원), 57~58쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 20 · 수학 30 · 영어 19 · 과탐 30 · 한국사 1', { notes: [TWO_SCI, '과탐은 서로 다른 분야 2과목이어야 해요. 면접은 합격·불합격만 봐요.', TOP_NOTE, EACH_MAX, NO_ROUND] }),
+  med('keimyung', '계명대학교', { ...pcAvg(1, 1.2, 0.8, 1, 400), ...SCI_MATH, roundingDecimals: 4, englishGradeTable: table(100, 98, 94, 90, 86, 82, 78, 74, 60), historyBonusTable: table(5, 5, 4.5, 4.5, 4, 4, 3.5, 3.5, 3), scale: times(1, '수능 400점 만점 + 한국사 가산점') },
+    '', 'https://www.gokmu.ac.kr/bbs/fileview.php?bbsid=paper&file_seq=4181&save_file_nm=paper_20261007173549_6772.pdf', '인쇄 9쪽(인원), 28쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 25 · 수학 30 · 영어 20 · 과탐 25', { notes: [TWO_SCI, '한국사 가산점 기준(총 400점)에 맞춰 400점으로 계산했어요.'] }),
+  med('kosin', '고신대학교', { ...STD, ...SCI_MATH, areas: { korean: sd(1, 0.2), math: sd(1.5, 0.3), english: en(1.5, 0.3), inquiry: sd(1, 0.2) }, englishGradeTable: table(135, 133, 129, 123, 115, 109, 105, 103, 100), scale: times(1, '국어 + 수학×1.5 + 영어×1.5 + 과탐 2과목 합 (영역마다 200점 기준 1,000점)') },
+    '', 'https://www.kosin.ac.kr/dream/index.php?pCode=MN7000031&mode=fd&idx=40&num=2', '인쇄 7쪽(인원), 29~30쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 20 · 수학 30 · 영어 30 · 과탐 20', { notes: [TWO_SCI, '같은 과목의 Ⅰ·Ⅱ를 함께 보면 지원할 수 없어요. 한국사는 꼭 봐야 하지만 점수에는 들어가지 않아요.', '모집인원 18명은 일반 10명과 지역인재 8명이에요.'] }),
+  med('dcu', '대구가톨릭대학교', { ...STD_MAX, ...SCI_MATH, areas: { korean: sd(1.2, 0.3), math: sd(1.2, 0.3), english: en(0.4, 0.1), inquiry: rt(120, 0.3) }, roundingDecimals: 3, englishGradeTable: table(200, 180, 160, 140, 120, 100, 80, 60, 40), historyBonusTable: table(6, 6, 4.8, 4.8, 3.6, 3.6, 2.4, 1.2, 0), scale: times(1, '영역 점수 × 반영비율 × 4 (한국사 가산점은 따로 더함)') },
+    '', 'https://ibsi.cu.ac.kr/cmm/fms/FileDown.do?atchFileId=FILE_000000000004372&fileSn=0', '인쇄 14쪽(인원), 46~48쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 30 · 수학 30 · 영어 10 · 과탐 30', { notes: [TWO_SCI, EACH_MAX, '한국사 가산점은 탐구에 더한 뒤 반영비율을 곱한 값(1등급 6점)이에요.'] }),
+  med('donga', '동아대학교', { ...STD, areas: { korean: sd(1, 0.25), math: sd(1, 0.25), english: en(1, 0.25), inquiry: sd(1, 0.25) }, inquiryTypes: SOC, inquiryBonus: { science: 1.05 }, englishGradeTable: table(200, 198, 195, 192, 187, 182, 172, 162, 152), historyBonusTable: table(1, 1, 1, 1, 1, 0.9, 0.8, 0.7, 0.6), scale: times(1, '수능 800점 만점 + 한국사 가산점') },
+    '', 'https://ent.donga.ac.kr/upload/BBS0021/20261119132604JWAY49.PDF', '인쇄 31쪽(인원), 67쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 + 수학 + 영어 + 탐구 2과목', { notes: ['과탐은 본 과목마다 표준점수에 5%를 더해요. 의예과는 미적분·기하 가산점이 없어요.', '모집인원 20명은 일반 10명과 지역인재 10명이에요.', NO_ROUND] }),
+  med('yu', '영남대학교', { ...pcAvg(2, 2.8, 0.8, 2.4, 800), inquiryTypes: SCI, roundingDecimals: 2, englishGradeTable: table(100, 95, 90, 85, 80, 75, 70, 65, 60), historyBonusTable: table(10, 9.8, 9.6, 9.4, 9.2, 9, 8.8, 8.6, 8.4), scale: times(1, '수능 800점 만점 + 한국사 가산점') },
+    '', 'https://ibsi.yu.ac.kr/files/enter/menu/202609/98961bef9edda77dbbcbd079e02b678b.pdf', '인쇄 2쪽(인원), 6~7쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 25 · 수학 35 · 영어 10 · 과탐 30', { notes: ['과탐 2과목이 필수예요. 수학 선택과목은 정해져 있지 않고 가산점도 없어요.', '모집인원은 일반과 지역인재를 더한 수예요(의예 12+14, 약학 16+15).'] }),
+);
+for (const [university, ...list] of [
+  ['건양대학교', ['의학과', '가', 6]], ['순천향대학교', ['의예과', '다', 10]], ['가톨릭관동대학교', ['의학과(의예과)', '다', 19]], ['한림대학교', ['의학과', '나', 25]], ['울산대학교', ['의예과', '가', 6]],
+  ['계명대학교', ['의예과', '다', 12], ['약학부', '다', 6]], ['고신대학교', ['의예과', '다', 18]], ['대구가톨릭대학교', ['의예과', '다', 10], ['약학부', '나', 10]], ['동아대학교', ['의예과', '가', 20]], ['영남대학교', ['의예과', '나', 26], ['약학부', '나', 31]],
+]) COMPASS_UNITS_2027[university] = list.map(([unit, group, quota]) => ({ unit, group, quota, track: 'medical' }));
+
 // 작년(2026학년도) 계산 방식이 올해와 달라, 작년 합격선과 견줄 때만 쓰는 규칙. 대학 → 올해 track → 규칙
 export const LAST_YEAR_RULES = {
   가천대학교: {

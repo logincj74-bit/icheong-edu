@@ -2,17 +2,17 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass56';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass56';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass56';
-import { referencePosition } from './compass-reference.js?v=compass56';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass56';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass56';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass56';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass56';
-import { buildSusiView } from './release-susi.js?v=compass56';
-import { buildFindView } from './release-find.js?v=compass56';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass56';
+import { calculateCompass } from './compass-engine.js?v=compass58';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass58';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass58';
+import { referencePosition } from './compass-reference.js?v=compass58';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass58';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass58';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass58';
+import { findPlaces, lastYearRow } from './compass-find.js?v=compass58';
+import { buildSusiView } from './release-susi.js?v=compass58';
+import { buildFindView } from './release-find.js?v=compass58';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass58';
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {
@@ -367,7 +367,7 @@ const outlook = async (university, unit) => {
   const inq1 = field('탐구 1 백분위', number('', 0, 100));
   const inq2Type = field('탐구 2 영역', inquiryType('science'));
   const inq2 = field('탐구 2 백분위', number('', 0, 100));
-  // 아래 네 칸은 과탐 과목 조합이나 제2외국어·수학 등급을 쓰는 학과(서울대)를 고를 때만 보인다.
+  // 아래 칸들은 과탐 과목 조합이나 제2외국어·수학 등급을 쓰는 학과(서울대), 등급만 쓰는 대학(호원대)을 고를 때만 보인다.
   const scienceSubject = () => {
     const select = el('select');
     for (const name of ['', '물리학Ⅰ', '화학Ⅰ', '생명과학Ⅰ', '지구과학Ⅰ', '물리학Ⅱ', '화학Ⅱ', '생명과학Ⅱ', '지구과학Ⅱ']) { const o = el('option', name || '과목 선택'); o.value = name; select.append(o); }
@@ -382,7 +382,10 @@ const outlook = async (university, unit) => {
   const inq1Subject = field('탐구 1 과학 과목', scienceSubject());
   const inq2Subject = field('탐구 2 과학 과목', scienceSubject());
   const secondLanguage = field('제2외국어/한문 등급', optionalGrade('보지 않음'));
+  const koreanGrade = field('국어 등급', optionalGrade('등급 선택'));
   const mathGrade = field('수학 등급', optionalGrade('등급 선택'));
+  const inq1Grade = field('탐구 1 등급', optionalGrade('등급 선택'));
+  const inq2Grade = field('탐구 2 등급', optionalGrade('등급 선택'));
   const inq1Std = field('탐구 1 표준점수', number('', 0, 300));
   const inq2Std = field('탐구 2 표준점수', number('', 0, 300));
   const koreanMax = field('국어 최고 표준점수 (전국 최고점)', number(150, 1, 300));
@@ -485,11 +488,13 @@ const outlook = async (university, unit) => {
   function showUnitInputs() {
     const rule = currentRule();
     const toggle = (input, on) => { input.closest('label').hidden = !on; input.disabled = !on; };
-    const combo = Boolean(rule?.scienceCombo || rule?.scienceFirst || rule?.scienceTwoBonus);
+    const combo = Boolean(rule?.scienceCombo || rule?.scienceFirst || rule?.scienceTwoBonus || rule?.bothScienceBy);
     toggle(inq1Subject, combo && inq1Type.value === 'science');
     toggle(inq2Subject, combo && inq2Type.value === 'science');
     toggle(secondLanguage, Boolean(rule?.secondLanguageTable));
-    toggle(mathGrade, Boolean(rule?.mathGradeTable));
+    const byGrade = rule?.kind === 'gradeTop';
+    toggle(mathGrade, Boolean(rule?.mathGradeTable) || byGrade);
+    for (const input of [koreanGrade, inq1Grade, inq2Grade]) toggle(input, byGrade);
     // 대학 전체가 아니라 일부 학과만 국어·수학 전국 최고점을 쓰는 곳(단국대 천안 의약계열)
     if (yearSelect.value === '2027' && !COMPASS_RULES_2027.some((r) => r.university === univSelect.value && r.needs?.includes('maxStandard'))) {
       for (const input of [koreanMax, mathMax]) toggle(input, Boolean(rule?.needs?.includes('koreanMathMax')));
@@ -508,13 +513,15 @@ const outlook = async (university, unit) => {
     const rules = comboRules(); const any = (f) => rules.some(f);
     const toggle = (input, on) => { input.closest('label').hidden = !on; input.disabled = !on; };
     const needs = (name) => any((r) => COMPASS_RULES_2027.some((x) => x.university === r.university && x.needs?.includes(name)));
-    const science = any((r) => r.scienceCombo || r.scienceFirst || r.scienceTwoBonus);
+    const science = any((r) => r.scienceCombo || r.scienceFirst || r.scienceTwoBonus || r.bothScienceBy);
     toggle(mathType, true);
     toggle(inq1Subject, science && inq1Type.value === 'science'); toggle(inq2Subject, science && inq2Type.value === 'science');
-    toggle(secondLanguage, any((r) => r.secondLanguageTable)); toggle(mathGrade, any((r) => r.mathGradeTable));
+    toggle(secondLanguage, any((r) => r.secondLanguageTable));
+    const byGrade = any((r) => r.kind === 'gradeTop');
+    toggle(mathGrade, byGrade || any((r) => r.mathGradeTable)); for (const input of [koreanGrade, inq1Grade, inq2Grade]) toggle(input, byGrade);
     for (const input of [inq1Std, inq2Std]) toggle(input, needs('inquiryStandard'));
     for (const input of [koreanMax, mathMax]) toggle(input, needs('maxStandard') || any((r) => r.needs?.includes('koreanMathMax')));
-    for (const input of [inqMax, inq2Max]) toggle(input, needs('maxStandard'));
+    for (const input of [inqMax, inq2Max]) toggle(input, needs('maxStandard') || needs('inquiryMax'));
   }
   function setTogether(on) {
     const picks = combo.picks('2027');
@@ -555,14 +562,14 @@ const outlook = async (university, unit) => {
 
   function readScores() {
     return {
-      korean: { percentile: Number(korean.value), standard: Number(koreanStd.value), maxStandard: Number(koreanMax.value) },
+      korean: { grade: Number(koreanGrade.value), percentile: Number(korean.value), standard: Number(koreanStd.value), maxStandard: Number(koreanMax.value) },
       math: { type: mathType.value, elective: mathType.disabled ? '' : mathType.selectedOptions[0].textContent, percentile: Number(math.value), standard: Number(mathStd.value), maxStandard: Number(mathMax.value), grade: Number(mathGrade.value) },
       english: { grade: Number(english.value) },
       history: { grade: Number(history.value) },
       secondLanguage: { grade: Number(secondLanguage.value) },
       inquiry: [
-        { name: subjectOf(inq1Type, inq1Subject) || inq1Type.selectedOptions[0].textContent, subject: subjectOf(inq1Type, inq1Subject), type: inq1Type.value, percentile: Number(inq1.value), standard: Number(inq1Std.value), maxStandard: Number(inqMax.value) },
-        { name: subjectOf(inq2Type, inq2Subject) || inq2Type.selectedOptions[0].textContent, subject: subjectOf(inq2Type, inq2Subject), type: inq2Type.value, percentile: Number(inq2.value), standard: Number(inq2Std.value), maxStandard: Number(inq2Max.value) },
+        { name: subjectOf(inq1Type, inq1Subject) || inq1Type.selectedOptions[0].textContent, subject: subjectOf(inq1Type, inq1Subject), type: inq1Type.value, grade: Number(inq1Grade.value), percentile: Number(inq1.value), standard: Number(inq1Std.value), maxStandard: Number(inqMax.value) },
+        { name: subjectOf(inq2Type, inq2Subject) || inq2Type.selectedOptions[0].textContent, subject: subjectOf(inq2Type, inq2Subject), type: inq2Type.value, grade: Number(inq2Grade.value), percentile: Number(inq2.value), standard: Number(inq2Std.value), maxStandard: Number(inq2Max.value) },
       ],
     };
   }
@@ -658,7 +665,8 @@ const outlook = async (university, unit) => {
     const needs = (name) => !is2027 || COMPASS_RULES_2027.some((r) => r.university === univSelect.value && r.needs?.includes(name));
     toggle(mathType, is2027);
     for (const input of [inq1Std, inq2Std]) toggle(input, needs('inquiryStandard'));
-    for (const input of [koreanMax, mathMax, inqMax, inq2Max]) toggle(input, needs('maxStandard'));
+    for (const input of [koreanMax, mathMax]) toggle(input, needs('maxStandard'));
+    for (const input of [inqMax, inq2Max]) toggle(input, needs('maxStandard') || needs('inquiryMax'));
   }
   function fillYear() {
     const is2027 = yearSelect.value === '2027';
