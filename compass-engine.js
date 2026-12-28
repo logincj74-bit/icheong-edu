@@ -275,7 +275,8 @@ export function calculateCompass(scores, rule) {
         return { input: `백분위 ${x.percentile} → 변환표준점수 ${converted}${top ? `/${top}` : ''}`, value: converted, max: top };
       }
       const input = [needS && `표준점수 ${x.standard}${metric === 'ratio' ? `/${x.maxStandard}` : ''}`, needP && `백분위 ${x.percentile}`].filter(Boolean).join('·');
-      return { input, value: metric === 'percentile' ? x.percentile : metric === 'mix' ? 0.5 * (x.standard + x.percentile) : x.standard, max: x.maxStandard };
+      // areaBase: 과목마다 기본점수를 깔고 백분위에 정해진 수를 곱해 더하는 대학(예수대 600 + 4×백분위)
+      return { input, value: metric === 'percentile' ? (rule.areaBase ? rule.areaBase.base + rule.areaBase.per * x.percentile : x.percentile) : metric === 'mix' ? 0.5 * (x.standard + x.percentile) : x.standard, max: x.maxStandard };
     };
     // areaCap: 가산점을 더한 영역 점수가 이 값을 넘으면 이 값으로 본다.
     const finish = (area, spec, input, full, max, value = rule.areaCap ? Math.min(full, rule.areaCap) : full) => ({
@@ -395,6 +396,19 @@ export function calculateCompass(scores, rule) {
       if (!table) continue;
       if (!isGrade(grade)) reasons.push(`이 학과는 ${label} 등급이 필요해요.`);
       else bonuses.push({ label: `${label} ${grade}등급${table[grade] < 0 ? ' 감점' : ''}`, points: table[grade] });
+    }
+  } else if (rule.kind === 'gradeTop') {
+    // 등급만 쓰는 대학: 국어·수학·영어·탐구(높은 1과목)를 등급점수로 바꿔 우수한 영역만 같은 비율로 더한다.
+    const types = (Array.isArray(s.inquiry) ? s.inquiry : []).filter((x) => x && rule.inquiryTypes.includes(x.type));
+    const grades = types.map((x) => x.grade);
+    if (![s.korean?.grade, s.math?.grade, s.english?.grade].every(isGrade) || !grades.length || !grades.every(isGrade)) {
+      reasons.push('이 대학은 등급으로 계산해요. ‘한 학과 자세히’에서 국어·수학·영어·탐구 등급을 넣어 주세요.');
+    } else {
+      const list = [['korean', s.korean.grade], ['math', s.math.grade], ['english', s.english.grade], ['inquiry', Math.min(...grades)]]
+        .map(([area, g]) => ({ area, label: AREA_LABEL[area], input: `${g}등급`, converted: rule.gradePoints[g], weight: 1 / rule.topCount, points: rule.gradePoints[g] / rule.topCount }))
+        .sort((a, b) => b.converted - a.converted);
+      components.push(...list.slice(0, rule.topCount));
+      bonuses.push({ label: '반영 제외 영역', points: 0, note: `${list.slice(rule.topCount).map((c) => c.label).join(', ')} — 우수한 영역 선택 규칙` });
     }
   } else {
     reasons.push('지원하지 않는 규칙 형식입니다.');

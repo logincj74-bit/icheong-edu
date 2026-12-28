@@ -4192,6 +4192,38 @@ Object.assign(COMPASS_UNITS_2027, {
   ],
 });
 
+// ---- 전북권 3개 대학 (2027 정시 모집요강, 뮤즈 수집 뒤 공식 원문과 재대조 2026-12-28) ----
+const src9 = (title, url, pages) => ({ title, url, pages, checkedOn: '2026-12-28' });
+const jnue = make('jnue', '전주교육대학교', { source: src9('전주교육대학교 2027학년도 정시 신입생 모집요강', 'https://portal.jnue.kr/ext/html5fileupload/fileDownload.do?fileId=1a05f62763875&fileSeq=1&fileStoreDir=bbs', '인쇄 4쪽(인원), 8~10쪽(반영 방법·면접·산출)') });
+const yesu = make('yesu', '예수대학교', { source: src9('예수대학교 2027학년도 정시 신입생 모집요강', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000256762&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000228&searchSyr=2027', '인쇄 4쪽(인원), 7~8쪽(반영비율·산출식)') });
+const howon = make('howon', '호원대학교', {
+  kind: 'gradeTop', topCount: 2, inquiryTypes: ALL, gradePoints: table(600, 540, 480, 420, 360, 300, 240, 180, 120), scale: times(1, '수능 600점 만점 (학생부 점수는 따로 더함)'),
+  notes: ['국어·수학·영어·탐구(높은 1과목) 가운데 등급이 좋은 2개 영역만 50%씩 반영해요. 한국사는 반영하지 않아요.'],
+  source: src9('호원대학교 2027학년도 신입생 정시모집요강', 'https://howon.ac.kr/web/_admission/download_board.php?param=SDAzM6HcNDOh3DE3OTE2Mjc5ODUuaHdwodwxNzg4MTM5MjE0LnBkZqHc&gubun=pdf', '인쇄 4쪽(인원), 10·12~15쪽(반영비율·등급점수)'),
+});
+COMPASS_RULES_2027.push(
+  jnue('elem', '정시 수능 · 국어·수학·영어·탐구 25%씩 (수능 900점 + 면접 100점)', {
+    areas: { korean: pc(2.25, 0.25), math: pc(2.25, 0.25), english: en(1, 0.25), inquiry: pc(2.25, 0.25) },
+    englishGradeTable: table(225, 202.5, 180, 157.5, 112.5, 90, 67.5, 45, 0), inquiryTypes: SOC, inquiryCount: 2, inquiryAverage: true, roundEach: 2,
+    scale: times(1, '수능 900점 만점'), excludedNotes: ['면접 100점(기본 80점)은 더하지 않았어요.'],
+    notes: ['수능 점수로 모집인원의 2배를 먼저 뽑고, 면접을 더해 합격자를 정해요.', '탐구는 사탐·과탐 2과목 평균이에요. 한국사 반영은 모집요강에 나와 있지 않아요.'],
+  }),
+  yesu('nursing', '정시 수능 · 국어 25 · 수학 35 · 영어 25 · 탐구 1과목 15', {
+    areas: { korean: pc(0.25, 0.25), math: pc(0.35, 0.35), english: en(0.25, 0.25), inquiry: pc(0.15, 0.15) }, areaBase: { base: 600, per: 4 },
+    englishGradeTable: table(1000, 988, 976, 964, 952, 940, 928, 916, 904), inquiryTypes: SOC, inquiryCount: 1, mathMultiplier: 1.1, inquiryBonus: { science: 1.03 },
+    scale: times(1, '1,000점 만점 (가산점을 받으면 넘을 수 있음)'),
+    notes: ['과목마다 기본점수 600점이 들어 있어요. 미적분·기하는 수학 점수의 10%, 과탐은 탐구 점수의 3%를 더해요.', '탐구는 높은 1과목만 반영하고 직업탐구는 반영하지 않아요. 한국사는 꼭 봐야 해요.', NO_ROUND],
+  }),
+  howon('general', '정시 수능 · 우수한 2개 영역 등급 (수능 600점 + 학생부 400점)', { excludedNotes: ['학생부 400점은 더하지 않았어요.'] }),
+  howon('nursing', '정시 수능 · 우수한 2개 영역 등급 (수능 600점 + 학생부 + 면접)', { excludedNotes: ['학생부와 면접 점수는 더하지 않았어요.'] }),
+);
+Object.assign(COMPASS_UNITS_2027, {
+  전주교육대학교: [{ unit: '초등교육과', group: '나', quota: 79, track: 'elem' }],
+  예수대학교: [{ unit: '간호학부', group: '다', quota: 15, track: 'nursing' }],
+  호원대학교: [['자동차기계공학과', 1], ['경영학과', 1], ['유아교육과', 1], ['호텔외식조리학과', 1], ['한국어학과', 1], ['자유전공학부', 1], ['간호학과', 19], ['물리치료학과', 3], ['응급구조학과', 1], ['치위생학과', 1]]
+    .map(([unit, quota]) => ({ unit, group: '가', quota, track: unit === '간호학과' ? 'nursing' : 'general' })),
+});
+
 // 작년(2026학년도) 계산 방식이 올해와 달라, 작년 합격선과 견줄 때만 쓰는 규칙. 대학 → 올해 track → 규칙
 export const LAST_YEAR_RULES = {
   가천대학교: {
