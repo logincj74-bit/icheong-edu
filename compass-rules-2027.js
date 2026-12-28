@@ -4400,6 +4400,92 @@ for (const [university, ...list] of [
   ['경인교육대학교', ['초등교육과', '나', 172, 'elem']], ['진주교육대학교', ['초등교육과', '나', 102, 'elem']], ['서울교육대학교', ['초등교육과', '나', 108, 'elem']], ['한국교원대학교', ['초등교육과', '가', 33, 'elem']],
 ]) COMPASS_UNITS_2027[university] = list.map(([unit, group, quota, track = 'medical']) => ({ unit, group, quota, track }));
 
+// ---- 성균관대 (입학처 「2027학년도 정시모집 수능 성적 반영방법」 2026-12-28 원문과 대조) ----
+const SKKU_FIXED = [
+  30.53, 32.47, 33.50, 34.20, 34.84, 35.29, 35.72, 36.10, 36.45, 36.79,
+  37.09, 37.41, 37.70, 37.98, 38.27, 38.55, 38.80, 39.05, 39.31, 39.56,
+  39.83, 40.11, 40.37, 40.65, 40.94, 41.25, 41.56, 41.89, 42.19, 42.47,
+  42.76, 43.05, 43.34, 43.65, 43.98, 44.30, 44.62, 44.94, 45.25, 45.57,
+  45.94, 46.31, 46.68, 47.04, 47.40, 47.76, 48.09, 48.44, 48.80, 49.16,
+  49.57, 49.92, 50.32, 50.69, 51.07, 51.48, 51.89, 52.30, 52.74, 53.13,
+  53.53, 53.90, 54.28, 54.66, 55.01, 55.37, 55.67, 55.97, 56.26, 56.52,
+  56.81, 57.21, 57.61, 58.11, 58.66, 59.24, 59.86, 60.32, 60.83, 61.21,
+  61.60, 61.87, 62.08, 62.36, 62.64, 62.89, 63.15, 63.43, 63.72, 64.04,
+  64.35, 64.65, 64.99, 65.42, 65.73, 66.12, 66.61, 66.92, 67.40, 67.70,
+  67.90,
+];
+const SKKU_VARIABLE = [
+  30.53, 32.47, 33.50, 34.20, 34.84, 35.29, 35.72, 36.10, 36.45, 36.79,
+  37.09, 37.41, 37.70, 37.98, 38.27, 38.55, 38.80, 39.05, 39.31, 39.56,
+  39.83, 40.11, 40.37, 40.65, 40.94, 41.25, 41.56, 41.89, 42.19, 42.47,
+  42.76, 43.05, 43.34, 43.65, 43.98, 44.30, 44.62, 44.94, 45.25, 45.57,
+  45.94, 46.31, 46.68, 47.04, 47.40, 47.76, 48.09, 48.44, 48.80, 49.16,
+  49.57, 49.92, 50.32, 50.69, 51.07, 51.48, 51.89, 52.30, 52.74, 53.13,
+  53.53, 53.90, 54.28, 54.66, 55.01, 55.37, 55.73, 56.08, 56.43, 56.75,
+  57.10, 57.48, 57.86, 58.26, 58.62, 58.95, 59.27, 59.57, 59.88, 60.20,
+  60.52, 60.66, 61.17, 61.31, 61.88, 61.98, 62.26, 62.99, 63.22, 63.61,
+  64.32, 64.43, 64.91, 65.70, 65.88, 66.21, 66.99, 67.39, 68.41, 69.17,
+  70.00,
+];
+const SKKU_DA = [
+  30.53, 32.47, 33.50, 34.20, 34.84, 35.29, 35.72, 36.10, 36.45, 36.79,
+  37.09, 37.41, 37.70, 37.98, 38.27, 38.55, 38.80, 39.05, 39.31, 39.56,
+  39.83, 40.11, 40.37, 40.65, 40.94, 41.25, 41.56, 41.89, 42.19, 42.47,
+  42.76, 43.05, 43.34, 43.65, 43.98, 44.30, 44.62, 44.94, 45.25, 45.57,
+  45.94, 46.31, 46.68, 47.04, 47.40, 47.76, 48.09, 48.44, 48.80, 49.16,
+  49.57, 49.92, 50.32, 50.69, 51.07, 51.48, 51.89, 52.30, 52.74, 53.13,
+  53.53, 53.90, 54.28, 54.66, 55.01, 55.37, 55.73, 56.08, 56.43, 56.75,
+  57.10, 57.45, 57.81, 58.18, 58.52, 58.82, 59.12, 59.39, 59.68, 59.97,
+  60.27, 60.57, 60.85, 61.18, 61.50, 61.82, 62.13, 62.44, 62.76, 63.13,
+  63.53, 63.90, 64.35, 64.82, 65.27, 65.72, 66.25, 66.78, 67.43, 68.44,
+  69.24,
+];
+const SK_STD = table(128.5, 127.5, 126, 117, 111, 95, 82, 71, 66);
+const SK_FAVOR = '국어·수학 가운데 가산점을 더한 점수가 높은 쪽에 큰 비율을 줘요.';
+const SK_FAVOR2 = '수학·탐구 가운데 가산점을 더한 점수가 높은 쪽에 큰 비율을 줘요.';
+const SK_SCI = { inquiryBonus: { science: 1.03 } }; const SK_CALC = { mathMultiplier: 1.03, mathMultiplierTypes: ['calculus'] };
+const SK_SCI_NOTE = '과탐은 과목마다 3%를 더해요.'; const SK_CALC_NOTE = '미적분을 본 학생은 수학에 3%를 더해요. 기하는 더하지 않아요.';
+const skkuBy = (areas, pick, shares, per) => ({ areas, order: [{ areas: pick, shares, per }] });
+const KM = ['korean', 'math'];
+const skku = make('skku', '성균관대학교', {
+  inquiryTypes: SOC, inquiryCount: 2, bonusDecimals: 2, roundEach: 2, roundingDecimals: 2, historyBonusTable: table(0, 0, 0, 0, -1, -2, -5, -10, -20), scale: times(1, '수능 1,000점 만점 기준'),
+  source: src9('성균관대학교 2027학년도 정시모집 수능 성적 반영방법 (2026-12-28)', 'https://admission.skku.edu/admission/html/regular/notice.html', '인쇄 2~5쪽(비율·영어), 10~12쪽(계산식), 14~18쪽(변환표), 모집요강 인쇄 4쪽(인원)'),
+});
+const SK_S = { ...TOP_TABLE, englishGradeTable: SK_STD };
+const SK_GA1 = { ...SK_S, inquiryTable: SKKU_FIXED, ...skkuBy({ korean: sd(2.25, 0.45), math: sd(1.75, 0.35), english: en(0.5, 0.1), inquiry: { metric: 'table', factor: 0.5, share: 0.1 } }, KM, [0.45, 0.35], 5) };
+const SK_GA2 = { ...SK_S, inquiryTable: SKKU_VARIABLE, ...skkuBy({ korean: sd(0.75, 0.15), math: sd(2, 0.4), english: en(0.75, 0.15), inquiry: { metric: 'table', factor: 1.5, share: 0.3 } }, ['math', 'inquiry'], [0.4, 0.3], 5) };
+const skNa = (a, b, e) => ({ englishGradeTable: table(100, 99, 98, 92, 88, 77, 69, 61, 58), inquiryEach: [0.7, 0.3], ...skkuBy({ korean: pc(a / 10, a / 100), math: pc(b / 10, b / 100), english: en(e / 10, e / 100), inquiry: pc(1.5, 0.15) }, KM, [a / 100, b / 100], 10), scale: times(1, '수능 1,000점 만점 기준 (가산점을 받으면 넘을 수 있음)') });
+const skDa = (a, b, t) => ({ ...SK_S, inquiryTable: SKKU_DA, inquiryCount: 1, ...skkuBy({ korean: sd(a / 20, a / 100), math: sd(b / 20, b / 100), english: en(0.5, 0.1), inquiry: { metric: 'table', factor: t / 10, share: t / 100 } }, KM, [a / 100, b / 100], 5) });
+const SK_NA1 = skNa(45, 30, 10); const SK_NA2 = skNa(35, 30, 20); const SK_DA1 = skDa(45, 35, 10); const SK_DA2 = skDa(35, 30, 25);
+const SK_73 = '탐구는 높은 과목 70%, 낮은 과목 30%로 반영해요.'; const SK_ONE = '탐구는 높은 1과목만 반영해요.';
+const L_GA1 = '정시 수능(가군) · 국어·수학 높은 순 45·35 · 탐구 10 · 영어 10'; const L_GA2 = '정시 수능(가군) · 수학·탐구 높은 순 40·30 · 국어 15 · 영어 15';
+const L_NA1 = '정시 수능(나군) · 국어·수학 높은 순 45·30 · 탐구 15 · 영어 10'; const L_NA2 = '정시 수능(나군) · 국어·수학 높은 순 35·30 · 탐구 15 · 영어 20';
+const L_DA1 = '정시 수능(다군) · 국어·수학 높은 순 45·35 · 탐구 1과목 10 · 영어 10'; const L_DA2 = '정시 수능(다군) · 국어·수학 높은 순 35·30 · 탐구 1과목 25 · 영어 10';
+COMPASS_RULES_2027.push(
+  skku('gaFree', L_GA1, { ...SK_GA1, ...SK_SCI, notes: [SK_FAVOR, SK_SCI_NOTE] }),
+  skku('gaSoc', L_GA1, { ...SK_GA1, ...SK_CALC, notes: [SK_FAVOR, SK_CALC_NOTE] }),
+  skku('gaFashion', L_GA2, { ...SK_GA2, ...SK_CALC, notes: [SK_FAVOR2, SK_CALC_NOTE] }),
+  skku('gaNat', L_GA2, { ...SK_GA2, ...SK_SCI, notes: [SK_FAVOR2, SK_SCI_NOTE] }),
+  skku('gaMed', '정시 수능(가군) · 국어 30 · 수학 30 · 탐구 20 · 영어 20', { ...SK_S, ...SK_SCI, inquiryTable: SKKU_FIXED, areas: { korean: sd(1.5, 0.3), math: sd(1.5, 0.3), english: en(1, 0.2), inquiry: { metric: 'table', factor: 1, share: 0.2 } }, notes: [SK_SCI_NOTE, '인·적성 면접이 있고 합격·불합격만 봐요(2027. 1. 16.).'] }),
+  skku('gaArt', '정시 수능 60 + 실기 40 · 국어 45 · 탐구 45 · 영어 10', { ...SK_S, inquiryTable: SKKU_FIXED, areas: { korean: sd(1.35, 0.45), english: en(0.3, 0.1), inquiry: { metric: 'table', factor: 1.35, share: 0.45 } }, historyBonusTable: table(0, 0, 0, 0, -0.6, -1.2, -3, -6, -12), scale: times(1, '수능 600점 만점 기준'), excludedNotes: ['실기 400점은 더하지 않았어요.'], notes: ['수학은 반영하지 않아요.'] }),
+  skku('gaSport', '정시 수능 70 + 실기 30 · 국어 35 · 수학 25 · 탐구 1과목 30 · 영어 10', { ...SK_S, inquiryTable: SKKU_FIXED, inquiryCount: 1, areas: { korean: sd(1.225, 0.35), math: sd(0.875, 0.25), english: en(0.35, 0.1), inquiry: { metric: 'table', factor: 2.1, share: 0.3 } }, historyBonusTable: table(0, 0, 0, 0, -0.7, -1.4, -3.5, -7, -14), scale: times(1, '수능 700점 만점 기준'), excludedNotes: ['실기 300점은 더하지 않았어요.'], notes: [SK_ONE] }),
+  skku('naBiz', L_NA1, { ...SK_NA1, ...SK_CALC, notes: [SK_FAVOR, SK_73, SK_CALC_NOTE] }),
+  skku('naFilm', L_NA1, { ...SK_NA1, notes: [SK_FAVOR, SK_73, '가산점은 없어요.'] }),
+  skku('naEng', L_NA1, { ...SK_NA1, ...SK_SCI, notes: [SK_FAVOR, SK_73, SK_SCI_NOTE] }),
+  skku('naHum', L_NA2, { ...SK_NA2, notes: [SK_FAVOR, SK_73, '가산점은 없어요.'] }),
+  skku('naElec', L_NA2, { ...SK_NA2, ...SK_SCI, notes: [SK_FAVOR, SK_73, SK_SCI_NOTE] }),
+  skku('daEcon', L_DA1, { ...SK_DA1, ...SK_CALC, notes: [SK_FAVOR, SK_ONE, SK_CALC_NOTE] }),
+  skku('daSemi', L_DA1, { ...SK_DA1, ...SK_SCI, notes: [SK_FAVOR, SK_ONE, SK_SCI_NOTE] }),
+  skku('daBiz', L_DA2, { ...SK_DA2, ...SK_CALC, notes: [SK_FAVOR, SK_ONE, SK_CALC_NOTE] }),
+  skku('daBio', L_DA2, { ...SK_DA2, ...SK_SCI, notes: [SK_FAVOR, SK_ONE, SK_SCI_NOTE] }),
+);
+COMPASS_UNITS_2027.성균관대학교 = [
+  ['자유전공계열', '가', 110, 'gaFree'], ['사회과학계열', '가', 196, 'gaSoc'], ['의상학과', '가', 15, 'gaFashion'], ['자연과학계열', '가', 120, 'gaNat'], ['반도체시스템공학과', '가', 15, 'gaNat'], ['약학과', '가', 30, 'gaNat'], ['글로벌AI융합학부', '가', 10, 'gaNat'], ['의예과', '가', 16, 'gaMed'],
+  ['미술학과(동양화)', '가', 18, 'gaArt'], ['미술학과(서양화)', '가', 19, 'gaArt'], ['디자인학과', '가', 38, 'gaArt'], ['스포츠과학과', '가', 28, 'gaSport'],
+  ['인문과학계열', '나', 168, 'naHum'], ['경영학과', '나', 77, 'naBiz'], ['글로벌리더학부', '나', 23, 'naHum'], ['영상학과', '나', 15, 'naFilm'], ['전자전기정보공학부', '나', 66, 'naElec'], ['공학계열', '나', 272, 'naEng'], ['컴퓨터공학과', '나', 21, 'naEng'], ['지능형소프트웨어학과', '나', 15, 'naElec'], ['바이오신약·규제과학과', '나', 16, 'naElec'],
+  ['글로벌경제학과', '다', 30, 'daEcon'], ['건설환경공학부', '다', 20, 'daSemi'], ['반도체융합공학과', '다', 30, 'daSemi'], ['인공지능학과', '다', 10, 'daSemi'], ['글로벌경영학과', '다', 44, 'daBiz'], ['배터리학과', '다', 10, 'daBio'], ['글로벌바이오메디컬공학과', '다', 11, 'daBio'], ['에너지학과', '다', 10, 'daBio'], ['양자정보공학과', '다', 10, 'daBio'],
+].map(([unit, group, quota, track]) => ({ unit, group, quota, track }));
+
 // 작년(2026학년도) 계산 방식이 올해와 달라, 작년 합격선과 견줄 때만 쓰는 규칙. 대학 → 올해 track → 규칙
 export const LAST_YEAR_RULES = {
   가천대학교: {

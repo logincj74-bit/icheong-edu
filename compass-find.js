@@ -1,10 +1,10 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass60';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass60';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass60';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass60';
+import { calculateCompass } from './compass-engine.js?v=compass61';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass61';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass61';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass61';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -56,6 +56,7 @@ const ALIAS = {
     ICT융합공학과: '스마트ICT융합공학과', 미래에너지학과: '미래에너지융합학과', '산업공학부(산업정보시스템전공)자연': '산업공학과 산업정보시스템전공(자연)', '산업공학부(ITM전공)자연': '산업공학과 ITM전공(자연)',
     '경영학과(글로벌테크노경영전공)인문': '경영학과(글로벌테크노경영전공)_인문',
   },
+  성균관대학교: { 컴퓨터공학과: '소프트웨어학과', 전자전기정보공학부: '전자전기공학부', 글로벌AI융합학부: '글로벌융합학부' },
   가톨릭관동대학교: { '의학과(의예과)': '의학과' },
   차의과학대학교: { 약학과: '약학대학' },
   '동국대학교(WISE)': { 자동차소재부품공학과: '자동차소재부품공학전공', 글로벌무역학과: '항공서비스무역학과', '한의예과(유형Ⅰ)': '한의예과(자연)', '한의예과(유형Ⅱ)': '한의예과(인문)' },
