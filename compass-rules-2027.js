@@ -2792,7 +2792,9 @@ const sejong = make('sejong', '세종대학교', {
   tableSource: src2('세종대학교 2027학년도 정시모집 탐구영역 변환표준점수표 공지', 'https://ipsi.sejong.ac.kr/ipsi/regular/notice.do?mode=view&articleNo=2805', '첨부 PDF'),
 });
 const SEJONG_N = of200(200, 350, 200, 250);
-const sejongPlus = (n) => ({ areas: SEJONG_N, mathMultiplier: 1 + n / 100, scienceNote: `과학탐구는 1과목마다 탐구 반영점수의 ${n}%를 더해 주는데, 계산 방법이 요강만으로 분명하지 않아 넣지 않았어요. 실제 점수는 이보다 높아요.` });
+// 과탐 가산은 과목마다 그 과목 점수에 붙는다. 어디가 2026 정시 결과(환산점수·과목별 백분위)와 맞춰 확인했다. HANDOFF 2026-12-28.
+const sejongBonus = (n) => ({ mathMultiplier: 1 + n / 100, inquiryBonus: { science: 1 + n / 100 }, notes: [NO_ROUND, `수학 미적분·기하와 과탐은 본 과목마다 그 과목 점수의 ${n}%를 더해요. (작년 합격 점수와 맞춰 확인)`] });
+const sejongPlus = (n) => ({ areas: SEJONG_N, ...sejongBonus(n) });
 const sejongArt = (full, k, e, note) => ({ areas: of200(k, 0, e, 0), englishGradeTable: SEJONG_HUM, historyBonusTable: null, scale: times(1, `수능 ${full}점 만점`), excludedNotes: [note] });
 const sejongArmy = (full, note) => ({ areas: of200(full * 0.2, full * 0.35, full * 0.2, full * 0.25), historyBonusTable: null, scale: times(1, `수능 ${full}점 만점`), excludedNotes: [note] });
 
@@ -2884,6 +2886,7 @@ COMPASS_RULES_2027.push(
   sejong('painting', '정시 실기우수자 · 국어 70 · 영어 30', sejongArt(300, 210, 90, '실기와 학생부 점수는 더하지 않았어요.')),
   sejong('fashion', '정시 실기우수자 · 국어 70 · 영어 30', sejongArt(400, 280, 120, '실기와 학생부 점수는 더하지 않았어요.')),
   sejong('army', '정시 군 계약학과 · 국어 20 · 수학 35 · 영어 20 · 탐구 25', sejongArmy(800, '면접·체력검정 점수는 더하지 않았어요. 수능최저학력기준은 따로 확인해 주세요.')),
+  sejong('cyber', '정시 사이버국방 · 국어 20 · 수학 35 · 영어 20 · 탐구 25', { ...sejongArmy(800, '면접·체력검정 점수는 더하지 않았어요. 수능최저학력기준은 따로 확인해 주세요.'), ...sejongBonus(3) }),
   sejong('air', '정시 항공시스템공학 · 국어 20 · 수학 35 · 영어 20 · 탐구 25', sejongArmy(1000, '수능 말고 공군이 정한 선발 절차가 따로 있어요. 수능최저학력기준은 따로 확인해 주세요.')),
   pusan('hum', '정시 수능 · 국어 30 · 수학 25 · 영어 20 · 탐구 25', { areas: pnuOf(300, 250, 200, 250) }),
   pusan('free', '정시 수능 · 국어 30 · 수학 30 · 영어 20 · 탐구 20', { areas: pnuOf(300, 300, 200, 200) }),
@@ -3118,7 +3121,7 @@ Object.assign(COMPASS_UNITS_2027, {
     { unit: '양자지능정보학과', group: '나', quota: 16, track: 'nat3' },
     { unit: '창의소프트학부 디자인이노베이션전공', group: '다', quota: 2, track: 'creative' },
     { unit: '창의소프트학부 만화애니메이션텍전공', group: '다', quota: 2, track: 'creative' },
-    { unit: '사이버국방학과(육군계약)', group: '나', quota: 4, track: 'army' },
+    { unit: '사이버국방학과(육군계약)', group: '나', quota: 4, track: 'cyber' },
     { unit: '국방AI로봇융합공학과(해병대계약)', group: '가', quota: 6, track: 'army' },
     { unit: '첨단융합계열', group: '다', quota: 135, track: 'nat3' },
     { unit: '인공지능데이터사이언스학과', group: '나', quota: 26, track: 'nat3' },

@@ -94,13 +94,20 @@ test('경북대: 과탐 가산이 입학처 성적 산출기 결과와 같다', 
   assert.equal(COMPASS_UNITS_2027['경북대학교'].find((y) => y.unit === '자율전공학부').track, 'free');
 });
 
-test('세종대: 방식이 분명하지 않은 과탐 가산은 넣지 않고 알려 준다', () => {
-  for (const id of ['sejong-2027-nat5']) {
-    const r = run(scores(130, 130, 'probability', 2, 2, [x('science', 90), x('social', 90)]), id);
-    assert.equal(r.partial, true, id);
-    assert.ok(r.bonuses.some((y) => /과학탐구/.test(y.note || '')), id);
-    assert.equal(run(scores(130, 130, 'probability', 2, 2, [x('social', 90), x('social', 90)]), id).partial, false, id);
-  }
+test('세종대: 과탐은 본 과목마다 그 과목 점수의 5%(공학·IT 3%)를 더한다', () => {
+  const sj = (id, a, b, math = 'calculus') => run(scores(130, 131, math, 2, 1, [x(a, 90), x(b, 80)]), id);
+  const v = rule('sejong-2027-nat5').inquiryTable, [p, q] = [v[90], v[80]];
+  const base = 130 + 198 + 10;
+  assert.equal(sj('sejong-2027-nat5', 'science', 'science').partial, false);
+  near(sj('sejong-2027-nat5', 'science', 'science').total, base + 1.75 * 131 * 1.05 + 1.25 * (p + q) * 1.05);
+  near(sj('sejong-2027-nat5', 'science', 'social').total, base + 1.75 * 131 * 1.05 + 1.25 * (p * 1.05 + q));
+  near(sj('sejong-2027-nat3', 'science', 'science').total, base + 1.75 * 131 * 1.03 + 1.25 * (p + q) * 1.03);
+  near(sj('sejong-2027-nat3', 'social', 'social', 'probability').total, base + 1.75 * 131 + 1.25 * (p + q));
+  // 군 계약학과는 사이버국방학과만 가산이 있다(요강 46쪽 안내).
+  const of = (n) => COMPASS_UNITS_2027['세종대학교'].find((y) => y.unit.startsWith(n)).track;
+  assert.deepEqual([of('사이버국방'), of('국방AI로봇'), of('국방AI융합')], ['cyber', 'army', 'army']);
+  near(sj('sejong-2027-cyber', 'science', 'science').total, 0.8 * (130 + 198 + 1.75 * 131 * 1.03 + 1.25 * (p + q) * 1.03));
+  near(sj('sejong-2027-army', 'science', 'science').total, 0.8 * (130 + 198 + 1.75 * 131 + 1.25 * (p + q)));
   const t = rule('kyungpook-2027-hum').inquiryTable[90];
   near(total(scores(130, 120, 'probability', 2, 5, [x('social', 90), x('social', 90)]), 'kyungpook-2027-hum'), (195 + 120 + 97 + 2 * t) * 1.25 + 9.8);
   const u = rule('sejong-2027-hum').inquiryTable[90];
