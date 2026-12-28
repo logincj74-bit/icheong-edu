@@ -83,8 +83,19 @@ test('국어·수학 표준점수가 전국 최고점 139점을 넘으면 계산
   assert.equal(run(scores(140, 130, ...FULL), 'ajou-2027-nat').status, 'hold');
 });
 
-test('세종대·경북대: 방식이 분명하지 않은 과탐 가산은 넣지 않고 알려 준다', () => {
-  for (const id of ['sejong-2027-nat5', 'kyungpook-2027-nat', 'kyungpook-2027-even']) {
+test('경북대: 과탐 가산이 입학처 성적 산출기 결과와 같다', () => {
+  // 국어 130 · 수학 131 · 영어 2 · 한국사 1 · 탐구 백분위 90/80 (가상 점수)
+  const at = (id, a, b) => Math.round(total(scores(130, 131, 'calculus', 2, 1, [x(a, 90), x(b, 80)]), `kyungpook-2027-${id}`) * 100) / 100;
+  assert.equal(at('nat', 'science', 'science'), 701.86);
+  assert.equal(at('nat', 'social', 'science'), 697.89);
+  assert.equal(at('nat', 'social', 'social'), 694.13);
+  assert.equal(at('free', 'science', 'science'), 693.81);
+  assert.equal(at('hum', 'science', 'science'), 693.5);
+  assert.equal(COMPASS_UNITS_2027['경북대학교'].find((y) => y.unit === '자율전공학부').track, 'free');
+});
+
+test('세종대: 방식이 분명하지 않은 과탐 가산은 넣지 않고 알려 준다', () => {
+  for (const id of ['sejong-2027-nat5']) {
     const r = run(scores(130, 130, 'probability', 2, 2, [x('science', 90), x('social', 90)]), id);
     assert.equal(r.partial, true, id);
     assert.ok(r.bonuses.some((y) => /과학탐구/.test(y.note || '')), id);
