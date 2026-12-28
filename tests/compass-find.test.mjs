@@ -39,11 +39,12 @@ test('환산점수만 있는 대학은 확인한 곳만 같은 방식으로 견�
   const cutRow = (unit) => row({ university: '충남대학교', unit, final_cut_70: String(food.rawTotal), score_basis: '환산점수' });
   assert.equal(compareUnit(both, cnu, food, cutRow('식품영양학과')).how, 'score');
   assert.equal(compareUnit(both, cnu, food, cutRow('다른학과')).how, 'same');
-  // 세종대 자연계는 과탐 가산을 다 넣지 못하므로 과탐을 본 학생에게는 참고만 한다.
-  const sejong = pick('세종대학교', '컴퓨터공학과').rule;
+  // 가산을 다 넣지 못한 규칙(scienceNote)은 과탐을 본 학생에게 참고만 한다.
+  const full = pick('세종대학교', '컴퓨터공학과').rule, sejong = { ...full, scienceNote: '과탐 가산 미확인' };
   const how = (s) => { const k = calculateCompass(s, sejong); return compareUnit(s, sejong, k, row({ university: '세종대학교', unit: '컴퓨터공학과', final_cut_70: '600', score_basis: '환산점수' })).how; };
   assert.equal(how(both), 'score');
   assert.equal(how({ ...mine, inquiry: mine.inquiry.map((x) => ({ ...x, type: 'social' })) }), 'same');
+  assert.equal(compareUnit(both, full, calculateCompass(both, full), row({ university: '세종대학교', unit: '컴퓨터공학과', final_cut_70: '600', score_basis: '환산점수' })).how, 'same');
 });
 test('가천대 일반전형1은 2026 방식(국·수·영 높은 순 35·25·20 + 탐구 20)으로 다시 계산해 견준다', () => {
   const { rule } = pick('가천대학교', '경영학과');
