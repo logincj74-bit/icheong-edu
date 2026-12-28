@@ -386,7 +386,7 @@ export function calculateCompass(scores, rule) {
         bonuses.push({ label: '과학탐구 조정점수', points: rule.scienceLevelBonus[count], note: ['Ⅰ+Ⅰ', 'Ⅰ+Ⅱ', 'Ⅱ+Ⅱ'][count] });
       }
       if (rule.scienceTwoBonus && s.inquiry.some((x) => x.type === 'science' && !x.subject)) { bonuses.push({ label: '미반영 요소', points: 0, note: '과탐 Ⅱ를 봤으면 과목을 골라 주세요. Ⅱ 과목 가산점은 아직 더하지 않았어요.' }); pending = true; }
-      if (rule.bothScienceBy && s.inquiry.length === 2 && s.inquiry.every((x) => x.type === 'science') && s.inquiry.some((x) => !x.subject) && !s.inquiry.some((x) => rule.bothScienceBy.subjects.includes(x.subject))) { bonuses.push({ label: '미반영 요소', points: 0, note: `${rule.bothScienceBy.subjects.join('이나 ')}를 봤으면 과목을 골라 주세요. 가산 비율이 더 높아요.` }); pending = true; }
+      if (rule.bothScienceBy && s.inquiry.length === 2 && s.inquiry.every((x) => x.type === 'science') && s.inquiry.some((x) => !x.subject) && !s.inquiry.some((x) => rule.bothScienceBy.subjects.includes(x.subject))) { bonuses.push({ label: '미반영 요소', points: 0, note: `${rule.bothScienceBy.subjects.join('나 ')}를 봤으면 과목을 골라 주세요. 가산 비율이 더 높아요.` }); pending = true; }
       // scienceNote: 과탐 가산 방식이 원문만으로 정해지지 않으면 더하지 않고 그 사실을 알린다.
       if (rule.scienceNote && usedInquiry.some((x) => x.type === 'science')) { bonuses.push({ label: '미반영 요소', points: 0, note: rule.scienceNote }); pending = true; }
     }
