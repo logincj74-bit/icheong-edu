@@ -2817,7 +2817,8 @@ const kyungpook = make('kyungpook', '경북대학교', {
 });
 // [국어, 수학] 곱하는 수. 배점은 200점 × 그 수, 영어 100점, 탐구 200점
 const knuAreas = (k, m) => { const n = 200 * k + 200 * m + 300; return { korean: sd(k, (200 * k) / n), ...(m ? { math: sd(m, (200 * m) / n) } : {}), english: en(1, 100 / n), inquiry: tb(1, 200 / n) }; };
-const KNU_SCI = { scienceNote: '과학탐구는 1과목마다 5%를 더해 주는데, 어떤 점수의 5%인지 요강에 없어 넣지 않았어요. 실제 점수는 이보다 높아요.' };
+// 과탐 가산 기준(과목별 변환표준점수의 5%)은 요강에 없어 입학처 공식 성적 산출기로 확인했다. (2026-12-28, ipsi3.uwayapply.com/calcsvc/2027/ns/knu/2/)
+const KNU_SCI = { inquiryBonus: { science: 1.05 }, notes: [NO_ROUND, '과학탐구는 1과목마다 변환표준점수의 5%를 더해요. (경북대 입학처 성적 산출기로 확인)'] };
 
 const KUS_MAX = 69.23;
 // 반영비율을 곱한 합을 같은 비율의 만점으로 나눠 1,000점으로 바꾼다. [국어, 수학, 영어, 탐구] 비율(%)
@@ -2896,6 +2897,8 @@ COMPASS_RULES_2027.push(
   kyungpook('nat', '정시 수능 · 국어 200 · 수학 300 · 영어 100 · 탐구 200', { ...KNU_SCI, areas: knuAreas(1, 1.5) }),
   kyungpook('mobile', '정시 수능 · 국어 200 · 수학 300 · 영어 100 · 탐구 200', { areas: knuAreas(1, 1.5), mathTypes: HARD_MATH, inquiryTypes: SCI }),
   kyungpook('even', '정시 수능 · 국어 250 · 수학 250 · 영어 100 · 탐구 200', { ...KNU_SCI, areas: knuAreas(1.25, 1.25) }),
+  // 자율전공학부는 인문·자연 통합이라 과탐 가산이 없다. (입학처 정시 Q&A 2026-12-22 답변)
+  kyungpook('free', '정시 수능 · 국어 250 · 수학 250 · 영어 100 · 탐구 200', { areas: knuAreas(1.25, 1.25), notes: [NO_ROUND, '이 학부는 과학탐구 가산이 없어요.'] }),
   kyungpook('design', '정시 수능+실기 · 국어 200 · 영어 100 · 탐구 200', { areas: knuAreas(1, 0), scale: times(600 / 500, '수능 600점 만점 + 한국사 가산점'), excludedNotes: [ARTS_NOTE] }),
   kyungpook('peEdu', '정시 수능+실기 · 국어 300 · 수학 200 · 영어 100 · 탐구 200', { areas: knuAreas(1.5, 1), scale: times(1, '수능 800점 만점 + 한국사 가산점'), excludedNotes: [ARTS_NOTE] }),
   kyungpook('pe', '정시 수능+실기 · 국어 200 · 영어 100 · 탐구 200', { areas: knuAreas(1, 0), scale: times(700 / 500, '수능 700점 만점 + 한국사 가산점'), excludedNotes: [ARTS_NOTE] }),
@@ -3333,7 +3336,7 @@ Object.assign(COMPASS_UNITS_2027, {
     { unit: '컴퓨터학부(첨단AI컴퓨팅전공)', group: '나', quota: 5, track: 'nat' },
     { unit: 'AI자율학부', group: '나', quota: 9, track: 'nat' },
     { unit: '행정학부', group: '나', quota: 9, track: 'hum' },
-    { unit: '자율전공학부', group: '나', quota: 81, track: 'even' },
+    { unit: '자율전공학부', group: '나', quota: 81, track: 'free' },
     { unit: '공학첨단자율학부', group: '가', quota: 15, track: 'nat' },
     { unit: '식물자원학과', group: '가', quota: 3, track: 'even' },
     { unit: '축산학과', group: '나', quota: 4, track: 'even' },
