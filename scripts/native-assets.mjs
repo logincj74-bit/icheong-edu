@@ -1,7 +1,7 @@
 // Mechanical platform asset sizing only. Official logo artwork is unchanged.
 import sharp from 'sharp';
 import {readdir,readFile,mkdir} from 'node:fs/promises';
-const logo='assets/cheongla-icon-512-v2.png';
+const logo='assets/icheong-edu-icon-512.png';
 const sizes={mdpi:48,hdpi:72,xhdpi:96,xxhdpi:144,xxxhdpi:192};
 for(const [density,size]of Object.entries(sizes)){
  await mkdir(`android/app/src/main/res/mipmap-${density}`,{recursive:true});

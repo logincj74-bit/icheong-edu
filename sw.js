@@ -1,6 +1,6 @@
 /* Public shell only. Never cache Supabase calls, credentials, private scores or callback URLs. */
-const CACHE='icheong-edu-public-shell-108';
-const FILES=['./','./index.html','./release.css?v=home51','./release-shell.js?v=home41','./release-runtime.js?v=release1','./draft-guard.js?v=release1','./navigation.js?v=nav2','./icheong-one-id.js?v=2','./icheong-one-id.css?v=2','./icheong-sso.js?v=1','./manifest.webmanifest','./assets/cheongla-icon-192-v2.png','./assets/cheongla-icon-512-v2.png','./support.html','./terms.html','./offline.html'];
+const CACHE='icheong-edu-public-shell-109';
+const FILES=['./','./index.html','./release.css?v=home51','./release-shell.js?v=home41','./release-runtime.js?v=release1','./draft-guard.js?v=release1','./navigation.js?v=nav2','./icheong-one-id.js?v=2','./icheong-one-id.css?v=2','./icheong-sso.js?v=1','./manifest.webmanifest','./assets/icheong-edu-icon-192.png','./assets/icheong-edu-icon-512.png','./support.html','./terms.html','./offline.html'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('icheong-edu-public-shell-')&&key!==CACHE).map(key=>caches.delete(key))))));
 self.addEventListener('fetch',event=>{
@@ -21,7 +21,7 @@ self.addEventListener('push',event=>{
  let d={};try{d=event.data?event.data.json():{};}catch{}
  const title=String(d.title||'이청 Edu 입시 주간 브리핑').slice(0,80),body=String(d.body||'이번 주 대학입시 주요 변경사항이 업데이트되었습니다.').slice(0,200);
  const id=/^[0-9a-f-]{36}$/i.test(String(d.briefingId||''))?d.briefingId:'';
- event.waitUntil(self.registration.showNotification(title,{body,icon:new URL('assets/cheongla-icon-192-v2.png',self.registration.scope).href,tag:id?'brief-'+id:'edu-test',data:{id}}));
+ event.waitUntil(self.registration.showNotification(title,{body,icon:new URL('assets/icheong-edu-icon-192.png',self.registration.scope).href,tag:id?'brief-'+id:'edu-test',data:{id}}));
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
