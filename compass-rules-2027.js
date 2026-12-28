@@ -4224,7 +4224,7 @@ Object.assign(COMPASS_UNITS_2027, {
     .map(([unit, quota]) => ({ unit, group: '가', quota, track: unit === '간호학과' ? 'nursing' : 'general' })),
 });
 
-// ---- 의대 10개 대학(의예·약학만) (2027 정시 모집요강, 뮤즈 수집 뒤 공식 원문과 재대조 2026-12-28) ----
+// ---- 의대 12개 대학(의예·약학만) (2027 정시 모집요강, 뮤즈 수집 뒤 공식 원문과 재대조 2026-12-28) ----
 const MED_NOTE = '지역의사선발처럼 수시 이월이 있을 때만 뽑는 전형은 인원에 넣지 않았어요.';
 const TWO_SCI = '수학은 미적분이나 기하, 탐구는 과탐 2과목이 필수예요.';
 const med = (code, university, common, title, url, pages) => make(code, university, { inquiryCount: 2, notes: [MED_NOTE], ...common, source: src9(title || `${university} 2027학년도 정시모집요강`, url, pages) });
@@ -4264,8 +4264,15 @@ COMPASS_RULES_2027.push(
   med('yu', '영남대학교', { ...pcAvg(2, 2.8, 0.8, 2.4, 800), inquiryTypes: SCI, roundingDecimals: 2, englishGradeTable: table(100, 95, 90, 85, 80, 75, 70, 65, 60), historyBonusTable: table(10, 9.8, 9.6, 9.4, 9.2, 9, 8.8, 8.6, 8.4), scale: times(1, '수능 800점 만점 + 한국사 가산점') },
     '', 'https://ibsi.yu.ac.kr/files/enter/menu/202609/98961bef9edda77dbbcbd079e02b678b.pdf', '인쇄 2쪽(인원), 6~7쪽(반영 방법)')(
     'medical', '정시 수능 · 국어 25 · 수학 35 · 영어 10 · 과탐 30', { notes: ['과탐 2과목이 필수예요. 수학 선택과목은 정해져 있지 않고 가산점도 없어요.', '모집인원은 일반과 지역인재를 더한 수예요(의예 12+14, 약학 16+15).'] }),
+  med('eulji', '을지대학교', { areas: four(30, 30, 10, 30), inquiryAverage: true, inquiryTypes: SCI, scienceNeed: ['생명과학Ⅰ', '생명과학Ⅱ'], roundingDecimals: 2, englishGradeTable: table(100, 95, 90, 80, 70, 60, 50, 30, 10), historyBonusTable: table(5, 5, 5, 5, 4, 3, 2, 1, 0), scale: times(10, '수능 1,000점 만점 + 한국사 가산점') },
+    '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000242940&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000161&searchSyr=2027', '인쇄 23쪽(인원), 31쪽(전형), 46쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 30 · 수학 30 · 영어 10 · 과탐 30', { notes: ['과탐 2과목이 필수이고, 그중 하나는 생명과학Ⅰ이나 Ⅱ여야 해요. 수학 선택과목은 정해져 있지 않아요.', '대전캠퍼스에서 배워요. 한국사는 꼭 봐야 해요.'] }),
+  med('inje', '인제대학교', { ...STD, ...SCI_MATH, areas: { korean: sd(1, 0.25), math: sd(1, 0.25), english: en(1, 0.25), inquiry: sd(1, 0.25) }, englishGradeTable: table(135, 130, 123, 114, 103, 94, 87, 82, 79), scale: times(1, '국어 + 수학 + 영어 환산 + 과탐 2과목 표준점수 합') },
+    '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000242959&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000164&searchSyr=2027', '인쇄 3쪽(인원), 9쪽(전형), 21쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 + 수학 + 영어 + 과탐 2과목', { notes: [TWO_SCI, '모집인원은 수능전형과 지역인재전형을 더한 수예요(의예 12+22, 약학 6+6).', '의예과는 면접이 있고 합격·불합격만 봐요. 한국사는 꼭 봐야 하지만 점수에는 들어가지 않아요.'] }),
 );
 for (const [university, ...list] of [
+  ['을지대학교', ['의예과', '나', 7]], ['인제대학교', ['의예과', '가', 34], ['약학과', '가', 12]],
   ['건양대학교', ['의학과', '가', 6]], ['순천향대학교', ['의예과', '다', 10]], ['가톨릭관동대학교', ['의학과(의예과)', '다', 19]], ['한림대학교', ['의학과', '나', 25]], ['울산대학교', ['의예과', '가', 6]],
   ['계명대학교', ['의예과', '다', 12], ['약학부', '다', 6]], ['고신대학교', ['의예과', '다', 18]], ['대구가톨릭대학교', ['의예과', '다', 10], ['약학부', '나', 10]], ['동아대학교', ['의예과', '가', 20]], ['영남대학교', ['의예과', '나', 26], ['약학부', '나', 31]],
 ]) COMPASS_UNITS_2027[university] = list.map(([unit, group, quota]) => ({ unit, group, quota, track: 'medical' }));

@@ -1,19 +1,19 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass58';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass58';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass58';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass58';
+import { calculateCompass } from './compass-engine.js?v=compass59';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass59';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass59';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass59';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
   전북: ['전북대학교', '원광대학교', '전주대학교', '국립군산대학교', '우석대학교', '전주교육대학교', '예수대학교', '호원대학교'],
   '광주·전남': ['전남대학교', '조선대학교'],
-  충청: ['충남대학교', '충북대학교', '한국기술교육대학교', '고려대학교 세종캠퍼스', '건국대학교 글로컬캠퍼스', '건양대학교', '순천향대학교'],
+  충청: ['충남대학교', '충북대학교', '한국기술교육대학교', '고려대학교 세종캠퍼스', '건국대학교 글로컬캠퍼스', '건양대학교', '순천향대학교', '을지대학교'],
   '경기·인천': ['가천대학교', '경기대학교', '가톨릭대학교', '아주대학교', '단국대학교', '인하대학교', '한국항공대학교'],
   강원: ['강원대학교', '연세대학교 미래캠퍼스', '가톨릭관동대학교', '한림대학교'],
-  경상: ['경상국립대학교', '부산대학교', '경북대학교', '동국대학교(WISE)', '계명대학교', '고신대학교', '대구가톨릭대학교', '동아대학교', '영남대학교', '울산대학교'],
+  경상: ['경상국립대학교', '부산대학교', '경북대학교', '동국대학교(WISE)', '계명대학교', '고신대학교', '대구가톨릭대학교', '동아대학교', '영남대학교', '울산대학교', '인제대학교'],
   제주: ['제주대학교'],
 };
 // 작년 결과가 환산점수뿐인 대학 가운데 2026·2027 모집요강을 나란히 읽어 계산 방식이 같음을 확인한 곳.
@@ -21,8 +21,8 @@ const SAME_METHOD = ['전북대학교', '원광대학교', '국립군산대학�
 // 같은 대학이라도 방식이 바뀐 학과: 충남대 식품영양학과는 2027에 과탐 10% 가산이 새로 생겼다.
 const METHOD_CHANGED = { 충남대학교: /식품영양/ };
 // 전주대는 '최종등록자 수능 백분위'를 어떻게 셈했는지 밝히지 않아 미확인으로 둔다.
-// 예수대는 작년에도 1,000점 만점이지만 작년 산출식을 확인하지 못해 미확인으로 둔다.
-const RAW_SCORE = [...SAME_METHOD, '전주대학교', '예수대학교'];
+// 예수대는 작년에도 1,000점 만점이지만 작년 산출식을 확인하지 못해 미확인으로 둔다. 인제대도 작년 산출식과 탐구 백분위가 없어 미확인이다.
+const RAW_SCORE = [...SAME_METHOD, '전주대학교', '예수대학교', '인제대학교'];
 // 전국 최고점으로 나누는 대학(인하·서울과기·숙명 등)은 해마다 분모가 달라 이 목록에 넣지 않는다.
 // 과목별 컷을 올해 방식으로 다시 계산하면 발표한 환산점수가 거의 그대로 나온 대학. 크게 어긋나는 학과만 미확인으로 돌린다.
 const SAME_SCALE = ['상명대학교', '경기대학교', '강원대학교', '성신여자대학교', '제주대학교', '경북대학교', '단국대학교', '동덕여자대학교', '명지대학교', '한국기술교육대학교'];
@@ -83,6 +83,7 @@ function choose(rows, unit) {
   if (group.length) hit = group;
   // 같은 이름이 여러 줄이면 '일반' 전형 하나만 남을 때만 쓴다.
   if (hit.length > 1) { const plain = hit.filter((r) => /일반/.test(r.program_name)); if (plain.length) hit = plain; }
+  if (hit.length > 1) { const open = hit.filter((r) => !/지역(인재|의료|의사)/.test(r.program_name)); if (open.length) hit = open; }
   if (hit.length > 1) { const first = hit.filter((r) => /일반전형1/.test(r.program_name)); if (first.length) hit = first; }
   return hit.length === 1 ? hit[0] : null;
 }

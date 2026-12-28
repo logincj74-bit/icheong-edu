@@ -1,4 +1,4 @@
-// 의대 10개 대학 2027 정시(의예·약학). 기대값은 모집요강 산출식을 손으로 옮긴 것이고 점수는 모두 가상이다.
+// 의대 12개 대학 2027 정시(의예·약학). 기대값은 모집요강 산출식을 손으로 옮긴 것이고 점수는 모두 가상이다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateCompass } from '../compass-engine.js';
@@ -24,6 +24,8 @@ test('요강 산출식 그대로', () => {
   near(total('kosin'), 130 + 132 * 1.5 + 133 * 1.5 + 130);
   near(total('dcu'), 4 * (130 * 0.3 + 132 * 0.3 + 180 * 0.1 + (R * 100 + 4) * 0.3), 0.0006);
   near(total('donga'), 130 + 132 + 198 + 130 * 1.05 + 1);
+  near(total('eulji'), 10 * (96 * 0.3 + 97 * 0.3 + 95 * 0.1 + 93 * 0.3) + 5);
+  near(total('inje'), 130 + 132 + 130 + 130);
   near(total('yu'), 96 * 2 + 97 * 2.8 + 95 * 0.8 + 93 * 2.4 + 9.6);
 });
 
@@ -43,13 +45,13 @@ test('가톨릭관동대: 과탐 2과목 5%, 화학Ⅱ·생명과학Ⅱ가 있�
 
 test('필수 과목을 보지 않으면 계산하지 않는다', () => {
   const social = [{ type: 'social', percentile: 95, standard: 66, maxStandard: 70 }, sci('화학Ⅰ', 91, 64, 72)];
-  for (const code of ['hallym', 'ulsan', 'keimyung', 'kosin', 'dcu']) assert.equal(calculateCompass(student({ math: { standard: 132, percentile: 97, type: 'probability' } }), rule(code)).status, 'hold', code);
-  for (const code of ['konyang', 'hallym', 'ulsan', 'keimyung', 'kosin', 'dcu', 'yu']) assert.equal(calculateCompass(student({ inquiry: social }), rule(code)).status, 'hold', code);
+  for (const code of ['hallym', 'ulsan', 'keimyung', 'kosin', 'dcu', 'inje']) assert.equal(calculateCompass(student({ math: { standard: 132, percentile: 97, type: 'probability' } }), rule(code)).status, 'hold', code);
+  for (const code of ['konyang', 'hallym', 'ulsan', 'keimyung', 'kosin', 'dcu', 'yu', 'eulji', 'inje']) assert.equal(calculateCompass(student({ inquiry: social }), rule(code)).status, 'hold', code);
   for (const code of ['schu', 'cku', 'donga']) assert.equal(calculateCompass(student({ inquiry: social }), rule(code)).status, 'ok', code);
 });
 
 test('모집인원·지역·작년 학과 이름', () => {
-  const want = { 건양대학교: ['충청', 6], 순천향대학교: ['충청', 10], 가톨릭관동대학교: ['강원', 19], 한림대학교: ['강원', 25], 울산대학교: ['경상', 6], 계명대학교: ['경상', 18], 고신대학교: ['경상', 18], 대구가톨릭대학교: ['경상', 20], 동아대학교: ['경상', 20], 영남대학교: ['경상', 57] };
+  const want = { 건양대학교: ['충청', 6], 순천향대학교: ['충청', 10], 가톨릭관동대학교: ['강원', 19], 한림대학교: ['강원', 25], 울산대학교: ['경상', 6], 계명대학교: ['경상', 18], 고신대학교: ['경상', 18], 대구가톨릭대학교: ['경상', 20], 동아대학교: ['경상', 20], 영남대학교: ['경상', 57], 을지대학교: ['충청', 7], 인제대학교: ['경상', 46] };
   for (const [u, [region, quota]] of Object.entries(want)) {
     assert.equal(regionOf(u), region, u);
     assert.equal(COMPASS_UNITS_2027[u].reduce((n, y) => n + y.quota, 0), quota, u);
@@ -58,4 +60,18 @@ test('모집인원·지역·작년 학과 이름', () => {
   const row = { university: '울산대학교', unit: '의예과', program_name: '일반전형', csat_group: 'ga', result_year: 2026, round: 'jeongsi', state: 'published', final_cut_70: 900, note: '백분위 70% 국어 100 수학 100 탐구1 과탐 99 탐구2 과탐 98 평균백분위 99 영어등급 1' };
   assert.equal(compareUnit(student(), rule('ulsan'), calculateCompass(student(), rule('ulsan')), row).how, 'area');
   assert.ok(lastYearRow([{ ...row, university: '가톨릭관동대학교', unit: '의학과', csat_group: 'da' }], '가톨릭관동대학교', COMPASS_UNITS_2027.가톨릭관동대학교[0]));
+});
+
+test('을지대: 생명과학을 보지 않으면 지원할 수 없고, 과목을 고르지 않으면 알려 준다', () => {
+  const run = (a, b) => calculateCompass(student({ inquiry: [sci(a, 95), sci(b, 91)] }), rule('eulji'));
+  assert.match(run('물리학Ⅰ', '화학Ⅱ').reasons[0], /생명과학Ⅰ이나 생명과학Ⅱ/);
+  assert.equal(run('물리학Ⅰ', '생명과학Ⅱ').status, 'ok');
+  assert.ok(run('물리학Ⅰ', '').bonuses.some((b) => /생명과학/.test(b.note || '')));
+});
+
+test('인제대: 지역인재가 아닌 전형과 견주고 참고만 한다(가상 합격선)', () => {
+  const row = (program_name, final_cut_70) => ({ university: '인제대학교', unit: '의예과', program_name, csat_group: 'ga', result_year: 2026, round: 'jeongsi', state: 'published', final_cut_70, score_basis: '최종등록자 수능 환산점수', note: '백분위 70% 국어 90 수학 90 평균백분위 90 영어등급 1' });
+  const hit = lastYearRow([row('수능(지역인재전형)', 500), row('수능(수능전형)', 520), row('수능(기초생활수급권자전형)', 480)], '인제대학교', COMPASS_UNITS_2027.인제대학교[0]);
+  assert.equal(hit.final_cut_70, 520);
+  assert.equal(compareUnit(student(), rule('inje'), calculateCompass(student(), rule('inje')), hit).how, 'score');
 });
