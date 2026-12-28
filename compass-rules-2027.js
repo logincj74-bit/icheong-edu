@@ -4277,6 +4277,129 @@ for (const [university, ...list] of [
   ['계명대학교', ['의예과', '다', 12], ['약학부', '다', 6]], ['고신대학교', ['의예과', '다', 18]], ['대구가톨릭대학교', ['의예과', '다', 10], ['약학부', '나', 10]], ['동아대학교', ['의예과', '가', 20]], ['영남대학교', ['의예과', '나', 26], ['약학부', '나', 31]],
 ]) COMPASS_UNITS_2027[university] = list.map(([unit, group, quota]) => ({ unit, group, quota, track: 'medical' }));
 
+// ---- 한의대 6곳·약대 6곳·교대 8곳과 한국교원대 초등 (공식 모집요강과 대조 2026-12-28) ----
+// 경성대 약학과(나군 20명)는 영역별 비율을 표준점수에 어떻게 곱하는지 요강에 없어 넣지 않았다.
+const CHA_TABLE = [
+  30.75, 33.12, 34.06, 34.68, 35.43, 35.90, 36.31, 36.65, 36.93, 37.21,
+  37.49, 37.76, 38.03, 38.28, 38.55, 38.81, 39.02, 39.24, 39.47, 39.71,
+  39.97, 40.22, 40.46, 40.69, 40.92, 41.15, 41.42, 41.70, 41.98, 42.26,
+  42.53, 42.81, 43.09, 43.39, 43.69, 43.99, 44.29, 44.56, 44.84, 45.15,
+  45.50, 45.88, 46.22, 46.54, 46.87, 47.19, 47.52, 47.86, 48.23, 48.59,
+  48.97, 49.36, 49.82, 50.17, 50.54, 50.90, 51.30, 51.72, 52.28, 52.70,
+  53.13, 53.56, 53.98, 54.44, 54.80, 55.17, 55.55, 55.93, 56.32, 56.65,
+  57.03, 57.40, 57.78, 58.18, 58.54, 58.88, 59.20, 59.50, 59.80, 60.11,
+  60.45, 60.77, 61.08, 61.42, 61.72, 62.06, 62.39, 62.69, 63.05, 63.46,
+  63.84, 64.22, 64.69, 65.16, 65.66, 66.11, 66.68, 67.21, 67.87, 69.00,
+  69.75,
+];
+const ERICA_TABLE = [
+  30.53, 32.47, 33.50, 34.20, 34.84, 35.29, 35.72, 36.10, 36.45, 36.79,
+  37.09, 37.41, 37.70, 37.98, 38.27, 38.55, 38.80, 39.05, 39.31, 39.56,
+  39.83, 40.11, 40.37, 40.65, 40.94, 41.25, 41.56, 41.89, 42.19, 42.47,
+  42.76, 43.05, 43.34, 43.65, 43.98, 44.30, 44.62, 44.94, 45.25, 45.57,
+  45.94, 46.31, 46.68, 47.04, 47.40, 47.76, 48.09, 48.44, 48.80, 49.16,
+  49.57, 49.92, 50.32, 50.69, 51.07, 51.48, 51.89, 52.30, 52.74, 53.13,
+  53.53, 53.90, 54.28, 54.66, 55.01, 55.37, 55.73, 56.08, 56.43, 56.75,
+  57.10, 57.45, 57.81, 58.18, 58.52, 58.82, 59.12, 59.39, 59.68, 59.97,
+  60.27, 60.57, 60.85, 61.18, 61.50, 61.82, 62.13, 62.44, 62.76, 63.13,
+  63.53, 63.90, 64.35, 64.82, 65.27, 65.72, 66.25, 66.78, 67.43, 68.44,
+  69.24,
+];
+// 동의대 표는 네 칸(51·52·56·58)만 ERICA 표와 다르다.
+const DONGEUI_TABLE = [
+  30.53, 32.47, 33.50, 34.20, 34.84, 35.29, 35.72, 36.10, 36.45, 36.79,
+  37.09, 37.41, 37.70, 37.98, 38.27, 38.55, 38.80, 39.05, 39.31, 39.56,
+  39.83, 40.11, 40.37, 40.65, 40.94, 41.25, 41.56, 41.89, 42.19, 42.47,
+  42.76, 43.05, 43.34, 43.65, 43.98, 44.30, 44.62, 44.94, 45.25, 45.57,
+  45.94, 46.31, 46.68, 47.04, 47.40, 47.76, 48.09, 48.44, 48.80, 49.16,
+  49.57, 49.93, 50.31, 50.69, 51.07, 51.48, 51.90, 52.30, 52.75, 53.13,
+  53.53, 53.90, 54.28, 54.66, 55.01, 55.37, 55.73, 56.08, 56.43, 56.75,
+  57.10, 57.45, 57.81, 58.18, 58.52, 58.82, 59.12, 59.39, 59.68, 59.97,
+  60.27, 60.57, 60.85, 61.18, 61.50, 61.82, 62.13, 62.44, 62.76, 63.13,
+  63.53, 63.90, 64.35, 64.82, 65.27, 65.72, 66.25, 66.78, 67.43, 68.44,
+  69.24,
+];
+const ORIENTAL = '한국사는 꼭 봐야 하지만 점수에는 들어가지 않아요.';
+const SEATS = '모집인원은 일반전형과 지역인재전형을 더한 수예요';
+const edu = (code, university, common, url, pages) => make(code, university, { inquiryTypes: SOC, inquiryCount: 2, ...common, source: src9(`${university} 2027학년도 정시모집요강`, url, pages) });
+const haany = med('haany', '대구한의대학교', { areas: four(25, 25, 25, 25), inquiryAverage: true, roundingDecimals: 2, englishGradeTable: table(100, 98, 96, 94, 92, 90, 88, 86, 84), historyBonusTable: table(10, 10, 9, 9, 8, 8, 7, 6, 5), scale: { base: 600, multiplier: 4, label: '수능 1,000점 만점 (기본점수 600점 포함) + 한국사 가산점' } },
+  '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000257997&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000061&searchSyr=2027', '인쇄 5쪽(인원), 23쪽(반영 방법·계산 예시)');
+const dongeui = med('dongeui', '동의대학교', { ...TOP_TABLE, inquiryTable: DONGEUI_TABLE, roundingDecimals: 2, areas: { korean: sd(1, 0.25), math: sd(1, 0.25), english: en(1, 0.25), inquiry: { metric: 'table', factor: 1, share: 0.25 } }, englishGradeTable: table(139, 131, 123, 115, 107, 99, 91, 83, 75), scale: times(1, '국어 + 수학 + 영어 환산 + 탐구 2과목 변환표준점수 합') },
+  '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000252169&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000107&searchSyr=2027', '인쇄 4쪽(인원), 32~33쪽(반영 방법), 입학처 변환표준점수표(2026-12-11)');
+const sangji = med('sangji', '상지대학교', { areas: four(20, 40, 20, 20), inquiryAverage: true, roundingDecimals: 2, englishGradeTable: table(100, 90, 75, 60, 55, 50, 35, 20, 10), historyBonusTable: table(3, 2, 1, 0, 0, 0, 0, 0, 0), scale: times(10, '수능 1,000점 만점 + 한국사 가산점') },
+  '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000256681&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000119&searchSyr=2027', '인쇄 4쪽(인원), 12쪽(지원 자격), 22~23쪽(반영 방법·계산 예시)');
+const ABSENCE = '미인정 결석 등 출결 감점은 넣지 않았어요.';
+COMPASS_RULES_2027.push(
+  haany('nat', '정시 수능 · 국어·수학·영어·과탐 25%씩', { ...SCI_MATH, notes: [TWO_SCI] }),
+  haany('hum', '정시 수능 · 국어·수학·영어·사탐 25%씩', { mathTypes: ['probability'], inquiryTypes: ['social'], notes: ['수학은 확률과통계, 탐구는 사탐 2과목이 필수예요.'] }),
+  med('daejeon', '대전대학교', { ...pcAvg(2.7, 2.8, 2, 2.5, 1000), inquiryTypes: SOC, roundEach: 2, roundingDecimals: 2, flatBonus: { math: 3, science: 1.5 }, totalCap: 1000, englishGradeTable: table(100, 90, 80, 70, 60, 45, 30, 15, 0), historyBonusTable: table(5, 5, 5, 5, 4, 3, 2, 1, 0), scale: times(1, '수능 1,000점 만점 (가산점을 더해도 1,000점까지)') },
+    '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000257692&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000095&searchSyr=2027', '인쇄 5쪽(인원), 11쪽(전형), 31~32쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 27 · 수학 28 · 영어 20 · 탐구 25', { notes: [`${SEATS}(7+4).`, '미적분·기하는 3점, 과탐은 과목마다 1.5점을 더해요. 사탐도 지원할 수 있고 직업탐구는 안 돼요.'] }),
+  med('dongshin', '동신대학교', { areas: { korean: pc(2.5, 0.25), math: pc(2.5, 0.25), english: en(2, 0.2), inquiry: pc(2, 0.2) }, inquiryTypes: SOC, inquiryCount: 1, mathMultiplier: 1.05, englishGradeTable: table(100, 90, 80, 70, 60, 50, 40, 30, 20), historyBonusTable: table(100, 90, 80, 70, 60, 50, 40, 30, 20), scale: times(1, '수능 1,000점 만점 (한국사 100점 포함, 가산점을 받으면 넘을 수 있음)') },
+    '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000257695&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000104&searchSyr=2027', '인쇄 1쪽(인원), 10쪽(반영 방법·계산 예시)')(
+    'medical', '정시 수능 · 국어 25 · 수학 25 · 영어 20 · 탐구 1과목 20 · 한국사 10', { notes: ['미적분·기하는 수학 백분위의 5%를 더해요. 탐구는 높은 1과목만 봐요.', '한국사도 등급마다 10점씩 차이가 나요.', NO_ROUND] }),
+  dongeui('calc', '정시 수능 · 국어 + 수학(미적분·기하) + 영어 + 탐구 2과목', { inquiryTypes: SOC, mathTypes: HARD_MATH, notes: ['미적분이나 기하를 본 학생만 지원할 수 있어요. 사탐·과탐은 가리지 않아요.', ORIENTAL] }),
+  dongeui('prob', '정시 수능 · 국어 + 수학(확률과통계) + 영어 + 탐구 2과목', { inquiryTypes: SOC, mathTypes: ['probability'], notes: ['확률과통계를 본 학생만 지원할 수 있어요. 사탐·과탐은 가리지 않아요.', ORIENTAL] }),
+  sangji('a', '정시 수능 · 국어 20 · 수학 40 · 영어 20 · 과탐 20', { ...SCI_MATH, excludedNotes: [ABSENCE], notes: [TWO_SCI] }),
+  sangji('b', '정시 수능 · 국어 20 · 수학 40 · 영어 20 · 탐구 20', { inquiryTypes: SOC, excludedNotes: [ABSENCE], notes: ['수학·탐구 선택과목 제한이 없어요. A형에 지원할 수 있는 학생도 B형을 쓸 수 있어요.'] }),
+  med('semyung', '세명대학교', { areas: { korean: pc(0.3, 0.3), math: pc(0.3, 0.3), english: en(1, 0.1), inquiry: pc(0.3, 0.3) }, inquiryAverage: true, inquiryTypes: SOC, mathMultiplier: 1.05, bothScience: 1.05, roundingDecimals: 1, englishGradeTable: table(10, 9, 8, 7, 6, 5, 4, 3, 2), scale: times(10, '수능 1,000점 만점 (가산점을 받으면 넘을 수 있음)') },
+    '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000251738&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000137&searchSyr=2027', '인쇄 7쪽(인원), 26~27쪽(반영 방법·계산 예시)')(
+    'medical', '정시 수능 · 국어 30 · 수학 30 · 영어 10 · 탐구 30', { notes: ['미적분·기하는 수학의 5%, 과탐 2과목은 탐구의 5%를 더해요.', '한국사는 점수에 들어가지 않아요.'] }),
+  med('duksung', '덕성여자대학교', { areas: four(25, 30, 20, 25), inquiryAverage: true, inquiryTypes: SOC, bothScience: 1.2, englishGradeTable: table(100, 98, 96, 80, 70, 60, 50, 40, 0), historyBonusTable: table(10, 10, 10, 10, 9, 8, 7, 6, 0), scale: times(10, '수능 1,000점 + 한국사 10점 (과탐 가산점은 따로 더함)') },
+    '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000256784&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000099&searchSyr=2027', '인쇄 8쪽(인원), 24~25쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 25 · 수학 30 · 영어 20 · 탐구 25', { notes: ['여학생만 지원할 수 있어요. 과탐 2과목이면 탐구 점수의 20%를 더해요.', NO_ROUND] }),
+  med('mokpo', '국립목포대학교', { ...SCI_MATH, areas: { korean: pc(3, 0.3), math: pc(4, 0.4), english: en(3, 0.3), inquiry: pc(3, 0.3) }, pick: { areas: ['korean', 'english'], count: 1 }, inquiryAverage: true, scienceNeed: ['화학Ⅰ', '화학Ⅱ', '생명과학Ⅰ', '생명과학Ⅱ'], mathMultiplier: 1.1, inquiryBonus: { science: 1.05 }, roundingDecimals: 2, englishGradeTable: table(100, 95, 90, 85, 80, 75, 70, 65, 0), scale: times(1, '수능 1,000점 만점 (가산점을 받으면 넘을 수 있음)') },
+    '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000244174&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000011&searchSyr=2027', '인쇄 5쪽(인원), 11~12쪽(반영 방법·계산 예시)')(
+    'medical', '정시 수능 · 수학 40 · 과탐 30 · 국어나 영어 중 높은 쪽 30', { notes: ['수학은 미적분이나 기하, 탐구는 화학이나 생명과학이 들어간 과탐 2과목이 필수예요.', `${SEATS}(8+3). 기초·차상위 지역인재 1명은 따로 뽑아요.`, '수학 10%, 과탐 5% 가산점이 들어 있어요. 한국사는 꼭 봐야 해요.'] }),
+  med('suncheon', '국립순천대학교', { ...SCI_MATH, areas: { korean: pc(1, 1 / 3), math: pc(1, 1 / 3), english: en(1, 1 / 3), inquiry: pc(1, 1 / 3) }, pick: { areas: ['korean', 'english'], count: 1 }, inquiryAverage: true, roundingDecimals: 2, englishGradeTable: table(100, 95, 90, 85, 80, 75, 70, 65, 60), scale: times(1, '수능 300점 만점') },
+    '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000243017&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000020&searchSyr=2027', '인쇄 2쪽(인원), 9~10쪽(반영 방법)')(
+    'medical', '정시 수능 · 수학 + 과탐 + 국어나 영어 중 높은 쪽', { notes: [TWO_SCI, `${SEATS}(7+5).`, '약학과는 가산점이 없어요. 한국사는 꼭 봐야 해요.'] }),
+  med('sahmyook', '삼육대학교', { areas: four(25, 30, 25, 20), inquiryAverage: true, inquiryTypes: SOC, mathMultiplier: 1.05, bothScience: 1.03, truncateTotal: 4, englishGradeTable: table(98, 95, 92, 87, 82, 70, 50, 40, 30), scale: times(10, '수능 1,000점 만점 (가산점을 받으면 넘을 수 있음)') },
+    '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000255052&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000116&searchSyr=2027', '인쇄 12쪽(인원), 35~36쪽(반영 방법)')(
+    'medical', '정시 수능 · 국어 25 · 수학 30 · 영어 25 · 탐구 20', { notes: ['미적분·기하는 수학의 5%, 과탐 2과목은 탐구의 3%를 더해요. 확률과통계와 사탐도 지원할 수 있어요.', '한국사는 꼭 봐야 하지만 점수에는 들어가지 않아요.'] }),
+  med('cha', '차의과학대학교', { ...TOP_TABLE, ...SCI_MATH, inquiryTable: CHA_TABLE, inquiryMax: 69.75, subjectBonus: { subjects: ['화학Ⅱ', '생명과학Ⅱ'], factor: 1.05 }, areas: { korean: top(20, 0.2), math: top(30, 0.3), english: en(0.2, 0.2), inquiry: tr(30, 0.3) }, englishGradeTable: table(100, 96, 89, 77, 60, 40, 23, 11, 0), scale: times(1, '수능 100점 만점') },
+    '', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000256834&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000187&searchSyr=2027', '인쇄 2쪽(인원), 11쪽(반영 방법), 입학처 반영방법 안내(2026-12-18)')(
+    'medical', '정시 수능 · 국어 20 · 수학 30 · 영어 20 · 과탐 30', { notes: [TWO_SCI, TOP_NOTE, '화학Ⅱ나 생명과학Ⅱ를 본 과목에는 5%를 더해요.', NO_ROUND] }),
+  med('erica', '한양대학교 ERICA캠퍼스', { ...TOP_TABLE, inquiryTable: ERICA_TABLE, inquiryMax: 69.24, inquiryBonus: { science: 1.03 }, areas: { korean: top(250, 0.25), math: top(350, 0.35), english: en(1.5, 0.15), inquiry: tr(250, 0.25) }, englishGradeTable: table(100, 99, 96, 91, 80, 60, 40, 20, 0), historyBonusTable: table(10, 10, 10, 10, 9.9, 9.8, 9.7, 9.6, 9), scale: times(1, '수능 1,000점 만점 + 한국사 가산점') },
+    '한양대학교 ERICA 2027학년도 정시모집요강', 'http://goerica.hanyang.ac.kr/upload/BBS0061/202608311654417MWQX5.PDF', '인쇄 24쪽(인원), 73~74쪽(반영 방법), 입학처 변환표준점수표')(
+    'medical', '정시 수능 · 국어 25 · 수학 35 · 영어 15 · 탐구 25', { notes: ['수학·탐구 선택과목 제한이 없어요. 과탐은 과목마다 3%를 더해요.', TOP_NOTE, NO_ROUND] }),
+
+  edu('cje', '청주교육대학교', { ...STD, inquiryTypes: ALL, areas: { korean: sd(1.25, 0.25), math: sd(1.25, 0.25), english: en(1, 0.25), inquiry: sd(1.25, 0.25) }, roundingDecimals: 2, englishGradeTable: table(250, 240, 223, 193, 150, 100, 58, 28, 0), scale: times(1, '수능 1,000점 만점') },
+    'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000256421&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000261&searchSyr=2027', '인쇄 2쪽(인원), 16~17쪽(반영 방법), 19쪽(소수점)')(
+    'elem', '정시 수능 · 국어·수학·영어·탐구 25%씩', { notes: ['면접은 없어요. 직업탐구도 2과목이면 반영해요.', ORIENTAL] }),
+  edu('cnue', '춘천교육대학교', { ...STD, inquiryCount: 1, totalCap: 600, areas: { korean: sd(1, 1 / 3), math: sd(1, 1 / 3), english: en(1, 1 / 6), inquiry: sd(1, 1 / 6) }, englishGradeTable: table(100, 95, 88, 76, 59, 39, 22, 10, 0), historyBonusTable: table(10, 9.8, 9.6, 9.4, 0, 0, 0, 0, 0), scale: times(1, '수능 600점 만점 (한국사를 더해도 600점까지)') },
+    'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000256909&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000262&searchSyr=2027', '인쇄 1쪽(인원), 6쪽(최저), 11쪽(반영 방법)')(
+    'elem', '정시 수능 · 국어 + 수학 + 영어 + 탐구 1과목', { notes: ['수능최저: 국어·수학·영어·탐구(높은 1과목) 가운데 높은 3개 등급 합이 14 이내여야 해요.', '면접은 없어요. 탐구는 높은 1과목만 봐요.', NO_ROUND] }),
+  edu('dnue', '대구교육대학교', { ...STD_MAX, areas: { korean: top(300, 0.3), math: top(300, 0.3), english: en(1, 0.2), inquiry: rt(200, 0.2) }, roundingDecimals: 2, englishGradeTable: table(200, 195, 190, 185, 180, 175, 170, 165, 0), scale: times(1, '수능 1,000점 만점') },
+    'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000257980&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000253&searchSyr=2027', '인쇄 1쪽(인원), 11~12쪽(전형·반영 방법)')(
+    'elem', '정시 수능 · 국어 30 · 수학 30 · 영어 20 · 탐구 20 (수능 1,000점 + 면접 300점)', { excludedNotes: ['면접 300점(기본 50점)과 미인정 결석 감점은 넣지 않았어요.'], notes: [TOP_NOTE, EACH_MAX, ORIENTAL] }),
+  edu('gjue', '공주교육대학교', { ...STD, areas: { korean: sd(1, 0.25), math: sd(1, 0.25), english: en(1, 0.25), inquiry: sd(1, 0.25) }, roundingDecimals: 2, englishGradeTable: table(200, 190, 180, 170, 160, 140, 120, 100, 80), historyBonusTable: table(2, 2, 1.75, 1.75, 1.5, 1.5, 1, 1, 0), scale: times(0.625, '1단계 수능 500점 만점 + 한국사 가산점') },
+    'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000256831&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000251&searchSyr=2027', '인쇄 1쪽(인원), 5~6쪽(반영 방법)')(
+    'elem', '정시 수능 · 국어·수학·영어·탐구 25%씩 (수능 500점 + 면접 100점)', { excludedNotes: ['면접 100점(최저 45점)은 더하지 않았어요.'], notes: ['수능 점수로 모집인원의 2배를 먼저 뽑고, 면접을 더해 합격자를 정해요.'] }),
+  edu('gnue', '광주교육대학교', { ...pcAvg(2.5, 2.5, 1, 2.5, 1000), inquiryTypes: ALL, roundingDecimals: 2, areas: { korean: pc(2.5, 0.25), math: pc(2.5, 0.25), english: en(1, 0.25), inquiry: pc(2.5, 0.25) }, englishGradeTable: table(250, 240, 230, 220, 210, 200, 190, 180, 170), historyBonusTable: table(2, 2, 1.5, 1.5, 1, 1, 0.5, 0.5, 0), scale: times(1, '수능 1,000점 만점 + 한국사 가산점') },
+    'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000257183&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000252&searchSyr=2027', '인쇄 1쪽(인원), 20~21쪽(반영 방법)')(
+    'elem', '정시 수능 · 국어·수학·영어·탐구 25%씩', { notes: ['면접은 없어요. 탐구는 사탐·과탐·직탐 2과목 평균이에요.'] }),
+  edu('ginue', '경인교육대학교', { ...pcAvg(2.5, 2.5, 2.5, 2.5, 1000), mathMultiplier: 1.03, totalCap: 1000, gradeLimit: { english: 3, history: 4 }, roundingDecimals: 3, englishGradeTable: table(100, 95, 90, 85, 80, 75, 70, 65, 60), scale: times(1, '수능 1,000점 만점 (가산점을 더해도 1,000점까지)') },
+    'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000257265&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000256&searchSyr=2027', '인쇄 1쪽(인원), 11쪽(반영 방법), 14쪽(소수점)')(
+    'elem', '정시 수능 · 국어·수학·영어·탐구 25%씩', { notes: ['수능최저: 영어 3등급, 한국사 4등급 안에 들어야 해요.', '미적분·기하는 수학 백분위의 3%를 더해요. 면접은 없어요.'] }),
+  edu('cue', '진주교육대학교', { ...pcAvg(2, 2, 1, 2, 800), areas: { korean: pc(2, 0.25), math: pc(2, 0.25), english: en(1, 0.25), inquiry: pc(2, 0.25) }, englishGradeTable: table(200, 194, 188, 160, 140, 100, 60, 20, 0), scale: times(1, '수능 800점 만점') },
+    'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000257866&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000260&searchSyr=2027', '표지(모집군), 인쇄 3쪽(인원), 18쪽(반영 방법)')(
+    'elem', '정시 수능 · 국어·수학·영어·탐구 25%씩', { notes: ['면접과 수능최저가 없어요. 한국사는 동점일 때만 봐요.', NO_ROUND] }),
+  edu('snue', '서울교육대학교', { ...STD, gradeLimit: { english: 3, history: 4 }, areas: { korean: sd(266.7 / 160, 1 / 3), math: sd(266.7 / 160, 1 / 3), inquiry: sd(266.7 / 160, 1 / 3) }, areaCap: 160, roundEach: 4, roundingDecimals: 4, scale: times(1, '1단계 수능 800점 만점') },
+    'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000256818&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000255&searchSyr=2027', '인쇄 2쪽(인원), 6쪽(최저), 13~14쪽(반영 방법)')(
+    'elem', '정시 수능 · 국어·수학·탐구 같은 비율 (수능 800점 + 면접 200점)', { excludedNotes: ['면접 200점은 더하지 않았어요.'], notes: ['수능최저: 영어 3등급, 한국사 4등급 안에 들어야 해요. 영어·한국사는 점수에는 들어가지 않아요.', '수능 점수로 모집인원의 1.5배를 먼저 뽑아요.'] }),
+  edu('knue', '한국교원대학교', { ...pcAvg(1.1, 1, 1, 0.9, 400), mathMultiplier: 1.1, roundingDecimals: 2, englishGradeTable: table(100, 95, 88, 76, 59, 39, 22, 10, 0), scale: times(1, '수능 400점 만점 (가산점을 받으면 넘을 수 있음)') },
+    'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000252048&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000031&searchSyr=2027', '인쇄 7쪽(인원), 22~24쪽(반영 방법), 56~58쪽(계산 예시)')(
+    'elem', '정시 수능 · 국어 1.1 · 수학 1 · 영어 1 · 탐구 0.9배', { notes: ['미적분·기하는 수학 백분위의 10%를 더해요. 면접은 없어요.', '한국사는 꼭 봐야 하지만 점수에는 들어가지 않아요.'] }),
+);
+for (const [university, ...list] of [
+  ['대구한의대학교', ['한의예과(자연)', '나', 12, 'nat'], ['한의예과(인문)', '나', 8, 'hum']], ['대전대학교', ['한의예과', '가', 11]], ['동신대학교', ['한의예과', '가', 8]],
+  ['동의대학교', ['한의예과(미적분/기하)', '나', 11, 'calc'], ['한의예과(확률과통계)', '나', 3, 'prob']], ['상지대학교', ['한의예과(A형)', '다', 15, 'a'], ['한의예과(B형)', '다', 9, 'b']], ['세명대학교', ['한의예과', '나', 14]],
+  ['덕성여자대학교', ['약학과', '가', 30]], ['국립목포대학교', ['약학과', '가', 11]], ['국립순천대학교', ['약학과', '다', 12]], ['삼육대학교', ['약학과', '나', 12]], ['차의과학대학교', ['약학과', '나', 12]], ['한양대학교 ERICA캠퍼스', ['약학과', '나', 10]],
+  ['청주교육대학교', ['초등교육과', '나', 68, 'elem']], ['춘천교육대학교', ['초등교육학과', '나', 120, 'elem']], ['대구교육대학교', ['초등교육과', '나', 56, 'elem']], ['공주교육대학교', ['초등교육과', '나', 159, 'elem']], ['광주교육대학교', ['초등교육과', '나', 53, 'elem']],
+  ['경인교육대학교', ['초등교육과', '나', 172, 'elem']], ['진주교육대학교', ['초등교육과', '나', 102, 'elem']], ['서울교육대학교', ['초등교육과', '나', 108, 'elem']], ['한국교원대학교', ['초등교육과', '가', 33, 'elem']],
+]) COMPASS_UNITS_2027[university] = list.map(([unit, group, quota, track = 'medical']) => ({ unit, group, quota, track }));
+
 // 작년(2026학년도) 계산 방식이 올해와 달라, 작년 합격선과 견줄 때만 쓰는 규칙. 대학 → 올해 track → 규칙
 export const LAST_YEAR_RULES = {
   가천대학교: {
