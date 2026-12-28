@@ -285,6 +285,8 @@ export function calculateCompass(scores, rule) {
       return { input, value: metric === 'percentile' ? (rule.areaBase ? rule.areaBase.base + rule.areaBase.per * x.percentile : x.percentile) : metric === 'mix' ? 0.5 * (x.standard + x.percentile) : x.standard, max: x.maxStandard };
     };
     // areaCap: 가산점을 더한 영역 점수가 이 값을 넘으면 이 값으로 본다.
+    // bonusDecimals: 가산점을 곱한 값을 먼저 그 자리에서 반올림하는 대학
+    const bonusRound = (v) => (rule.bonusDecimals == null ? v : roundHalfUp(v, rule.bonusDecimals));
     const finish = (area, spec, input, full, max, value = rule.areaCap ? Math.min(full, rule.areaCap) : full) => ({
       area, label: AREA_LABEL[area], input, converted: value, weight: spec.share,
       // ratioDecimals: 표준점수 ÷ 최고점 × 100을 먼저 반올림하는 대학
@@ -300,8 +302,8 @@ export function calculateCompass(scores, rule) {
       if (area !== 'inquiry') {
         const v = read(s[area], spec.metric, AREA_LABEL[area]);
         // 미적분·기하를 본 학생의 수학 점수에 비율로 더하는 대학
-        const extra = area === 'math' && (rule.mathMultiplierAny || ['calculus', 'geometry'].includes(s.math?.type)) ? rule.mathMultiplier : null;
-        return v && finish(area, spec, extra ? `${v.input} (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : v.input, v.value * (extra || 1), v.max);
+        const extra = area === 'math' && (rule.mathMultiplierAny || (rule.mathMultiplierTypes || ['calculus', 'geometry']).includes(s.math?.type)) ? rule.mathMultiplier : null;
+        return v && finish(area, spec, extra ? `${v.input} (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : v.input, bonusRound(v.value * (extra || 1)), v.max);
       }
       const list = (Array.isArray(s.inquiry) ? s.inquiry : []).filter((x) => x && rule.inquiryTypes.includes(x.type));
       if (list.length < rule.inquiryCount) {
@@ -331,7 +333,7 @@ export function calculateCompass(scores, rule) {
           || (rule.scienceTwoBonus && String(x.subject).endsWith('Ⅱ') ? rule.scienceTwoBonus : null);
         // inquiryAdd: 과목마다 정해진 점수를 더하는 대학
         const add = rule.inquiryAdd?.[x.type] || 0;
-        return v && { ...v, type: x.type, percentile: x.percentile, raw: v.value, value: v.value * (extra || 1) + add, input: `${x.name || x.type} ${v.input}${add ? ` (+${add}점)` : ''}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}` };
+        return v && { ...v, type: x.type, percentile: x.percentile, raw: v.value, value: bonusRound(v.value * (extra || 1)) + add, input: `${x.name || x.type} ${v.input}${add ? ` (+${add}점)` : ''}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}` };
       });
       if (values.some((v) => !v)) return null;
       // pickRaw: 가산 전 점수로 높은 과목을 고른 뒤 가산한다.
@@ -348,6 +350,11 @@ export function calculateCompass(scores, rule) {
         if (rule.truncateEach) c.points = used.reduce((n, v) => n + Math.floor((v.value / v.max) * (spec.real / used.length) * 10 ** rule.truncateEach + 1e-6), 0) / 10 ** rule.truncateEach;
         return c;
       }
+      // inquiryEach: 높은 과목부터 비중을 달리하고, 과목마다 배점을 곱해 반올림한 뒤 더한다. (예: 0.7, 0.3)
+      if (rule.inquiryEach) {
+        const c = finish(area, spec, used.map((v, i) => `${v.input} ×${rule.inquiryEach[i]}`).join(' · '), used.reduce((n, v, i) => n + v.value * rule.inquiryEach[i], 0));
+        return { ...c, points: used.reduce((n, v, i) => n + roundHalfUp(v.value * rule.inquiryEach[i] * spec.factor, 2), 0) };
+      }
       const sum = (key) => used.reduce((n, v) => n + v[key], 0);
       // inquiryCap: 가산을 더한 변환표준점수 합이 최고점의 2배를 넘지 않게 한다.
       if (rule.inquiryCap && sum('value') > rule.inquiryCap) return finish(area, spec, `${used.map((v) => v.input).join(' · ')} (탐구 만점으로 계산)`, rule.inquiryCap);
@@ -358,7 +365,7 @@ export function calculateCompass(scores, rule) {
       for (const group of rule.order || []) {
         // 우수한 영역 순으로 정해진 비율을 준다.
         const sorted = group.areas.map((area) => found[area]).sort((x, y) => y.converted - x.converted);
-        sorted.forEach((c, i) => { c.weight = group.shares[i]; c.points = c.converted * group.shares[i]; });
+        sorted.forEach((c, i) => { c.weight = group.shares[i]; c.points = c.converted * group.shares[i] * (group.per || 1); });
       }
       if (rule.roundEach) for (const c of Object.values(found)) c.points = roundHalfUp(c.points, rule.roundEach);
       if (rule.truncate) for (const c of Object.values(found)) c.points = Math.floor(c.points * 10 ** rule.truncate + 1e-6) / 10 ** rule.truncate;
