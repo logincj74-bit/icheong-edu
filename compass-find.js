@@ -1,10 +1,10 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass62';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass62';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass62';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass62';
+import { calculateCompass } from './compass-engine.js?v=compass63';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass63';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass63';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass63';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -26,7 +26,7 @@ const RAW_SCORE = [...SAME_METHOD, '전주대학교', '예수대학교', '인제
 // 전국 최고점으로 나누는 대학(인하·서울과기·숙명 등)은 해마다 분모가 달라 이 목록에 넣지 않는다.
 // 과목별 컷을 올해 방식으로 다시 계산하면 발표한 환산점수가 거의 그대로 나온 대학. 크게 어긋나는 학과만 미확인으로 돌린다.
 const SAME_SCALE = ['상명대학교', '경기대학교', '강원대학교', '성신여자대학교', '제주대학교', '경북대학교', '단국대학교', '동덕여자대학교', '명지대학교', '한국기술교육대학교'];
-const SPECIAL = /^학생부위주|농\s*[·.]?\s*어촌|기초생활|기회|특성화|저소득|재직|장애|배려|보훈|한마음|이웃|정원\s*외|서해|만학|지역|고른|국가|단원고|성신특별|실기/;
+const SPECIAL = /^학생부위주|농\s*[·.]?\s*어촌|기초생활|기회|특성화|저소득|재직|장애|배려|보훈|한마음|이웃|정원\s*외|서해|만학|지역(?!균형)|고른|국가|단원고|성신특별|실기/;
 const PRACTICAL = /미술|음악|체육|무용|디자인|회화|조소|조각|조형|공예|연극|영화|연기|성악|피아노|건반|관현악|작곡|기악|국악|스포츠|뷰티|모델|연희|애니|만화|사진|실용|도예|패션|뮤지컬|예술|Fine Arts|동양화|서양화|판화|영상/;
 const CAMPUS = /세종|ERICA|미래|글로컬|글로벌|국제|상주|천안|춘천|강릉|삼척|도계|원주|여수|다빈치/;
 const METHOD = /교과우수|지역균형|지역인재|일반전형\s*[ⅠⅡ\d]|교차/;
@@ -47,7 +47,8 @@ const exact = (name) => String(name || '').replace(/\((?:교과우수전형|지�
 const parent = /^\S*(?:대학|대학원|학부) (?=\S)/;
 // 이름은 달라도 같은 모집단위: 단과대학에 학과가 하나뿐이거나 과정 이름만 다르다.
 const ALIAS = {
-  고려대학교: { 경영학과: '경영대학', 간호학과: '간호대학', 의학과: '의과대학' },
+  고려대학교: { 경영학과: '경영대학', 간호학과: '간호대학', 의학과: ['의예과', '의과대학'] },
+  서울대학교: { 의학과: '의예과' },
   전남대학교: { 치의학전문대학원학석사통합과정: '치의학과' },
   // 아래는 2027 정시 모집요강의 학과 개편·명칭 변경 안내에 적힌 짝이다.
   인하대학교: { '화공에너지공학부(화학공학전공)': '화학공학과', '화공에너지공학부(이차전지공학전공)': '이차전지융합학과', '경영학부(경영학과)': '경영학과', '경영학부(파이낸스경영학과)': '파이낸스경영학과' },
@@ -102,10 +103,10 @@ export function lastYearRow(rows, university, unit, year = PERCENTILE_YEAR) {
     && (campusOf(r.campus) === campus || (!campus && school === '경북대학교' && campusOf(r.campus) === '상주') || (!campus && (home.test(campusOf(r.campus)) || (school === '강원대학교' && campusOf(r.campus) === '춘천'))) || (campus && !r.campus && new RegExp(campus).test(r.unit)))
     && (method ? String(r.program_name).replace(/\s/g, '').includes(method) : !/교과우수|지역균형/.test(r.program_name))
     && (r.final_cut_70 != null || publishedPercentile(r) || areaCuts(r)));
-  const own = exact(unit.unit); const alias = Object.entries(ALIAS[school] || {}).find(([name]) => exact(name) === own)?.[1];
+  const own = exact(unit.unit); const alias = [Object.entries(ALIAS[school] || {}).find(([name]) => exact(name) === own)?.[1] || []].flat().map(exact);
   const tail = exact(unit.unit.replace(parent, ''));
   const picks = [
-    (r) => exact(r.unit) === (alias ? exact(alias) : own),
+    (r) => (alias.length ? alias.includes(exact(r.unit)) : exact(r.unit) === own),
     (r) => exact(r.unit.replace(parent, '')) === own,
     (r) => tail !== own && tail.length >= 3 && exact(r.unit) === tail,
   ];
