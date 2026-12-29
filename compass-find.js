@@ -1,10 +1,10 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass61';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass61';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass61';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass61';
+import { calculateCompass } from './compass-engine.js?v=compass62';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass62';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass62';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass62';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -13,7 +13,7 @@ const REGIONS = {
   충청: ['충남대학교', '충북대학교', '한국기술교육대학교', '고려대학교 세종캠퍼스', '건국대학교 글로컬캠퍼스', '건양대학교', '순천향대학교', '을지대학교', '대전대학교', '세명대학교', '공주교육대학교', '청주교육대학교', '한국교원대학교'],
   '경기·인천': ['가천대학교', '경기대학교', '가톨릭대학교', '아주대학교', '단국대학교', '인하대학교', '한국항공대학교', '차의과학대학교', '한양대학교 ERICA캠퍼스', '경인교육대학교'],
   강원: ['강원대학교', '연세대학교 미래캠퍼스', '가톨릭관동대학교', '한림대학교', '상지대학교', '춘천교육대학교'],
-  경상: ['경상국립대학교', '부산대학교', '경북대학교', '동국대학교(WISE)', '계명대학교', '고신대학교', '대구가톨릭대학교', '동아대학교', '영남대학교', '울산대학교', '인제대학교', '대구한의대학교', '동의대학교', '대구교육대학교', '진주교육대학교'],
+  경상: ['경상국립대학교', '부산대학교', '경북대학교', '동국대학교(WISE)', '경성대학교', '계명대학교', '고신대학교', '대구가톨릭대학교', '동아대학교', '영남대학교', '울산대학교', '인제대학교', '대구한의대학교', '동의대학교', '대구교육대학교', '진주교육대학교'],
   제주: ['제주대학교'],
 };
 // 작년 결과가 환산점수뿐인 대학 가운데 2026·2027 모집요강을 나란히 읽어 계산 방식이 같음을 확인한 곳.

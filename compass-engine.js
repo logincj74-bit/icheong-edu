@@ -332,7 +332,8 @@ export function calculateCompass(scores, rule) {
           // scienceTwoBonus: 과탐 Ⅱ를 본 과목에만 더하는 대학
           || (rule.scienceTwoBonus && String(x.subject).endsWith('Ⅱ') ? rule.scienceTwoBonus : null);
         // inquiryAdd: 과목마다 정해진 점수를 더하는 대학
-        const add = rule.inquiryAdd?.[x.type] || 0;
+        // scienceTwoAdd: 과탐 Ⅱ를 본 과목마다 정해진 점수를 더하는 대학
+        const add = rule.inquiryAdd?.[x.type] || (rule.scienceTwoAdd && String(x.subject).endsWith('Ⅱ') ? rule.scienceTwoAdd : 0);
         return v && { ...v, type: x.type, percentile: x.percentile, raw: v.value, value: bonusRound(v.value * (extra || 1)) + add, input: `${x.name || x.type} ${v.input}${add ? ` (+${add}점)` : ''}${extra ? ` (가산 ${roundHalfUp((extra - 1) * 100, 1)}%)` : ''}` };
       });
       if (values.some((v) => !v)) return null;
@@ -408,7 +409,7 @@ export function calculateCompass(scores, rule) {
         const count = s.inquiry.filter((x) => String(x.subject).endsWith('Ⅱ')).length;
         bonuses.push({ label: '과학탐구 조정점수', points: rule.scienceLevelBonus[count], note: ['Ⅰ+Ⅰ', 'Ⅰ+Ⅱ', 'Ⅱ+Ⅱ'][count] });
       }
-      if (rule.scienceTwoBonus && s.inquiry.some((x) => x.type === 'science' && !x.subject)) { bonuses.push({ label: '미반영 요소', points: 0, note: '과탐 Ⅱ를 봤으면 과목을 골라 주세요. Ⅱ 과목 가산점은 아직 더하지 않았어요.' }); pending = true; }
+      if ((rule.scienceTwoBonus || rule.scienceTwoAdd) && s.inquiry.some((x) => x.type === 'science' && !x.subject)) { bonuses.push({ label: '미반영 요소', points: 0, note: '과탐 Ⅱ를 봤으면 과목을 골라 주세요. Ⅱ 과목 가산점은 아직 더하지 않았어요.' }); pending = true; }
       if (rule.scienceNeed && s.inquiry.some((x) => !x.subject) && !s.inquiry.some((x) => rule.scienceNeed.includes(x.subject))) { bonuses.push({ label: '확인할 것', points: 0, note: `${rule.scienceNeed.join(rule.scienceNeed.length > 2 ? '·' : '이나 ')} 중 한 과목을 봐야 지원할 수 있어요. 탐구 과목을 골라 주세요.` }); pending = true; }
       if (rule.bothScienceBy && s.inquiry.length === 2 && s.inquiry.every((x) => x.type === 'science') && s.inquiry.some((x) => !x.subject) && !s.inquiry.some((x) => rule.bothScienceBy.subjects.includes(x.subject))) { bonuses.push({ label: '미반영 요소', points: 0, note: `${rule.bothScienceBy.subjects.join('나 ')}를 봤으면 과목을 골라 주세요. 가산 비율이 더 높아요.` }); pending = true; }
       if (rule.subjectBonus && s.inquiry.some((x) => !x.subject)) { bonuses.push({ label: '미반영 요소', points: 0, note: `${rule.subjectBonus.subjects.join('나 ')}를 봤으면 과목을 골라 주세요. 그 과목의 가산점은 아직 더하지 않았어요.` }); pending = true; }
