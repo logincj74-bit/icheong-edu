@@ -1263,3 +1263,5 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
 - 원장 확정: 글자를 비우면 그 자리에 듣는 사람 i가 보이는 아이콘(E). Radio(R)·Trip(T)·Vocab(V)과 한 벌. 이미지와 주소 표시 `?v=2`, 캐시 public-shell-118만 바꿈.
 
 - 2026-12-28 다시 확정: 글자를 빼고 C(남색 #142B3B)와 i(초록 #2D6B5D)만, 미색 바탕 #F7F5F0으로 Edu·Radio·Trip·Vocab을 똑같이 통일. 이미지 `?v=3`, 캐시 public-shell-119. 홈 화면 아이콘에는 아래에 앱 이름(남색)을 넣고, 앱 안 로고는 이름 없는 icheong-edu-mark.png를 쓴다.
+
+- 2026-12-29 더보기 > 나의 MBTI 학습법 하위 메뉴가 카드 밖으로 나가고 간격이 벌어지던 것 수정(release.css home52, 캐시 public-shell-120). release-browser에 카드 안에 들어오는지 검사 추가.
