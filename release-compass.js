@@ -2,17 +2,17 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass63';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass63';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass63';
-import { referencePosition } from './compass-reference.js?v=compass63';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass63';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass63';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass63';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass63';
-import { buildSusiView } from './release-susi.js?v=compass63';
-import { buildFindView } from './release-find.js?v=compass63';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass63';
+import { calculateCompass } from './compass-engine.js?v=compass64';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass64';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass64';
+import { referencePosition } from './compass-reference.js?v=compass64';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass64';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass64';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass64';
+import { findPlaces, lastYearRow } from './compass-find.js?v=compass64';
+import { buildSusiView } from './release-susi.js?v=compass64';
+import { buildFindView } from './release-find.js?v=compass64';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass64';
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {
@@ -348,6 +348,10 @@ const outlook = async (university, unit) => {
 
   const korean = field('국어 백분위', number('', 0, 100));
   const koreanStd = field('국어 표준점수', number('', 0, 300));
+  // 확인한 요강에는 국어 선택과목에 따른 가산점이나 지원 제한이 없다. 상담 기록과 출력에만 쓴다.
+  const koreanType = el('select');
+  for (const [value, text] of [['', '선택 안 함'], ['화법과작문', '화법과작문'], ['언어와매체', '언어와매체']]) { const o = el('option', text); o.value = value; koreanType.append(o); }
+  field('국어 선택과목', koreanType);
   const math = field('수학 백분위', number('', 0, 100));
   const mathStd = field('수학 표준점수', number('', 0, 300));
   const mathType = el('select');
@@ -514,7 +518,7 @@ const outlook = async (university, unit) => {
     const toggle = (input, on) => { input.closest('label').hidden = !on; input.disabled = !on; };
     const needs = (name) => any((r) => COMPASS_RULES_2027.some((x) => x.university === r.university && x.needs?.includes(name)));
     const science = any((r) => r.scienceCombo || r.scienceFirst || r.scienceTwoBonus || r.scienceTwoAdd || r.bothScienceBy || r.scienceNeed || r.subjectBonus);
-    toggle(mathType, true);
+    toggle(koreanType, true); toggle(mathType, true);
     toggle(inq1Subject, science && inq1Type.value === 'science'); toggle(inq2Subject, science && inq2Type.value === 'science');
     toggle(secondLanguage, any((r) => r.secondLanguageTable));
     const byGrade = any((r) => r.kind === 'gradeTop');
@@ -562,7 +566,7 @@ const outlook = async (university, unit) => {
 
   function readScores() {
     return {
-      korean: { grade: Number(koreanGrade.value), percentile: Number(korean.value), standard: Number(koreanStd.value), maxStandard: Number(koreanMax.value) },
+      korean: { elective: koreanType.disabled ? '' : koreanType.value, grade: Number(koreanGrade.value), percentile: Number(korean.value), standard: Number(koreanStd.value), maxStandard: Number(koreanMax.value) },
       math: { type: mathType.value, elective: mathType.disabled ? '' : mathType.selectedOptions[0].textContent, percentile: Number(math.value), standard: Number(mathStd.value), maxStandard: Number(mathMax.value), grade: Number(mathGrade.value) },
       english: { grade: Number(english.value) },
       history: { grade: Number(history.value) },
@@ -587,6 +591,8 @@ const outlook = async (university, unit) => {
     result.replaceChildren();
     result.append(el('h3', `${yearSelect.value}학년도 ${rule.university} ${unitSelect.value || ''}`));
     result.append(el('p', rule.program, 'source-note'));
+    const electives = [['국어', scores.korean.elective], ['수학', scores.math.elective]].filter(([, name]) => name).map((x) => x.join(' '));
+    if (electives.length) result.append(el('p', `선택과목: ${electives.join(' · ')}`, 'compass-electives'));
     if (r.status !== 'ok') {
       result.append(el('p', '계산 보류: ' + r.reasons.join(' '), 'empty-state'));
     }
@@ -663,7 +669,7 @@ const outlook = async (university, unit) => {
     const is2027 = yearSelect.value === '2027';
     const toggle = (input, on) => { input.closest('label').hidden = !on; input.disabled = !on; };
     const needs = (name) => !is2027 || COMPASS_RULES_2027.some((r) => r.university === univSelect.value && r.needs?.includes(name));
-    toggle(mathType, is2027);
+    toggle(koreanType, is2027); toggle(mathType, is2027);
     for (const input of [inq1Std, inq2Std]) toggle(input, needs('inquiryStandard'));
     for (const input of [koreanMax, mathMax]) toggle(input, needs('maxStandard'));
     for (const input of [inqMax, inq2Max]) toggle(input, needs('maxStandard') || needs('inquiryMax'));
@@ -709,7 +715,7 @@ const outlook = async (university, unit) => {
   function fillScores(scores) {
     const [a, b] = scores.inquiry;
     for (const [input, value] of [[korean, scores.korean.percentile], [koreanStd, scores.korean.standard], [math, scores.math.percentile], [mathStd, scores.math.standard],
-      ...(yearSelect.value === '2027' ? [[mathType, scores.math.type]] : []), [english, scores.english.grade], [history, scores.history.grade], [inq1Type, a.type], [inq1, a.percentile], [inq1Std, a.standard],
+      ...(yearSelect.value === '2027' ? [[koreanType, scores.korean.elective || ''], [mathType, scores.math.type]] : []), [english, scores.english.grade], [history, scores.history.grade], [inq1Type, a.type], [inq1, a.percentile], [inq1Std, a.standard],
       [inq2Type, b.type], [inq2, b.percentile], [inq2Std, b.standard], [koreanMax, scores.korean.maxStandard || ''], [mathMax, scores.math.maxStandard || ''], [inqMax, a.maxStandard || ''], [inq2Max, b.maxStandard || '']]) input.value = value;
   }
   function openDetail(item, scores, year) {
