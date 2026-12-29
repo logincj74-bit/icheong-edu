@@ -256,6 +256,10 @@ const sdk=require('./release-fixture-sdk.cjs');
   assert(await page.locator('#more').isVisible());
   await page.locator('.menu-toggle').click();
   assert.equal(await page.locator('#coachingMenuList a').count(),4);
+  // 하위 메뉴가 카드 밖으로 나가거나 사이가 벌어지지 않는다
+  const sub=await page.evaluate(()=>{const c=document.querySelector('.menu-expand').getBoundingClientRect(),a=[...document.querySelectorAll('#coachingMenuList a')].map(x=>x.getBoundingClientRect());return {out:a.some(x=>x.right>c.right-8||x.left<c.left+8),gap:Math.max(...a.slice(1).map((x,i)=>x.top-a[i].bottom))}});
+  assert(!sub.out,'MBTI 하위 메뉴가 카드 밖으로 나감');assert(sub.gap<=12,'MBTI 하위 메뉴 간격 '+sub.gap);
+  if(process.env.MBTI_SHOT)await page.locator('.menu-expand').screenshot({path:process.env.MBTI_SHOT});
   assert.equal(await page.locator('.menu-toggle').getAttribute('aria-expanded'),'true');
   await page.locator('#coachingMenuList a',{hasText:'학부모 MBTI 학습지도 안내'}).click();
   assert(await page.locator('#coaching').isVisible());
