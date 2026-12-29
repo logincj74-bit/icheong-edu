@@ -117,7 +117,7 @@ test('세종대: 과탐은 본 과목마다 그 과목 점수의 5%(공학·IT 3
 
 test('모집인원 합계가 요강과 같고 규칙·모집단위가 짝이 맞는다', () => {
   const g = (u) => ['가', '나', '다'].map((v) => COMPASS_UNITS_2027[u].filter((y) => y.group === v).reduce((n, y) => n + y.quota, 0));
-  const want = { 아주대학교: [0, 138, 485], 이화여자대학교: [464, 617, 102], 한국외국어대학교: [197, 648, 432], 세종대학교: [310, 436, 214], 부산대학교: [749, 615, 70], 경북대학교: [454, 555, 0],
+  const want = { 아주대학교: [0, 138, 485], 이화여자대학교: [464, 617, 102], 한국외국어대학교: [197, 648, 432], 세종대학교: [310, 436, 214], 부산대학교: [749, 737, 70], 경북대학교: [454, 555, 0],
     '고려대학교 세종캠퍼스': [160, 143, 222], '연세대학교 미래캠퍼스': [150, 166, 0], 서울시립대학교: [219, 566, 0], 숭실대학교: [433, 323, 473] };
   for (const [u, n] of Object.entries(want)) {
     assert.deepEqual(g(u), n, u);
@@ -125,7 +125,7 @@ test('모집인원 합계가 요강과 같고 규칙·모집단위가 짝이 맞
     assert.equal(new Set(COMPASS_UNITS_2027[u].map((y) => y.unit)).size, COMPASS_UNITS_2027[u].length, u);
     for (const y of COMPASS_UNITS_2027[u]) assert.ok(rules.some((r) => r.track === y.track), y.unit);
     for (const r of rules) assert.ok(COMPASS_UNITS_2027[u].some((y) => y.track === r.track), r.id);
-    for (const r of rules) for (const t of Array.isArray(r.inquiryTable) ? [r.inquiryTable] : Object.values(r.inquiryTable)) assert.ok(t.length === 101 && t.every((v, i) => !i || v > t[i - 1]), r.id);
+    for (const r of rules.filter((y) => y.id !== 'pusan-2027-elem')) for (const t of Array.isArray(r.inquiryTable) ? [r.inquiryTable] : Object.values(r.inquiryTable)) assert.ok(t.length === 101 && t.every((v, i) => !i || v > t[i - 1]), r.id);
   }
 });
 

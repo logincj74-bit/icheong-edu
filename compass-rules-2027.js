@@ -2810,6 +2810,15 @@ const PNU_SCI = { scienceBonus: { 2: 0.05 }, scienceBonusEach: 4 };
 const PNU_SCI_NOTE = '과학탐구를 2과목 보면 변환표준점수의 5%를 더해요.';
 const PNU_MED = { ...PNU_SCI, areas: pnuOf(160, 240, 160, 240), englishGradeTable: table(160, 158.4, 156, 152, 148, 144, 140, 136, 132), scale: times(1, '수능 800점 만점 + 가산점'), notes: [PNU_SCI_NOTE], excludedNotes: ['학업충실도평가 200점은 더하지 않았어요.'] };
 
+// 연제캠퍼스(옛 부산교대)는 요강의 산식이 따로다. 요강의 영역별 200점 상한은 표준점수 160점이 넘어야 걸려 넣지 않았다.
+const pusanElem = make('pusan', '부산대학교', { inquiryCount: 2, inquiryTypes: SOC, notes: [NO_ROUND] })('elem', '정시 수능 · 국어·수학·영어·탐구 25%씩 (수능 800점 + 면접 200점)', {
+  needs: ['inquiryStandard'], gainUnit: { main: 'standard', inquiry: 'standard' }, topStandard: TOP,
+  areas: { korean: sd(1.25, 0.25), math: sd(1.25, 0.25), english: en(1, 0.25), inquiry: sd(1.25, 0.25) }, englishGradeTable: table(200, 190, 176, 152, 118, 78, 44, 20, 0), scale: times(1, '수능 800점 만점'),
+  excludedNotes: ['면접 200점(영상 제출)은 더하지 않았어요.'],
+  notes: ['부산교육대학교가 2027학년도부터 부산대학교 연제캠퍼스로 통합됐어요. 원서는 진학어플라이의 연제캠퍼스 요강을 보고 내세요.', '모집요강에 모집군이 적혀 있지 않아 대교협 2027 시행계획 자료의 부산교육대학교(전체 나군)를 따랐어요. 원서를 내기 전에 모집군을 확인하세요.', '한국사는 꼭 봐야 하지만 점수에는 들어가지 않아요. 직업탐구는 반영하지 않아요.'],
+  source: src2('부산대학교 2027학년도 정시모집요강(연제캠퍼스)', 'https://go.pusan.ac.kr/down/mojib/RF(0)_261002175735.pdf', '인쇄 45쪽(인원), 57쪽(반영 방법)'),
+});
+
 const knuEng = table(100, 97, 92, 87, 82, 77, 72, 67, 62);
 const kyungpook = make('kyungpook', '경북대학교', {
   ...ADMISSION_TABLE, inquiryTable: KYUNGPOOK_TABLE, englishGradeTable: knuEng, historyBonusTable: table(10, 10, 10, 10, 9.8, 9.6, 9.4, 9.2, 9),
@@ -2896,6 +2905,7 @@ COMPASS_RULES_2027.push(
   pusan('med', '정시 수능 · 국어 20 · 수학 30 · 영어 20 · 탐구 30', { ...PNU_MED }),
   pusan('pe', '정시 수능+실기 · 국어 300 · 영어 200 · 탐구 300', { areas: pnuOf(300, 0, 200, 300), scale: times(1, '수능 800점 만점 + 한국사 가산점'), excludedNotes: [ARTS_NOTE] }),
   pusan('art', '정시 수능+실기 · 국어 300 · 영어 100 · 탐구 200', { areas: pnuOf(300, 0, 100, 200), englishGradeTable: table(100, 99, 97.5, 95, 92.5, 90, 87.5, 85, 82.5), scale: times(1, '수능 600점 만점 + 한국사 가산점'), excludedNotes: [ARTS_NOTE] }),
+  pusanElem,
   kyungpook('hum', '정시 수능 · 국어 300 · 수학 200 · 영어 100 · 탐구 200', { areas: knuAreas(1.5, 1) }),
   kyungpook('nat', '정시 수능 · 국어 200 · 수학 300 · 영어 100 · 탐구 200', { ...KNU_SCI, areas: knuAreas(1, 1.5) }),
   kyungpook('mobile', '정시 수능 · 국어 200 · 수학 300 · 영어 100 · 탐구 200', { areas: knuAreas(1, 1.5), mathTypes: HARD_MATH, inquiryTypes: SCI }),
@@ -3144,6 +3154,7 @@ Object.assign(COMPASS_UNITS_2027, {
     { unit: '체육학과', group: '나', quota: 23, track: 'pe' },
   ],
   부산대학교: [
+    { unit: '초등교육학부 (연제)', group: '나', quota: 122, track: 'elem' },
     { unit: '국어국문학과', group: '나', quota: 10, track: 'hum' },
     { unit: '중어중문학과', group: '가', quota: 9, track: 'hum' },
     { unit: '일어일문학과', group: '가', quota: 8, track: 'hum' },
