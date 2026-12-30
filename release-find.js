@@ -1,11 +1,12 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass64';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass64';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass64';
-import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass64';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass64';
-import { admitsText, groupChange } from './compass-outlook.js?v=compass64';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass64';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass65';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass65';
+import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass65';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass65';
+import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass65';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass65';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass65';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass65';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -90,7 +91,7 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail,
   function showYear() {
     const next = year.value === '2028';
     turn += 1; out.replaceChildren(); status.textContent = '';
-    const count = Object.keys(next ? COMPASS_UNITS : COMPASS_UNITS_2027).length;
+    const count = Object.keys(next ? COMPASS_UNITS : UNITS_2027).length;
     intro.textContent = next
       ? `모의고사 성적표를 넣으면 2028학년도에 뽑는 ${count}개 대학에서 갈 만한 학과를 찾아 줘요. 넣은 점수는 이 기기에만 저장돼요.`
       : `수능 성적표를 그대로 넣으면 ${count}개 대학에서 갈 만한 학과를 찾아 줘요. 넣은 점수는 이 기기에만 저장돼요.`;
@@ -145,7 +146,7 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail,
     const li = el('li');
     const open = el('button', null, 'find-item'); open.type = 'button';
     const words = el('span');
-    words.append(el('strong', `${short(item.university)} ${item.unit}`), el('small', [`${item.group}군`, item.quota ? `${item.quota}명` : item.carry && '수시 이월이 있을 때만 모집', item.region].filter(Boolean).join(' · ')));
+    words.append(el('strong', `${short(item.university)} ${item.unit}`), el('small', [`${item.group}군`, item.quota ? quotaShort(item) : item.carry && '수시 이월이 있을 때만 모집', item.region].filter(Boolean).join(' · ')));
     const last = item.broad ? '' : admitsText(item.row);
     if (last) words.append(el('small', last));
     const moved = item.broad ? '' : groupChange(item.group, item.row);
@@ -229,7 +230,7 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail,
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const now = ++turn;
-    const y = year.value; const units = y === '2028' ? COMPASS_UNITS : COMPASS_UNITS_2027;
+    const y = year.value; const units = y === '2028' ? COMPASS_UNITS : UNITS_2027;
     const scores = readScores();
     const picked = checks.filter((c) => c.checked).map((c) => c.value);
     out.replaceChildren(); go.disabled = true;
@@ -237,8 +238,8 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail,
       const names = [...new Set(Object.keys(units).map((u) => u.split(' ')[0]))];
       const { rows, missed } = await loadAll(names, now);
       if (now !== turn) return;
-      const now2027 = { rules: COMPASS_RULES_2027, units: COMPASS_UNITS_2027 };
-      const found = y === '2028' ? findPlacesNext(scores, { rules: COMPASS_RULES, units: COMPASS_UNITS }, now2027, rows) : findPlaces(scores, COMPASS_RULES_2027, COMPASS_UNITS_2027, rows);
+      const now2027 = { rules: COMPASS_RULES_2027, units: UNITS_2027 };
+      const found = y === '2028' ? findPlacesNext(scores, { rules: COMPASS_RULES, units: COMPASS_UNITS }, now2027, rows) : findPlaces(scores, COMPASS_RULES_2027, UNITS_2027, rows);
       show(found, scores, rows, missed, picked, y);
       status.textContent = '';
       out.scrollIntoView({ block: 'start' });

@@ -2,17 +2,18 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass64';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass64';
-import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass64';
-import { referencePosition } from './compass-reference.js?v=compass64';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass64';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass64';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass64';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass64';
-import { buildSusiView } from './release-susi.js?v=compass64';
-import { buildFindView } from './release-find.js?v=compass64';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass64';
+import { calculateCompass } from './compass-engine.js?v=compass65';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass65';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass65';
+import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass65';
+import { referencePosition } from './compass-reference.js?v=compass65';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass65';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass65';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass65';
+import { findPlaces, lastYearRow } from './compass-find.js?v=compass65';
+import { buildSusiView } from './release-susi.js?v=compass65';
+import { buildFindView } from './release-find.js?v=compass65';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass65';
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {
@@ -280,7 +281,7 @@ const outlook = async (university, unit) => {
     if (last) box.append(el('p', resultSource([last]), 'source-note'));
     return box;
   };
-  const combo = buildComboView({ user, years: { 2027: COMPASS_UNITS_2027, 2028: COMPASS_UNITS }, print: printResult, outlook, tones: BAND_TONES });
+  const combo = buildComboView({ user, years: { 2027: UNITS_2027, 2028: COMPASS_UNITS }, print: printResult, outlook, tones: BAND_TONES });
   const find = buildFindView({ user, combo, loadRows: (u) => loadPercentiles(u), resultSource, print: printResult, openDetail: (item, scores, year) => openDetail(item, scores, year), onScores: (scores, year) => { if (yearSelect.value === year) { fillScores(scores); kept.save(); } } });
   const show = (view) => {
     pane.hidden = view !== pane; susi.hidden = view !== susi; find.hidden = view !== find; combo.view.hidden = view !== combo.view;
@@ -322,7 +323,7 @@ const outlook = async (university, unit) => {
 
   // 2027은 올해 수능(선택과목), 2028은 통합형 수능이라 규칙과 입력 칸이 다르다.
   const YEARS = {
-    2027: { rules: COMPASS_RULES_2027, units: COMPASS_UNITS_2027, note: `2027학년도 정시 모집요강의 공식 산출식으로 계산해요. ${Object.keys(COMPASS_UNITS_2027).length}개 대학을 넣었고, 합격 확률은 제공하지 않습니다.` },
+    2027: { rules: COMPASS_RULES_2027, units: UNITS_2027, note: `2027학년도 정시 모집요강의 공식 산출식으로 계산해요. ${Object.keys(UNITS_2027).length}개 대학을 넣었고, 합격 확률은 제공하지 않습니다.` },
     2028: { rules: COMPASS_RULES, units: COMPASS_UNITS, note: '2028학년도 시행계획의 공식 환산 규칙으로 계산합니다. 모집요강에서 바뀔 수 있으며, 합격 확률은 제공하지 않습니다.' },
   };
   const yearSelect = el('select');
@@ -462,7 +463,7 @@ const outlook = async (university, unit) => {
     const q = unitSearch.value.trim();
     const units = yearData().units[univSelect.value].filter((u) => !q || u.unit.includes(q));
     unitSelect.replaceChildren(...units.map((u) => {
-      const o = el('option', `${u.unit} (${u.group}군${u.quota ? ` · ${u.quota}명` : u.carry ? ' · 수시 이월 때만' : ''})`);
+      const o = el('option', `${u.unit} (${u.group}군${u.quota ? ` · ${quotaShort(u)}` : u.carry ? ' · 수시 이월 때만' : ''})`);
       o.value = u.unit;
       return o;
     }));
@@ -510,7 +511,7 @@ const outlook = async (university, unit) => {
   let together = false;
   for (const input of [yearSelect, univSelect, unitSearch, unitSelect, trackSelect]) input.closest('label').classList.add('one-only');
   const comboRules = () => combo.picks('2027').map((p) => {
-    const unit = COMPASS_UNITS_2027[p.university]?.find((u) => u.unit === p.unit && u.group === p.group);
+    const unit = UNITS_2027[p.university]?.find((u) => u.unit === p.unit && u.group === p.group);
     return COMPASS_RULES_2027.find((r) => r.university === p.university && r.track === unit?.track);
   }).filter(Boolean);
   function showTogether() {
@@ -550,7 +551,7 @@ const outlook = async (university, unit) => {
     const rows = []; const missed = [];
     await Promise.all([...new Set(picks.map((p) => p.university.split(' ')[0]))].map((name) => loadPercentiles(name).then((r) => rows.push(...r), () => missed.push(name))));
     const units = {};
-    for (const p of picks) (units[p.university] ||= []).push(...(COMPASS_UNITS_2027[p.university] || []).filter((u) => u.unit === p.unit && u.group === p.group));
+    for (const p of picks) (units[p.university] ||= []).push(...(UNITS_2027[p.university] || []).filter((u) => u.unit === p.unit && u.group === p.group));
     const found = findPlaces(scores, COMPASS_RULES_2027, units, rows);
     const same = (p) => (x) => x.university === p.university && x.unit === p.unit && x.group === p.group;
     combo.refresh('2027', found.found, scoreText(scores), scores, (p) => {

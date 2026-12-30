@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from '../compass-rules-2027.js';
+import { FINAL_2027, UNITS_2027, quotaFull, quotaShort, withFinal } from '../compass-final-2027.js';
+import { calculateCompass } from '../compass-engine.js';
+
+const U = '원광대학교'; const of = (unit) => UNITS_2027[U].find((u) => u.unit === unit);
+test('원광대 최종 인원: 군별 일반전형 합계가 공고의 총계와 같다', () => {
+  const sum = (g) => UNITS_2027[U].filter((u) => u.group === g).reduce((n, u) => n + u.quota, 0);
+  assert.deepEqual([sum('가'), sum('나'), sum('다')], [62, 215, 115]); assert.ok(UNITS_2027[U].every((u) => u.final && u.quota > 0));
+  assert.equal(new Set(UNITS_2027[U].map((u) => u.group + u.unit)).size, UNITS_2027[U].length);
+});
+test('이월 전 인원은 남고, 다른 대학과 원래 목록은 바뀌지 않는다', () => {
+  assert.deepEqual([of('의예과').quota, of('의예과').planned], [10, 8]); assert.equal(COMPASS_UNITS_2027[U].find((u) => u.unit === '의예과').quota, 8); assert.equal(COMPASS_UNITS_2027[U].length, 17);
+  for (const name of Object.keys(COMPASS_UNITS_2027)) if (!FINAL_2027[name]) assert.deepEqual(UNITS_2027[name], COMPASS_UNITS_2027[name], name);
+});
+test('새로 들어온 학과도 요강의 계산 방식으로 계산된다', () => {
+  const scores = { korean: { standard: 120, percentile: 80 }, math: { standard: 118, percentile: 78, type: 'probability' }, english: { grade: 3 }, history: { grade: 3 }, inquiry: [{ type: 'social', standard: 60, percentile: 82 }, { type: 'science', standard: 58, percentile: 80 }] };
+  for (const u of UNITS_2027[U]) { const rule = COMPASS_RULES_2027.find((r) => r.university === U && r.track === u.track); assert.ok(rule, u.unit); if (u.track === 'general') assert.equal(calculateCompass(scores, rule).status, 'ok', u.unit); }
+});
+test('보여 주는 글: 이월 포함 여부와 기준 시각을 밝힌다', () => {
+  assert.equal(quotaShort(of('간호학과')), '42명(이월 포함)'); assert.equal(quotaShort({ quota: 5 }), '5명'); assert.equal(quotaFull({ quota: 5 }), '올해 5명 모집 (수시 이월 전)'); assert.equal(quotaFull({ quota: null }), '');
+  assert.equal(quotaFull(of('간호학과')), '올해 42명 모집 (수시 이월 포함, 이월 전 30명). 12월 30일 오전 11시 20분 공고 기준이고 바뀔 수 있어요');
+});
+test('학과 이름이 어긋나면 조용히 넘어가지 않는다', () => {
+  const units = { 가상대: [{ unit: '가', group: '가', quota: null, carry: true, track: 'x' }] };
+  assert.throws(() => withFinal(units, { 가상대: { asOf: 'x', units: [['나', '가', 1]] } })); assert.throws(() => withFinal(units, { 가상대: { asOf: 'x', units: [['가', '가', 1, 'x']] } }));
+  assert.deepEqual(withFinal(units, { 가상대: { asOf: 'x', units: [['가', '가', 1]] } }).가상대, [{ unit: '가', group: '가', quota: 1, track: 'x', final: { asOf: 'x', mayChange: false } }]);
+});
