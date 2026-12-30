@@ -1,10 +1,10 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass64';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass64';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass64';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass64';
+import { calculateCompass } from './compass-engine.js?v=compass65';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass65';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass65';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass65';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -245,7 +245,7 @@ export function findPlaces(scores, rules, units, rows) {
       const rule = rules.find((r) => r.university === university && r.track === unit.track);
       if (!done.has(unit.track)) done.set(unit.track, calculateCompass(scores, rule));
       const calculation = done.get(unit.track);
-      const item = { university, unit: unit.unit, group: unit.group, quota: unit.quota, ...(unit.carry ? { carry: true } : {}), region: regionOf(university, unit.unit), track: unit.track };
+      const item = { university, unit: unit.unit, group: unit.group, quota: unit.quota, ...(unit.final ? { final: unit.final } : {}), ...(unit.carry ? { carry: true } : {}), region: regionOf(university, unit.unit), track: unit.track };
       if (calculation.status !== 'ok') { held.push({ ...item, reason: calculation.reasons.join(' ') }); continue; }
       const row = lastYearRow(own, university, unit);
       const compared = compareUnit(scores, rule, calculation, row);
