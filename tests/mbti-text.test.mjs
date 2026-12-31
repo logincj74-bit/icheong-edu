@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TEMPERAMENTS, TOPICS, TYPES, parseBody, seam, sectionsOf, shortTitle, temperamentOf, vocabulary } from '../mbti-text.js';
+import { ACADEMY, columns, lead } from '../mbti-report.js';
 
 test('16유형은 네 기질에 넷씩 들어간다', () => {
   assert.equal(new Set(TYPES).size, 16); for (const t of TEMPERAMENTS) assert.equal(TYPES.filter((x) => temperamentOf(x) === t).length, 4, t);
@@ -34,4 +35,9 @@ test('주제별로 원문의 항목만 고르고 원장 상담 가이드는 내�
 test('원장 화면에서 직접 쓴 형식도 보인다', () => {
   const record = { kind: 'type', content: { body: '본문', overview: [{ title: '개요', body: '가' }], coaching: ['나'], subjects: { 국어: '다' } } };
   assert.deepEqual(sectionsOf(record, TOPICS[0]).map((s) => `${s.title}:${s.body}`), ['내용:본문', '개요:가', '학습코칭:나', '국어:다']); assert.deepEqual(sectionsOf(record, TOPICS[1]).map((s) => s.title), ['국어']);
+});
+test('출력물: 앞말만 굵게, 칸 너비는 전체를 채운다, 학원 연락처', () => {
+  assert.deepEqual(lead('① 가상말: 설명'), ['① ', '가상말:', ' 설명']); assert.deepEqual(lead('1. 제목'), ['1. ', '', '제목']); assert.deepEqual(lead('그냥 문장입니다.'), ['', '', '그냥 문장입니다.']);
+  const w = columns([['가', '나'], ['짧다', '아주 긴 설명이 들어가는 칸입니다 아주 길어요'], ['다']], 100); assert.ok(Math.abs(w[0] + w[1] - 100) < 1e-6 && w[1] > w[0] && w[0] > 10);
+  assert.equal(ACADEMY.address, '전주시 완산구 우전로 334, 2층 (기전여고 사거리)'); assert.equal(ACADEMY.instagram, '@cheongla_edu');
 });

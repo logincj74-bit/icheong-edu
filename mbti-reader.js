@@ -1,6 +1,7 @@
 // MBTI 학습코칭 화면: 내 유형 고르기 → 볼 내용 고르기 → 항목을 접었다 펴며 읽기.
-import { $, node, field, resultBox, empty, unavailable, coachingPdf } from './release-data.js?v=cmp105';
-import { TEMPERAMENTS, TOPICS, TYPES, parseBody, sectionsOf, shortTitle, temperamentOf, vocabulary } from './mbti-text.js?v=cmp105';
+import { reportPages, reportPdf } from './mbti-report.js?v=cmp106';
+import { $, node, field, resultBox, empty, unavailable } from './release-data.js?v=cmp106';
+import { TEMPERAMENTS, TOPICS, TYPES, parseBody, sectionsOf, shortTitle, temperamentOf, vocabulary } from './mbti-text.js?v=cmp106';
 
 const KEY = 'edu-mbti:1:';
 const NAMES = { 'intro-learning': 'MBTI 학습법 소개', 'intro-letter': '학생에게 전하는 편지', 'parent-overview': '한눈에 보기' };
@@ -22,7 +23,7 @@ export function fill(box, body, words) {
 }
 
 export function setupCoaching(db, store = globalThis.localStorage) {
-  const parent = $('coaching'); let user = null; let token = 0; let adminToken = 0; let record = null; let mine = '';
+  const parent = $('coaching'); let user = null; let token = 0; let adminToken = 0; let record = null; let mine = ''; let shown = [];
   parent.append(node('p', '유형은 학습을 돌아보는 참고 자료예요. 능력·성적·진로를 단정하지 않으며, 공식 MBTI 검사를 제공하지 않아요.', 'source-note'));
 
   // 다른 화면(더보기 메뉴)이 주제를 바꿔 열 때 쓰는 값. 화면에는 아래 단추가 보인다.
@@ -32,11 +33,12 @@ export function setupCoaching(db, store = globalThis.localStorage) {
   parent.append(picker, topics, choices);
   const output = resultBox(parent, 'coachingResults');
   const tools = node('div', undefined, 'mbti-tools'); const print = button('인쇄'); const pdf = button('PDF 저장'); const edit = button('원장 · 이 자료 편집'); tools.append(print, pdf, edit);
-  const hint = node('p', '펼친 항목만 인쇄·저장돼요. 전부 필요하면 위에서 [모두 펼치기]를 누르세요.', 'source-note'); parent.append(hint, tools);
+  const hint = node('p', '펼친 항목만 담겨요. 전부 필요하면 위에서 [모두 펼치기]를 누르세요. 이름은 저장하지 않고 출력물에만 적어요.', 'source-note');
+  const nameForm = node('form', undefined, 'mbti-name'); nameForm.onsubmit = (e) => e.preventDefault(); const student = field(nameForm, 'coachingStudent', '출력물에 적을 학생 이름 (비워도 돼요)', 'text'); student.maxLength = 20; student.autocomplete = 'off'; student.placeholder = '예: 홍길동'; parent.append(nameForm, hint, tools);
   const status = resultBox(parent, 'coachingActionStatus');
   const topicOf = () => TOPICS.find((t) => t.id === kind.value) || TOPICS[0];
 
-  function hideActions() { tools.hidden = hint.hidden = true; edit.hidden = true; record = null; adminToken += 1; status.textContent = ''; }
+  function hideActions() { tools.hidden = hint.hidden = nameForm.hidden = true; edit.hidden = true; record = null; adminToken += 1; status.textContent = ''; }
   const remember = () => { if (!user) return; try { store.setItem(KEY + user, mine); } catch { /* 저장소를 못 쓰면 이번 화면에서만 쓴다 */ } };
 
   function drawPicker(open = !mine) {
@@ -61,24 +63,26 @@ export function setupCoaching(db, store = globalThis.localStorage) {
     topics.replaceChildren(...TOPICS.map((t) => { const b = button(t.label); b.dataset.topic = t.id; b.setAttribute('aria-pressed', String(t.id === kind.value)); b.onclick = () => { kind.value = t.id; load(); }; return b; }));
   }
 
-  function printable() {
-    const box = output.querySelector('article').cloneNode(true);
-    box.querySelectorAll('details:not([open]),.mbti-fold,.mbti-count').forEach((x) => x.remove());
-    box.append(node('p', `이청 Edu · MBTI 학습코칭 · ${new Date().toLocaleDateString('ko-KR')}`));
-    return box;
-  }
-  const ready = () => { if (output.querySelector('details[open]')) { status.textContent = ''; return true; } status.textContent = '인쇄하거나 저장할 항목을 하나 이상 펼쳐 주세요.'; return false; };
-  print.onclick = () => {
-    if (!ready()) return;
-    const box = printable(); box.id = 'mbtiPrint'; $('mbtiPrint')?.remove(); document.body.append(box); document.body.classList.add('mbti-printing');
-    addEventListener('afterprint', () => { document.body.classList.remove('mbti-printing'); box.remove(); }, { once: true }); window.print();
-  };
-  pdf.onclick = () => {
-    if (!ready()) return;
+  const chosen = () => [...output.querySelectorAll('details')].flatMap((d, i) => (d.open ? [shown[i]] : []));
+  async function build() {
+    const sections = chosen(); if (!sections.length) { status.textContent = '인쇄하거나 저장할 항목을 하나 이상 펼쳐 주세요.'; return null; }
+    const topic = topicOf(); const now = record; print.disabled = pdf.disabled = true; status.textContent = '문서를 만들고 있어요.';
     try {
-      const url = URL.createObjectURL(coachingPdf(printable())); const a = node('a'); a.href = url; a.download = `이청Edu-MBTI-${record?.slug || '학습코칭'}.pdf`; a.target = '_blank'; a.rel = 'noopener';
-      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 120000); status.textContent = 'PDF를 만들었어요. 아이폰에서는 공유 메뉴에서 파일에 저장할 수 있어요.';
-    } catch { status.textContent = 'PDF를 만들지 못했어요. 인쇄에서 PDF로 저장을 이용해 주세요.'; }
+      const pages = await reportPages({ ...(topic.mine ? { lead: now.slug, heading: topic.id === 'type' ? '학습코칭 리포트' : `${topic.label} 안내` } : { heading: now.title }), student: student.value.replace(/\s+/g, ' ').trim().replace(/\s*학생$/, ''), sections, words: vocabulary(shown), onpage: (n, all) => { status.textContent = `문서를 만들고 있어요. ${n}/${all}쪽`; } });
+      return record === now ? pages : null;
+    } catch { status.textContent = '문서를 만들지 못했어요. 펼친 항목을 줄여 다시 눌러 주세요.'; return null; } finally { print.disabled = pdf.disabled = false; }
+  }
+  const closePrint = () => { document.body.classList.remove('mbti-printing'); $('mbtiPrint')?.remove(); };
+  print.onclick = async () => {
+    const pages = await build(); if (!pages) return;
+    closePrint(); const box = node('div'); box.id = 'mbtiPrint'; const images = pages.map((src, i) => { const img = new Image(); img.alt = `${i + 1}쪽`; img.src = src; box.append(img); return img; });
+    await Promise.all(images.map((img) => img.decode().catch(() => {}))); document.body.append(box); document.body.classList.add('mbti-printing');
+    addEventListener('afterprint', closePrint, { once: true }); status.textContent = `${pages.length}쪽 문서를 만들었어요.`; window.print();
+  };
+  pdf.onclick = async () => {
+    const pages = await build(); if (!pages) return;
+    const url = URL.createObjectURL(reportPdf(pages)); const a = node('a'); a.href = url; a.download = `청라-MBTI-${[record?.slug, student.value.trim()].filter(Boolean).join('-').replace(/[^0-9A-Za-z가-힣-]+/g, '')}.pdf`; a.target = '_blank'; a.rel = 'noopener';
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 120000); status.textContent = `${pages.length}쪽 PDF를 만들었어요. 아이폰에서는 공유 메뉴에서 파일에 저장할 수 있어요.`;
   };
   edit.onclick = () => { if (record) document.dispatchEvent(new CustomEvent('edu:edit-mbti', { detail: { id: record.id } })); };
 
@@ -98,7 +102,7 @@ export function setupCoaching(db, store = globalThis.localStorage) {
       const box = node('div', undefined, 'mbti-body'); fill(box, s.body, words); d.append(box); article.append(d);
     });
     if (next.updated_at) article.append(node('p', `자료 확인: ${next.updated_at.slice(0, 10)}`, 'source-note'));
-    output.replaceChildren(article); record = next; tools.hidden = hint.hidden = false; const check = ++adminToken;
+    output.replaceChildren(article); record = next; tools.hidden = hint.hidden = nameForm.hidden = false; shown = list; const check = ++adminToken;
     db.rpc('edu_admin_context').then((r) => { if (check === adminToken && record === next && r.data?.is_admin === true) edit.hidden = false; }).catch(() => {});
   }
   async function open(row, current) {
@@ -140,7 +144,7 @@ export function setupCoaching(db, store = globalThis.localStorage) {
   return {
     load,
     setUser(next) {
-      token += 1; hideActions(); output.replaceChildren(); choices.replaceChildren();
+      token += 1; student.value = ''; shown = []; hideActions(); output.replaceChildren(); choices.replaceChildren();
       try {
         if (!next && user) store.removeItem(KEY + user);
         const kept = next ? store.getItem(KEY + next.id) : ''; mine = TYPES.includes(kept) ? kept : '';
