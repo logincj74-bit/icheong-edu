@@ -10,6 +10,9 @@ test('원광대 최종 인원: 군별 일반전형 합계가 공고의 총계와
   assert.deepEqual([sum('가'), sum('나'), sum('다')], [62, 215, 115]); assert.ok(UNITS_2027[U].every((u) => u.final && u.quota > 0));
   assert.equal(new Set(UNITS_2027[U].map((u) => u.group + u.unit)).size, UNITS_2027[U].length);
 });
+test('예수대 간호학부는 17명(이월 전 15명)', () => {
+  assert.equal(UNITS_2027.예수대학교.length, 1); assert.equal(quotaFull(UNITS_2027.예수대학교[0]), '올해 17명 모집 (수시 이월 포함, 이월 전 15명). 12월 30일 오후 10시 공고 기준이고 바뀔 수 있어요');
+});
 test('이월 전 인원은 남고, 다른 대학과 원래 목록은 바뀌지 않는다', () => {
   assert.deepEqual([of('의예과').quota, of('의예과').planned], [10, 8]); assert.equal(COMPASS_UNITS_2027[U].find((u) => u.unit === '의예과').quota, 8); assert.equal(COMPASS_UNITS_2027[U].length, 17);
   for (const name of Object.keys(COMPASS_UNITS_2027)) if (!FINAL_2027[name]) assert.deepEqual(UNITS_2027[name], COMPASS_UNITS_2027[name], name);
