@@ -1,6 +1,6 @@
-import { methodLines, minimumLines } from './program-card.js?v=cmp105';
-import { campusLabels, cutFacts, gradeTexts, sortResults } from './result-view.js?v=cmp105';
-import { branchOf, exactUniversity, groupSchools, matchesAlso, matchingUniversities, parseField, splitProgram, splitWords, unitTotal } from './school-search.js?v=cmp105';
+import { methodLines, minimumLines } from './program-card.js?v=cmp106';
+import { campusLabels, cutFacts, gradeTexts, sortResults } from './result-view.js?v=cmp106';
+import { branchOf, exactUniversity, groupSchools, matchesAlso, matchingUniversities, parseField, splitProgram, splitWords, unitTotal } from './school-search.js?v=cmp106';
 export const $=id=>document.getElementById(id);
 export const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 export function safeSource(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}}
@@ -307,7 +307,7 @@ export function setupAdmissions(db,savers){
 
  // 결과는 대학 상세 하나에 한 번만 불러온다(학과 카드·입결 표 공용).
  const resCache=new Map();
- function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp105');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
+ function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp106');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
  // 충원율: 앱이 화면에서 계산(DB에는 넣지 않음). 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원).
  // 대학이 '충원합격 순위·후보 순위'로 발표한 경우 순위를 인원으로 본 근사값(≈).
  const FILL_NOTE='충원율 = 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원), 앱이 계산한 값이에요. ≈ 표시는 대학이 충원을 순위로 발표해 순위를 인원으로 본 근사값이에요.';
@@ -467,7 +467,10 @@ export function setupBriefings(db){
  for(const paragraph of el.textContent.split('\n')){let line='';const lines=[];for(const ch of paragraph){if(line&&ctx.measureText(line+ch).width>W-2*M){lines.push(line);line=ch;}else line+=ch;}lines.push(line);
  for(const l of lines){if(y+step>H-M){finish();page();ctx.font=font;}ctx.fillText(l,M,y+size);y+=step;}}
  y+=bold?16:10;}
- finish();
+ finish();return jpegPdf(pages,W,H);
+ }
+ // JPEG 쪽들을 A4 PDF 하나로 묶는다.
+ export function jpegPdf(pages,W,H){
  const enc=new TextEncoder(),parts=[],offset=[0];let length=0;function add(x){const b=typeof x==='string'?enc.encode(x):x;parts.push(b);length+=b.length;}function obj(id,body){offset[id]=length;add(id+' 0 obj\n');add(body);add('\nendobj\n');}
  add('%PDF-1.4\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>');
  pages.forEach((jpg,i)=>{const p=3+i*3,img=p+1,stream=p+2;obj(p,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 '+img+' 0 R >> >> /Contents '+stream+' 0 R >>');offset[img]=length;add(img+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+W+' /Height '+H+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n');add(jpg);add('\nendstream\nendobj\n');const body='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';obj(stream,'<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream');});
