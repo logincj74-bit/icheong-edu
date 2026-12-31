@@ -98,7 +98,7 @@ export function openPrintOut(make, { memo: withMemo = false } = {}) {
   const run = async (paper) => {
     keep(); const busy = (on) => { for (const b of [go, pdf, wipe]) b.disabled = on; }; busy(true); state.textContent = '문서를 만들고 있어요.';
     try {
-      const [doc, { reportPages, reportPdf }] = await Promise.all([make((t) => { state.textContent = t; }), import('./mbti-report.js?v=cmp113')]);
+      const [doc, { reportPages, reportPdf }] = await Promise.all([make((t) => { state.textContent = t; }), import('./mbti-report.js?v=cmp114')]);
       const said = memo.value.trim(); const opinion = !withMemo ? null : said ? { title: '상담 의견', parts: [{ type: 'text', text: said }] } : paper ? { title: '상담 의견', parts: [{ type: 'blank', height: 46 }] } : null;
       const pages = await reportPages({ lead: doc.lead, heading: doc.heading, student: cleanName(name.value), nameLine: paper && withMemo, sections: [...(opinion ? [opinion] : []), ...doc.sections], closing: doc.closing || CONSULT_CLOSING, onpage: (n, all) => { state.textContent = `문서를 만들고 있어요. ${n}/${all}쪽`; } });
       if (!dialog.isConnected) return;
