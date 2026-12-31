@@ -133,6 +133,11 @@ const sdk=require('./release-fixture-sdk.cjs');
   // 전형명 is shown as a highlighted label + value so it stands out from the other lines.
   assert.equal(await page.locator('#admissionResults .program-name .program-name-label').first().textContent(),'수시');
   assert.deepEqual(await page.locator('#admissionResults article').first().locator('.fact-label').allTextContents(),['모집인원: ','전형방법: ','수능최저: ']);
+  // 정시는 수능최저가 비었거나 없으면 줄이 없고, 조건을 실제로 거는 전형만 보인다.
+  const minimumShown=async(value)=>{await page.evaluate(v=>{window.fixtureRow={round:'jeongsi',csat_minimum:v};},value);await icon.click();await page.waitForFunction(()=>document.querySelector('#admissionResults .program-name-label')?.textContent==='정시');return page.locator('#admissionResults article').first().locator('.fact-label').allTextContents();};
+  assert.deepEqual(await minimumShown(null),['모집인원: ','전형방법: ']);await page.evaluate(()=>document.querySelector('#admissionResults').replaceChildren());
+  assert.deepEqual(await minimumShown('가상 3개 영역 등급 합 9 이내'),['모집인원: ','전형방법: ','수능최저: ']);
+  await page.evaluate(()=>{delete window.fixtureRow;document.querySelector('#admissionResults').replaceChildren();});await icon.click();await page.waitForFunction(()=>document.querySelector('#admissionResults .program-name-label')?.textContent==='수시');
   
   const firstCard=page.locator('#admissionResults article').first();
   assert(await firstCard.locator('.admission-result-lead').isVisible());

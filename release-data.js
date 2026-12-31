@@ -1,6 +1,6 @@
-import { methodLines, minimumLines } from './program-card.js?v=cmp107';
-import { campusLabels, cutFacts, gradeTexts, sortResults } from './result-view.js?v=cmp107';
-import { branchOf, exactUniversity, groupSchools, matchesAlso, matchingUniversities, parseField, splitProgram, splitWords, unitTotal } from './school-search.js?v=cmp107';
+import { methodLines, minimumLines, showsMinimum } from './program-card.js?v=cmp108';
+import { campusLabels, cutFacts, gradeTexts, sortResults } from './result-view.js?v=cmp108';
+import { branchOf, exactUniversity, groupSchools, matchesAlso, matchingUniversities, parseField, splitProgram, splitWords, unitTotal } from './school-search.js?v=cmp108';
 export const $=id=>document.getElementById(id);
 export const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 export function safeSource(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}}
@@ -157,7 +157,7 @@ export function setupAdmissions(db,savers){
      const lead=node('div',undefined,'admission-result-lead'),fact=(label,text)=>{const p=node('p');p.append(node('span',label+': ','fact-label'),node('span',text,'fact-value'));lead.append(p);};
      const quota=quotaText(row);fact('모집인원',quota==null?'미확인':typeof quota==='number'?quota+'명':String(quota));
      if(row.university_id){const slot=node('p',undefined,'unit-total-line');slot.hidden=true;lead.append(slot);unitTotals(row.university_id,row.admission_year).then(list=>{const t=unitTotal(list,row.university,row.campus,row.unit);if(!t)return;const v=node('span',t.main,'fact-value');v.append(node('small',t.note));slot.append(node('span','학과 전체: ','fact-label'),v);slot.hidden=false;});}
-     fact('전형방법',methodLines(row.method).join('\n'));fact('수능최저',minimumLines(row.csat_minimum).join('\n'));
+     fact('전형방법',methodLines(row.method).join('\n'));if(showsMinimum(row))fact('수능최저',minimumLines(row.csat_minimum).join('\n'));
      article.append(lead);
      // 확인이 덜 됐거나 정정된 자료는 접지 않고 바로 알린다.
      const review=admissionReviewLabels[row.review_status],confirmed=row.verified_on||src.verified_at?.slice(0,10);
@@ -232,7 +232,7 @@ export function setupAdmissions(db,savers){
  const roundLabel={susi:'수시',jeongsi:'정시'},groupLabel={ga:'가군',na:'나군',da:'다군'},typeLabel=Object.fromEntries(programTypes);
  const blank=v=>v===null||v===undefined||v===''?'—':String(v);
  function itemFor(x){const a=node('article',undefined,'compare-item');a.append(node('strong',blank(x.program_name)),node('p',`${blank(x.unit)}${x.campus?' · '+x.campus:''} · ${typeLabel[x.program_type]||blank(x.program_type)}${x.csat_group?' · '+(groupLabel[x.csat_group]||x.csat_group):''}`,'source-note'));
-      const dl=node('dl');for(const[k,l]of [['quota','모집인원'],['csat_minimum','수능최저'],['method','전형방법'],['essay_date','논술'],['interview_date','면접']]){dl.append(node('dt',l),node('dd',blank(k==='quota'?quotaText(x):x[k])));}a.append(dl);
+      const dl=node('dl');for(const[k,l]of [['quota','모집인원'],['csat_minimum','수능최저'],['method','전형방법'],['essay_date','논술'],['interview_date','면접']]){if(k==='csat_minimum'&&!showsMinimum(x))continue;dl.append(node('dt',l),node('dd',blank(k==='quota'?quotaText(x):x[k])));}a.append(dl);
       const src=x.source||{};const meta=[x.source_page?'원문 쪽 '+x.source_page:'',src.announced_on?'발표 '+src.announced_on:'',admissionReviewLabels[x.review_status]||''].filter(Boolean).join(' · ');if(meta)a.append(node('p',meta,'source-note'));source(a,src.source_url,'원문 PDF');return a;}
  let cmpToken=0;
  async function rowsFor(id,all){const filter={admission_year:Number(year.value)||2028,university_id:id};if(!all){if(cRound.value)filter.round=cRound.value;if(cType.value)filter.program_type=cType.value;if(cUnit.value.trim())filter.query=cUnit.value.trim();}return fetchAll(filter);}
@@ -307,7 +307,7 @@ export function setupAdmissions(db,savers){
 
  // 결과는 대학 상세 하나에 한 번만 불러온다(학과 카드·입결 표 공용).
  const resCache=new Map();
- function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp107');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
+ function getResults(uname){if(!resCache.has(uname))resCache.set(uname,(async()=>{const acc=await import('./release-access.js?v=cmp108');const r=await acc.loadResults(db,uname);return {acc,...r};})().catch(()=>({})));return resCache.get(uname);}
  // 충원율: 앱이 화면에서 계산(DB에는 넣지 않음). 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원).
  // 대학이 '충원합격 순위·후보 순위'로 발표한 경우 순위를 인원으로 본 근사값(≈).
  const FILL_NOTE='충원율 = 충원 ÷ 모집인원(정시는 이월 반영 최종 모집인원), 앱이 계산한 값이에요. ≈ 표시는 대학이 충원을 순위로 발표해 순위를 인원으로 본 근사값이에요.';
@@ -355,7 +355,7 @@ export function setupAdmissions(db,savers){
    box.append(node('h3',`이청 Edu 학과 입시 카드 · ${uname} ${unit}`),node('p',`출력일 ${new Date().toLocaleDateString('ko-KR')} · 공식 원문 기준 자료예요. 원문에 없는 값은 추정하지 않아요.`));
    box.append(node('h4',`2028학년도 전형 · ${ps.length}건`));for(const t of totals||[])box.append(node('p',t));
    for(const x of ps){box.append(node('h5',blank(x.program_name)),node('p',`${blank(x.unit)}${x.campus?' · '+x.campus:''} · ${typeLabel[x.program_type]||blank(x.program_type)}${x.csat_group?' · '+(groupLabel[x.csat_group]||x.csat_group):''}`));
-    for(const [k,l] of [['quota','모집인원'],['csat_minimum','수능최저'],['method','전형방법'],['essay_date','논술'],['interview_date','면접']]){const val=k==='quota'?quotaText(x):x[k];if(val!=null&&val!=='')box.append(node('p',`${l}: ${val}`));}
+    for(const [k,l] of [['quota','모집인원'],['csat_minimum','수능최저'],['method','전형방법'],['essay_date','논술'],['interview_date','면접']]){if(k==='csat_minimum'&&!showsMinimum(x))continue;const val=k==='quota'?quotaText(x):x[k];if(val!=null&&val!=='')box.append(node('p',`${l}: ${val}`));}
     const src=x.source||{};const meta=[x.source_page?'원문 쪽 '+x.source_page:'',src.announced_on?'발표 '+src.announced_on:'',/^https:\/\//.test(src.source_url||'')?src.source_url:''].filter(Boolean).join(' · ');if(meta)box.append(node('p',meta));}
    box.append(node('h4','지난 입결 (2025·2026학년도)'));
    if(locked)box.append(node('p','입결은 유료 상담 회원에게 상담 기간에만 공개돼요.'));
