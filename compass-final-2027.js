@@ -1,6 +1,6 @@
 // 2027 정시 최종 모집인원(수시 이월 반영). 대학 공고에 적힌 숫자만 옮긴다. 요강의 이월 전 인원(compass-rules-2027.js)은 그대로 둔다.
 // asOf: 공고에 적힌 기준 시각. mayChange: 공고가 '추후 변동될 수 있음'이라고 밝힌 경우.
-import { COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass65';
+import { COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass66';
 
 export const FINAL_2027 = {
   원광대학교: {
@@ -18,6 +18,11 @@ export const FINAL_2027 = {
       ['건축학과(5년제)', '다', 5], ['그린바이오계열', '다', 13, 'general'], ['스마트농업계열', '다', 25, 'general'], ['푸드테크계열', '다', 26, 'general'], ['치기공학과', '다', 2, 'general'],
       ['사회복지학과', '다', 1, 'general'], ['의료상담학과', '다', 8, 'general'], ['공학1계열', '다', 35, 'general'],
     ],
+  },
+  예수대학교: {
+    asOf: '12월 30일 오후 10시', mayChange: true,
+    source: { title: '2027학년도 신입학 정시(다군) 모집인원 안내(수시 이월인원 포함)', url: 'https://jesus.ac.kr/enter/?menu=190&mode=view&no=702' },
+    units: [['간호학부', '다', 17]],
   },
 };
 
