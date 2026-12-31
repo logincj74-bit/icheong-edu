@@ -20,29 +20,37 @@ export function gradeFromRank(rank, total, cumulative) {
   if (!Number.isInteger(rank) || !Number.isInteger(total) || rank < 1 || total < rank) return null;
   return cumulative.findIndex((c) => rank <= Math.round((total * c) / 100)) + 1 || cumulative.length;
 }
-// ranked: [{ credit, rank, total }] 석차를 아는 과목. credits: 평균에 들어간 전체 학점.
+// 동점자가 있으면 같은 석차를 받은 학생들이 차지한 자리의 첫 등급과 끝 등급을 돌려준다. 등급 경계에 걸리면 한 값으로 단정하지 않는다.
+export function gradesFromRank({ rank, total, ties = 1 }, cumulative) {
+  const n = ties || 1; if (!Number.isInteger(n) || n < 1) return null;
+  const first = gradeFromRank(rank, total, cumulative); const last = gradeFromRank(rank + n - 1, total, cumulative);
+  return first && last ? [first, last] : null;
+}
+// ranked: [{ credit, rank, total, ties }] 석차를 아는 과목. ties: 나를 포함해 같은 석차인 학생 수. credits: 평균에 들어간 전체 학점(비우면 넣은 과목이 전부라고 본다).
 export function schoolGrade({ system, average, ranked = [], credits = null }) {
-  const max = system === 5 ? 5 : 9;
-  if (![5, 9].includes(system) || !(average >= 1 && average <= max)) return { error: `내신은 1에서 ${max} 사이로 적어 주세요.` };
+  const max = system === 5 ? 5 : 9; const given = average >= 1 && average <= max;
+  if (![5, 9].includes(system) || (!given && !(system === 5 && ranked.length && !average))) return { error: `내신은 1에서 ${max} 사이로 적어 주세요.` };
   if (system === 9) return { low: average, high: average, exact: true };
-  const base = { low: round2(between(LOW, average)), high: round2(between(HIGH, average)), exact: false };
-  if (!ranked.length) return base;
-  let known = 0; let sum5 = 0; let sum9 = 0;
-  for (const r of ranked) {
-    const g5 = gradeFromRank(r.rank, r.total, CUM5); const g9 = gradeFromRank(r.rank, r.total, CUM9);
-    if (!g5 || !(r.credit > 0)) return { error: '학점·석차·수강자 수를 다시 확인해 주세요. 석차는 수강자 수보다 클 수 없어요.' };
-    known += r.credit; sum5 += g5 * r.credit; sum9 += g9 * r.credit;
+  if (!ranked.length) return { low: round2(between(LOW, average)), high: round2(between(HIGH, average)), exact: false };
+  let known = 0; const five = [0, 0]; const nine = [0, 0];
+  for (const [i, r] of ranked.entries()) {
+    const g5 = gradesFromRank(r, CUM5); const g9 = gradesFromRank(r, CUM9);
+    if (!g5 || !g9 || !(r.credit > 0)) return { error: `${r.name || `${i + 1}번째 과목`}의 학점·석차·수강자 수를 다시 확인해 주세요. 석차는 수강자 수보다 클 수 없어요.` };
+    known += r.credit; for (const k of [0, 1]) { five[k] += g5[k] * r.credit; nine[k] += g9[k] * r.credit; }
   }
+  const mean = five.map((v) => round2(v / known)); const said = mean[0] === mean[1] ? `${mean[0]}` : `${mean[0]}~${mean[1]}`;
+  const fits = !given || (average >= five[0] / known - 0.06 && average <= five[1] / known + 0.06);
+  const all = () => ({ low: round2(nine[0] / known), high: round2(nine[1] / known), exact: false, ranked: true, all: true, known, credits: known, five: mean });
+  if (!credits) return fits ? all() : { error: `넣은 과목만으로 계산한 5등급제 평균은 ${said}이라 적은 내신 ${average}과 달라요. 아직 안 넣은 과목이 있으면 '전체 학점'을 적어 주세요.` };
   if (!(credits >= known)) return { error: '전체 학점은 석차를 넣은 과목의 학점 합보다 크거나 같아야 해요.' };
   const rest = credits - known;
-  if (rest < 1e-9) {
-    if (Math.abs(sum5 / known - average) > 0.06) return { error: `석차로 계산한 5등급제 평균은 ${round2(sum5 / known)}이에요. 적은 내신과 달라요.` };
-    return { low: round2(sum9 / known), high: round2(sum9 / known), exact: false, ranked: true };
-  }
-  const restAverage = (average * credits - sum5) / rest;
-  if (restAverage < 0.95 || restAverage > 5.05) return { error: '적은 내신과 석차가 서로 맞지 않아요. 내신·학점·석차를 확인해 주세요.' };
-  const g = Math.min(5, Math.max(1, restAverage));
-  return { low: round2((sum9 + between(LOW, g) * rest) / credits), high: round2((sum9 + between(HIGH, g) * rest) / credits), exact: false, ranked: true };
+  if (rest < 1e-9) return fits ? all() : { error: `석차로 계산한 5등급제 평균은 ${said}이에요. 적은 내신과 달라요.` };
+  if (!given) return { error: '석차를 넣지 않은 과목이 있으면 내신 평균 등급도 적어 주세요.' };
+  // 나머지 과목의 5등급제 평균을 거꾸로 구해, 그 과목들만 범위로 남긴다.
+  const left = [(average * credits - five[1]) / rest, (average * credits - five[0]) / rest];
+  if (left[1] < 0.95 || left[0] > 5.05) return { error: '적은 내신과 석차가 서로 맞지 않아요. 내신·학점·석차를 확인해 주세요.' };
+  const [a, b] = left.map((v) => Math.min(5, Math.max(1, v)));
+  return { low: round2((nine[0] + between(LOW, a) * rest) / credits), high: round2((nine[1] + between(HIGH, b) * rest) / credits), exact: false, ranked: true, known, credits };
 }
 
 /* ---------- 수능최저 ---------- */
@@ -362,4 +370,45 @@ export function compareCut(grade, cut) {
   // 범위 안에서 합격선이 놓인 자리만 말한다. 학생이 어디에 있는지는 모르므로 확률이 아니다.
   const at = (cut - grade.low) / (grade.high - grade.low);
   return { side: 'over', at, text: '아직 알 수 없음 · 석차 필요' };
+}
+
+/* ---------- 합격선 판정 ---------- */
+// 이청 자료에서 이름과 기준이 같은 수시 전형 4,292쌍의 2025·2026 합격선 차이는 가운데 값이 0.26등급, 열에 아홉은 0.91등급 안이었다(2026-12-31 확인).
+// 그래서 한 해 합격선과 0.3등급 안쪽이면 '좋음'이나 '부족'으로 단정하지 않는다.
+export const NEAR = 0.3;
+// 종합 점수 순서로 등록자를 세우는 대학은 50% 컷이 70% 컷보다 낮은 성적일 수 있다. 그때는 두 값을 모두 합격선으로 본다.
+export function cutsOf(row) {
+  const cut = gradeCut(row); if (cut == null) return [];
+  const half = row.final_cut_50 == null ? NaN : Number(row.final_cut_50);
+  return half <= 9 && half - cut >= NEAR ? [cut, half] : [cut];
+}
+/** 해마다 합격선을 모은다. 가장 최근 세 해만 쓴다. */
+export function yearsOf(rows) {
+  const by = new Map(); for (const r of rows) { const cuts = cutsOf(r); if (cuts.length) by.set(r.result_year, [...(by.get(r.result_year) || []), ...cuts]); }
+  return [...by].map(([year, cuts]) => ({ year, cuts })).sort((a, b) => b.year - a.year).slice(0, 3);
+}
+const sideOf = (grade, cuts) => {
+  const lo = Math.min(...cuts); const hi = Math.max(...cuts);
+  if (grade.high - grade.low < 0.005) return lo - grade.low >= NEAR - 1e-9 ? 'in' : grade.low - hi >= NEAR - 1e-9 ? 'out' : 'near';
+  return grade.high <= lo ? 'in' : grade.low > hi ? 'out' : 'over';
+};
+/** 판정과 그 까닭. side: in 좋음, near 비슷하거나 해마다 다름, over 석차가 필요함, out 부족. 확률이 아니다. */
+export function judgeCuts(grade, years) {
+  if (!years.length || !grade || grade.error) return null;
+  const [last, before] = years; const side = sideOf(grade, last.cuts); const same = grade.high - grade.low < 0.005;
+  const lo = Math.min(...last.cuts); const hi = Math.max(...last.cuts); const gap = compareCut({ ...grade, exact: true }, lo)?.text;
+  if (side === 'over') return { side, say: '아직 알 수 없음', more: grade.ranked ? '석차를 더 넣어 주세요' : '석차를 넣으면 알 수 있어요' };
+  if (side === 'near') return hi - lo >= NEAR ? { side, say: '합격선이 갈려요', more: `${lo}과 ${hi} 사이` } : { side, say: '합격선과 비슷', more: `${gap} · 단정 못 해요` };
+  const past = before && sideOf(grade, before.cuts);
+  if ((side === 'in' && past === 'out') || (side === 'out' && past === 'in')) return { side: 'near', say: '해마다 달라요', more: `${before.year}년에는 ${past === 'in' ? '좋음' : '부족'}` };
+  const good = side === 'in'; const words = good ? '합격선보다 좋음' : '합격선에 부족';
+  const more = before ? (past === side ? `최근 2년 모두 ${good ? '좋음' : '부족'}` : `${before.year}년과는 비슷`) : '한 해 자료뿐이에요';
+  return { side, say: same && lo === hi ? gap : words, more: same && lo === hi ? (past === 'near' ? `${good ? '좋음' : '부족'} · ${before.year}년은 비슷` : `${words} · ${before ? '2년 모두' : '한 해 자료'}`) : more };
+}
+// 대학이 어떤 과목으로 계산한 등급인지. 학생의 전 과목 평균과 다를 수 있을 때만 알려 준다.
+export function basisNote(row) {
+  const b = String(row?.score_basis || '');
+  if (/국영수사과/.test(b)) return '국영수사과 등급'; if (/주요 ?교과/.test(b)) return '주요 교과 등급'; if (/국어·영어/.test(b)) return '국어·영어 등급';
+  if (/본교|환산|대학 교과전형/.test(b)) return '대학 방식으로 계산한 등급'; if (/진로선택|일반선택/.test(b)) return '진로선택 과목 제외';
+  return '';
 }
