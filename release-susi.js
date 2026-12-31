@@ -1,11 +1,11 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass74';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass74';
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass74';
-import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass74';
-import { pickSchools } from './school-search.js?v=cmp112';
-import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass74';
-import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass74';
+import { basisNote, campusRegion, cutsOf, foldRegionDoctor, gradeCut, isSpecial, judgeCuts, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail, yearsOf } from './susi-consult.js?v=compass75';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass75';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass75';
+import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass75';
+import { pickSchools } from './school-search.js?v=cmp113';
+import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass75';
+import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass75';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -40,9 +40,12 @@ function cutCell(rows, grade, hasOther, program) {
   const td = el('td');
   const usable = rows.map((r) => ({ r, cut: gradeCut(r) })).filter((x) => x.cut != null);
   if (!usable.length) { td.append(el('small', rows.length ? '등급 비공개' : hasOther ? '아래 작년 전형 참고' : '자료 없음')); return td; }
+  const found = judgeCuts(grade, yearsOf(rows));
   usable.forEach(({ r, cut }, i) => {
     td.append(el(i ? 'small' : 'strong', `${year(r)} ${cut}`));
-    if (!i) td.append(el('small', compareCut(grade, cut).text, 'susi-gap'));
+    if (!i) td.append(el('small', `${found.say} (${found.more})`, 'susi-gap'));
+    if (cutsOf(r).length > 1) td.append(el('small', `50% 컷은 ${Number(r.final_cut_50)} (성적 순서와 달라요)`));
+    if (!i && basisNote(r)) td.append(el('small', basisNote(r)));
     if (pastUnit(r, program)) td.append(el('small', `작년 ${r.unit}`));
   });
   return td;
@@ -59,12 +62,11 @@ function cutChart(cards, grade) {
     const units = new Set(c.programs.map((p) => p.unit)); const rows = [];
     for (const { program: p, rows: past } of linkResults(c.programs, c.results).linked) {
       const kind = typeName(p); if (kind === '논술' || /논술/.test(p.program_name)) continue;
-      const byYear = new Map(); for (const r of past) { const cut = gradeCut(r); if (cut != null) byYear.set(r.result_year, [...(byYear.get(r.result_year) || []), cut]); }
-      const years = [...byYear].map(([y, cuts]) => ({ year: y, cuts })).sort((a, b) => b.year - a.year).slice(0, 3);
+      const years = yearsOf(past);
       if (!years.length) { without += 1; continue; }
-      const plain = plainName(p); const sides = new Set(years[0].cuts.map((x) => compareCut(grade, x).side));
+      const plain = plainName(p);
       const minimum = { none: '최저 없음', met: '최저 충족', fail: '최저 부족', check: '최저 원문 확인' }[p.judged.status];
-      rows.push({ name: `${units.size > 1 ? `${shortUnit(p.unit)} ` : ''}${plain}${kind && !plain.includes(kind) ? ` (${kind})` : ''}`, sub: [minimum, regionKind(p) && `${regionKind(p)} 자격`].filter(Boolean).join(' · '), quota: p.quota == null ? null : Number(p.quota), years, side: sides.size === 1 ? [...sides][0] : 'over', gap: grade.exact && years[0].cuts.length === 1 ? compareCut(grade, years[0].cuts[0]).text : '' });
+      rows.push({ name: `${units.size > 1 ? `${shortUnit(p.unit)} ` : ''}${plain}${kind && !plain.includes(kind) ? ` (${kind})` : ''}`, sub: [minimum, regionKind(p) && `${regionKind(p)} 자격`].filter(Boolean).join(' · '), quota: p.quota == null ? null : Number(p.quota), years, ...judgeCuts(grade, years) });
     }
     if (rows.length) groups.push({ name: c.name, note: `${c.region}${units.size === 1 ? ` · ${[...units][0]}` : ''}`, rows: rows.sort((a, b) => Math.max(...b.years[0].cuts) - Math.max(...a.years[0].cuts)) });
   }
@@ -74,12 +76,12 @@ function cutChart(cards, grade) {
     const box = el('section', null, 'susi-chart'); box.append(el('h4', '내신과 작년 합격선'));
     box.append(el('small', `전형이 ${total}개라 그래프로 그리기에는 많아요. 대학을 몇 곳만 고르거나 학과를 함께 적어 주세요.`)); return box; }
   const axis = gradeAxis(groups, grade); const label = `전형 ${total}개의 작년 합격선과 학생 내신 비교. 같은 숫자가 아래 대학별 표에 있어요.`;
-  return chartBox('내신과 작년 합격선', { groups, label, perPage: 11, draw: (g, w) => drawCuts(g, grade, w, axis), note: `학생 내신이 초록에 있으면 작년 합격선보다 좋고, 붉은색에 있으면 부족해요.${grade.exact ? '' : ' 두 색에 걸치면 아직 알 수 없으니 석차를 넣어 주세요.'} 합격선은 작년 등록자 100명 가운데 70등쯤의 내신(70% 컷)이고, 올해 합격을 보장하지 않아요.${without ? ` 비교할 작년 합격선이 없는 전형 ${without}개는 아래 표에만 있어요.` : ''}` });
+  return chartBox('내신과 작년 합격선', { groups, label, perPage: 11, draw: (g, w) => drawCuts(g, grade, w, axis), note: `학생 내신이 초록에 있으면 작년 합격선보다 좋고, 붉은색에 있으면 부족해요.${grade.high - grade.low < 0.005 ? ' 노란색은 해마다 바뀌는 폭 안이라 단정할 수 없어요.' : ' 두 색에 걸치면 아직 알 수 없으니 석차를 넣어 주세요.'} 합격선은 작년 등록자 100명 가운데 70등쯤의 내신(70% 컷)이고, 올해 합격을 보장하지 않아요.${without ? ` 비교할 작년 합격선이 없는 전형 ${without}개는 아래 표에만 있어요.` : ''}` });
 }
 
 // 결과 맨 위 요약. 이름이 이어진 작년 합격선이 있는 전형만, 최저를 못 맞추면 뺀다.
-function overview(cards, grade) {
-  const groups = { in: [], over: [], out: [] };
+function overview(cards, grade, rankButton) {
+  const groups = { in: [], near: [], over: [], out: [] };
   const latest = Math.max(...cards.flatMap((c) => (c.results || []).filter((r) => gradeCut(r) != null).map((r) => r.result_year)));
   for (const { name, programs, results } of cards) {
     if (!results) continue;
@@ -89,33 +91,33 @@ function overview(cards, grade) {
     for (const r of renamedResults(linked, others)) {
       if (typeName(r) === '논술' || /논술/.test(r.program_name)) continue;
       const cut = gradeCut(r);
-      groups[compareCut(grade, cut).side].push({ cut, related: programs.every((p) => p.same === false), text: `${label(r)}${cut} [작년 이름: ${r.program_name}]${r.result_year < latest ? ` (${r.result_year}년)` : ''}` });
+      groups[judgeCuts(grade, yearsOf([r])).side].push({ cut, related: programs.every((p) => p.same === false), text: `${label(r)}${cut} [작년 이름: ${r.program_name}]${r.result_year < latest ? ` (${r.result_year}년)` : ''}` });
     }
     for (const { program: p, rows } of linked) {
       const newest = rows.find((r) => gradeCut(r) != null);
       for (const row of newest ? rows.filter((r) => r.result_year === newest.result_year && gradeCut(r) != null) : []) {
       const cut = gradeCut(row);
-      const found = compareCut(grade, cut);
+      const found = judgeCuts(grade, [{ year: row.result_year, cuts: cutsOf(row) }, ...yearsOf(rows.filter((r) => r.result_year < row.result_year))]);
       if (!found || p.judged.status === 'fail') continue;
       const kind = typeName(p);
       // 논술은 내신이 아니라 논술 시험으로 정해지므로 내신 합격선과 견주지 않는다.
       if (kind === '논술' || /논술/.test(p.program_name)) continue;
       const plain = plainName(p);
-      groups[found.side].push({ cut, related: p.same === false, text: `${label(p)}${plain}${kind && !plain.includes(kind) ? ` (${kind})` : ''} ${cut}${pastUnit(row, p) ? ` [작년 ${row.unit}]` : ''}${p.same === false ? ' · 관련 학과' : ''}${row.result_year < latest ? ` (${row.result_year}년)` : ''}${p.judged.status === 'check' ? ' · 최저 원문 확인' : ''}` });
+      groups[found.side].push({ cut, related: p.same === false, text: `${label(p)}${plain}${kind && !plain.includes(kind) ? ` (${kind})` : ''} ${cut}${found.side === 'near' ? ` · ${found.say}` : ''}${pastUnit(row, p) ? ` [작년 ${row.unit}]` : ''}${p.same === false ? ' · 관련 학과' : ''}${row.result_year < latest ? ` (${row.result_year}년)` : ''}${p.judged.status === 'check' ? ' · 최저 원문 확인' : ''}` });
       }
     }
   }
-  if (!groups.in.length && !groups.over.length && !groups.out.length) return null;
+  if (!Object.values(groups).some((g) => g.length)) return null;
   const box = el('section', null, 'susi-overview');
   box.append(el('h4', '한눈에 보기'));
-  for (const [side, title] of [['in', '작년 합격선보다 좋아요'], ['over', '아직 알 수 없어요 (석차를 넣어 확인)'], ['out', '작년 합격선에 부족해요']]) {
+  for (const [side, title] of [['in', '작년 합격선보다 좋아요'], ['near', '작년 합격선과 비슷하거나 해마다 달라요'], ['over', '아직 알 수 없어요'], ['out', '작년 합격선에 부족해요']]) {
     const list = groups[side].sort((a, b) => a.related - b.related || b.cut - a.cut);
     if (!list.length) continue;
     const row = el('div', null, `susi-over-${side}`);
     row.append(el('strong', `${title} ${list.length}개`));
     const ul = el('ul'); for (const x of list.slice(0, 15)) ul.append(el('li', x.text));
     if (list.length > 15) ul.append(el('li', `그 밖의 ${list.length - 15}개는 아래 대학별 표에 있어요`));
-    row.append(ul); box.append(row);
+    row.append(ul); if (side === 'over') row.append(rankButton()); box.append(row);
   }
   box.append(el('small', '숫자는 가장 최근 합격선(70% 컷)이에요. [작년 이름]은 2028 전형과 이름이 달라 같은 전형인지 표에서 확인해야 해요. 지역인재는 자격이 되는 학생만 지원할 수 있어요. 수능최저가 부족하거나 작년 자료가 없는 전형, 논술 시험으로 정해지는 논술전형은 빠져 있어요. 합격 확률이 아니에요.'));
   return box;
@@ -155,7 +157,7 @@ function universityCard(name, region, programs, results, grade, withSpecial) {
   if (other.length) {
     card.append(el('p', '이름이나 세부 전공이 다르거나 교과·종합을 구분할 수 없는 작년 전형', 'susi-other-title'));
     const list = el('ul', null, 'susi-other');
-    for (const { r, cut } of other) list.append(el('li', `${year(r)} ${r.program_name}${named(r)}${r.campus ? ` (${r.campus})` : ''}: ${cut} → ${compareCut(grade, cut).text}`));
+    for (const { r, cut } of other) list.append(el('li', `${year(r)} ${r.program_name}${named(r)}${r.campus ? ` (${r.campus})` : ''}: ${cut} → ${judgeCuts(grade, yearsOf([r])).say}`));
     card.append(list);
   }
   if (loose.length) {
@@ -212,24 +214,46 @@ export function buildSusiView(db, user) {
   };
   const grades = Array.from({ length: 9 }, (_, i) => [String(i + 1), `${i + 1}등급`]);
   const system = field('내신 등급제', select([['5', '5등급제 (현재 고1·고2)'], ['9', '9등급제 (고3·졸업생)']], '5'));
-  const average = field('내신 평균 등급', number('예: 1.3', 1, 9)); average.required = true;
+  const average = field('내신 평균 등급', number('예: 1.3', 1, 9)); 
   const unit = field('희망 학과 (대학 이름을 함께 적으면 그 대학만)', el('input')); unit.type = 'search'; unit.placeholder = '예: 간호학과, 서울대 연세대 경영'; unit.required = true;
 
-  const rank = el('details', null, 'susi-rank');
-  rank.append(el('summary', '석차를 아는 과목 넣기 (선택)'), el('p', '석차와 수강자 수를 넣으면 5등급제 내신의 범위가 좁아져요. 동점자는 고려하지 않아요.', 'source-note'));
-  const credits = field('내신 평균에 들어간 전체 학점', number('예: 80', 1), rank);
-  const rows = el('div');
+  // 석차를 넣는 곳. 접어 두지 않고, 넣는 대로 9등급제로 몇 등급인지 바로 보여 준다.
+  const rank = el('section', null, 'susi-rank');
+  rank.append(el('h4', '과목별 석차 넣기'), el('p', '작년 합격선은 9등급제라서 석차가 있어야 정확히 견줄 수 있어요. 학생부나 성적표에 있는 학점, 석차, 수강자 수를 옮겨 적어 주세요. 같은 석차가 여럿이면 나를 포함한 인원을 동점자 칸에 적어요.', 'source-note'));
+  const rows = el('div', null, 'susi-rank-rows');
+  const START = 3; const MOST = 80;
   const addRow = () => {
+    if (rows.children.length >= MOST) return;
     const row = el('div', null, 'susi-rank-row');
-    for (const [label, hint] of [['학점', '4'], ['석차', '8'], ['수강자 수', '200']]) { const i = field(label, number(hint, 1), row); i.dataset.rank = label; }
+    const name = field('과목', el('input'), row); name.placeholder = `과목 ${rows.children.length + 1}`; name.maxLength = 20; name.dataset.rank = 'name';
+    for (const [key, label, hint] of [['credit', '학점', '4'], ['rank', '석차', '8'], ['ties', '동점자', '1'], ['total', '수강자', '200']]) { const i = field(label, number(hint, 1), row); i.dataset.rank = key; }
     rows.append(row);
   };
-  addRow();
+  for (let i = 0; i < START; i++) addRow();
   const add = el('button', '과목 추가', 'ghost'); add.type = 'button'; add.addEventListener('click', addRow);
-  rank.append(rows, add);
+  const credits = field('전체 학점 (석차를 안 넣은 과목이 있을 때만)', number('예: 80', 1), rank);
+  const live = el('p', null, 'susi-rank-live'); live.setAttribute('aria-live', 'polite');
+  const again = el('button', '이 석차로 다시 계산'); again.type = 'submit';
+  const tools = el('div', null, 'susi-rank-tools'); tools.append(add, again);
+  rank.append(rows, credits.closest('label'), live, tools);
+  const cells = (row) => Object.fromEntries([...row.querySelectorAll('input')].map((i) => [i.dataset.rank, i.value.trim()]));
+  const rankedRows = () => (system.value !== '5' ? [] : [...rows.children].map(cells).filter((r) => r.credit || r.rank || r.total)
+    .map((r) => ({ name: r.name, credit: Number(r.credit), rank: Number(r.rank), total: Number(r.total), ties: r.ties ? Number(r.ties) : 1 })));
+  const currentGrade = () => schoolGrade({ system: Number(system.value), average: Number(average.value), ranked: rankedRows(), credits: Number(credits.value) });
+  const span = (g) => (g.high - g.low < 0.005 ? `${g.low}등급` : `${g.low}~${g.high} 사이`);
+  const showLive = () => {
+    const list = rankedRows(); const whole = list.filter((r) => r.credit && r.rank && r.total);
+    if (!whole.length) { live.textContent = ''; return; }
+    if (whole.length < list.length) { live.textContent = `과목 ${whole.length}개를 넣었어요. 학점·석차·수강자를 모두 적은 과목만 계산해요.`; live.dataset.state = 'wait'; return; }
+    const g = currentGrade(); live.dataset.state = g.error ? 'warn' : 'ok';
+    live.textContent = g.error || `과목 ${list.length}개, ${g.known}학점${g.credits > g.known ? ` / 전체 ${g.credits}학점` : ''} → 9등급제로 ${span(g)}${average.value ? '' : ` (5등급제 평균 ${g.five[0] === g.five[1] ? g.five[0] : g.five.join('~')})`}`;
+  };
+  rows.addEventListener('input', () => { if ([...rows.lastElementChild.querySelectorAll('input')].some((i) => i.value)) addRow(); });
+  // 결과에서 누르면 석차 칸으로 데려간다. 출력물에는 나오지 않는다.
+  const rankButton = () => { const b = el('button', '석차 넣으러 가기', 'susi-rank-go'); b.type = 'button'; b.addEventListener('click', () => { rank.scrollIntoView({ block: 'start', behavior: 'smooth' }); [...rows.querySelectorAll('input')].find((i) => !i.value && i.dataset.rank === 'credit')?.focus({ preventScroll: true }); }); return b; };
   form.append(rank);
-  const syncRank = () => { rank.hidden = system.value !== '5'; average.max = system.value; };
-  system.addEventListener('change', syncRank); syncRank();
+  const syncRank = () => { rank.hidden = system.value !== '5'; average.max = system.value; average.required = rank.hidden; showLive(); };
+  system.addEventListener('change', syncRank); syncRank(); form.addEventListener('input', showLive);
 
   const exam = {};
   const mockBox = el('fieldset', null, 'susi-mock');
@@ -254,16 +278,15 @@ export function buildSusiView(db, user) {
   const result = el('div', null, 'compass-result');
   result.setAttribute('role', 'status');
   body.append(form, result);
-  const setRows = (count) => { rows.replaceChildren(); for (let i = 0; i < Math.min(Math.max(count, 1), 30); i++) addRow(); };
+  const setRows = (count) => { rows.replaceChildren(); for (let i = 0; i < Math.min(Math.max(count, START), MOST); i++) addRow(); };
   const blank = readFields(form);
   const kept = keepInputs({ user, name: 'susi', box: form, read: () => ({ rows: rows.children.length, values: readFields(form) }),
     write: (old) => {
       setRows(old.rows);
-      if (!writeFields(form, old.values)) setRows(1);
-      rank.open = [...rank.querySelectorAll('input')].some((i) => i.value);
+      if (!writeFields(form, old.values)) setRows(START);
       syncRank();
     },
-    reset: () => { run += 1; submit.disabled = false; setRows(1); writeFields(form, blank); syncRank(); result.replaceChildren(); } });
+    reset: () => { run += 1; submit.disabled = false; setRows(START); writeFields(form, blank); syncRank(); result.replaceChildren(); } });
   form.append(kept.clear);
 
   const cache = new Map();
@@ -294,11 +317,7 @@ export function buildSusiView(db, user) {
     event.preventDefault();
     const mine = ++run;
     const say = (text) => result.replaceChildren(el('p', text, 'empty-state'));
-    const ranked = system.value === '5' ? [...rows.children].map((row) => {
-      const [credit, place, total] = [...row.querySelectorAll('input')].map((i) => i.value.trim());
-      return { credit, place, total };
-    }).filter((r) => r.credit || r.place || r.total).map((r) => ({ credit: Number(r.credit), rank: Number(r.place), total: Number(r.total) })) : [];
-    const grade = schoolGrade({ system: Number(system.value), average: Number(average.value), ranked, credits: Number(credits.value) });
+    const ranked = rankedRows(); const grade = currentGrade();
     if (grade.error) { say(grade.error); return; }
     let chosen = [...regionBox.querySelectorAll('input:checked')].map((i) => i.value);
     const wanted = unit.value.trim();
@@ -338,8 +357,12 @@ export function buildSusiView(db, user) {
       result.replaceChildren(title, intro);
       const first = el('p'); intro.append(first); first.append(scope, document.createTextNode(` / 모의고사 국${mock.korean} 수${mock.math} 영${mock.english} 사${mock.social} 과${mock.science}${mock.history ? ` 한국사${mock.history}` : ''}`));
       if (grade.exact) intro.append(el('p', `내신 ${average.value} (9등급제). 작년 합격선과 같은 등급제로 비교했어요. 2028학년도에는 졸업생이므로 졸업연도 제한과 내신 환산 방법을 모집요강에서 확인하세요.`));
-      else intro.append(el('p', `내신 ${average.value} (5등급제) → 9등급제로는 ${grade.low === grade.high ? grade.low : `${grade.low} ~ ${grade.high}`} ${grade.low === grade.high ? '' : '사이'}`, 'compass-total'),
-        el('p', '작년 합격선은 모두 9등급제예요. 5등급제 내신은 정확한 한 값으로 바꿀 수 없어서 가능한 범위로만 비교해요. 석차를 넣으면 범위가 좁아져요.', 'compass-warn'));
+      else {
+        const mean = average.value || (grade.five[0] === grade.five[1] ? grade.five[0] : grade.five.join('~'));
+        intro.append(el('p', `내신 ${mean} (5등급제) → 9등급제로는 ${span(grade)}`, 'compass-total'));
+        const from = ranked.length ? `석차를 넣은 과목 ${ranked.length}개, ${grade.known}학점${grade.all ? '으로 모두 계산했어요.' : ` / 전체 ${grade.credits}학점. 나머지 과목은 가능한 범위로 잡았어요.`}` : '작년 합격선은 모두 9등급제예요. 5등급제 내신은 정확한 한 값으로 바꿀 수 없어서 가능한 범위로만 비교해요. 석차를 넣으면 범위가 좁아져요.';
+        intro.append(el('p', from, grade.all ? 'source-note' : 'compass-warn')); if (!grade.all) intro.append(rankButton());
+      }
       if (!names.length) { result.append(el('p', all.length ? '조건에 맞는 전형이 없어요. 아래 선택 칸을 바꿔 보세요.' : `${schools.length ? '이 대학' : '이 지역'}에서 그 학과의 수시 전형을 찾지 못했어요. 학과 이름을 짧게 적어 보세요. (예: 간호)`, 'empty-state')); return; }
       // 볼 대학을 고르면 표와 비교, 출력, PDF가 모두 그 대학만 보여 준다.
       const { box: picker, picked, on } = buildPicker(names, () => draw());
@@ -355,7 +378,7 @@ export function buildSusiView(db, user) {
         const show = (box, list) => {
           const chart = list.length <= 8 ? cutChart(list, grade) : null; if (chart) box.append(chart);
         if (list.length > 1 && list.length <= 8) box.append(compareTable(list));
-          const top = overview(list, grade);
+          const top = overview(list, grade, rankButton);
           if (top) box.append(top);
           for (const c of list) box.append(universityCard(c.name, c.region, c.programs, c.results, grade, special.checked));
         };

@@ -29,5 +29,13 @@ await page.locator('.susi-actions button').click();await page.locator('.print-no
 await page.locator('.print-note [role=status]',{hasText:'PDF를 만들었어요'}).waitFor({timeout:20000});await page.locator('.print-note').getByRole('button',{name:'닫기'}).click();
 const printed=await require('./print-pages.cjs')(page,page.locator('.susi-actions button'),{memo:'면접 준비를 시작하세요.',shot:'susi'});assert.match(printed,/서울대학교/);assert.match(printed,/고려대학교/);assert.doesNotMatch(printed,/연세/);
 await pick.getByRole('button',{name:'전체'}).click();assert.equal((await cards()).length,3);
+// 석차 칸은 접혀 있지 않고, 결과에서 바로 갈 수 있으며, 넣으면 판정이 한 값으로 바뀐다.
+const box=page.locator('.susi-rank');assert.equal(await box.isVisible(),true);assert.equal(await page.locator('.susi-overview .susi-rank-go').count(),1);await page.locator('.susi-overview .susi-rank-go').click();await page.waitForFunction(()=>document.activeElement?.dataset.rank==='credit');
+assert.doesNotMatch(printed,/석차 넣으러 가기/);const put=async(n,v)=>{const row=box.locator('.susi-rank-row').nth(n);for(const [k,x] of Object.entries(v))await row.locator(`[data-rank=${k}]`).fill(String(x));};
+await put(0,{name:'국어',credit:4,rank:5,total:200});assert.match(await box.locator('.susi-rank-live').innerText(),/전체 학점/);await put(1,{name:'수학',credit:4,rank:10});assert.match(await box.locator('.susi-rank-live').innerText(),/모두 적은/);
+await L('내신 평균 등급').fill('');await put(1,{total:200});await put(2,{name:'영어',credit:2,rank:40,total:200});assert.equal(await box.locator('.susi-rank-row').count(),4);
+assert.match(await box.locator('.susi-rank-live').innerText(),/과목 3개, 10학점 → 9등급제로 1\.8등급/);await box.getByRole('button',{name:'이 석차로 다시 계산'}).click();await page.waitForFunction(()=>/9등급제로는 1\.8등급/.test(document.querySelector('.susi-intro')?.innerText||''));
+assert.equal(await page.locator('.susi-rank-go').count(),0);assert.doesNotMatch(await page.locator('.susi-view').innerText(),/아직 알 수 없/);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+if(process.env.PRINT_SHOTS){await box.screenshot({path:process.env.PRINT_SHOTS+'/rank.png'});await page.locator('.susi-chart').screenshot({path:process.env.PRINT_SHOTS+'/exact.png'});await page.locator('.susi-overview').screenshot({path:process.env.PRINT_SHOTS+'/over.png'});}
 assert.deepEqual(errors,[]);console.log('susi school picker passed');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});

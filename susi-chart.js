@@ -1,7 +1,9 @@
 // 수시 상담 그래프: 전형마다 대학이 발표한 작년 합격선과 학생 내신을 한 막대에 놓는다.
 // 그림을 선·점·글자 목록(ops)으로 만들어 화면·출력은 SVG로, PDF는 캔버스로 똑같이 그린다. 새 숫자를 만들지 않고 합격 확률도 그리지 않는다.
+import { NEAR } from './susi-consult.js?v=compass75';
+
 const INK = '#17302e'; const SOFT = '#52606b'; const NAVY = '#142b3b'; const GREEN = '#2d6b5d'; const GRID = '#e1e7e6'; const RULE = '#b9c6c4';
-const GOOD = '#cfe6dc'; const BAD = '#f3d9d0'; const SOSO = '#f3ead2'; const GOOD_EDGE = '#3f8f77'; const BAD_EDGE = '#c4664a';
+const GOOD = '#cfe6dc'; const BAD = '#f3d9d0'; const SOSO = '#f3ead2'; const GOOD_EDGE = '#3f8f77'; const BAD_EDGE = '#c4664a'; const SOSO_EDGE = '#c99a2e';
 // 글자 너비 어림: 한글은 크기의 0.92배, 나머지는 0.56배
 const wide = (t, size) => [...String(t)].reduce((n, c) => n + (/[ㄱ-힣]/.test(c) ? 0.92 : 0.56), 0) * size;
 export const cutText = (t, size, room) => { let s = String(t); if (wide(s, size) <= room) return s; while (s.length > 1 && wide(`${s}…`, size) > room) s = s.slice(0, -1); return `${s.trim()}…`; };
@@ -24,11 +26,6 @@ export function chunkGroups(groups, limit) {
 }
 
 // 줄마다 막대 하나: 굵은 세로선이 작년 합격선, 초록은 그보다 좋은 성적, 붉은색은 부족한 성적이다. 그 위에 학생 내신을 올려 어느 쪽인지 바로 보인다.
-export function verdict(row, grade) {
-  if (row.side === 'over') return grade.exact ? ['확인 필요', '합격선이 여러 개예요'] : ['아직 알 수 없음', '석차를 넣으면 알 수 있어요'];
-  const good = row.side === 'in'; const words = good ? '합격선보다 좋음' : '합격선에 부족';
-  return row.gap ? [row.gap, row.gap === '합격선과 같음' ? '' : words] : [words, good ? '가장 낮게 잡아도 좋아요' : '가장 높게 잡아도 부족해요'];
-}
 export function drawCuts(groups, grade, width, axis = gradeAxis(groups, grade)) {
   const ops = []; const big = width >= 560; const put = (t, o) => ops.push({ t, ...o });
   const text = (x, y, s, size, o = {}) => put('text', { x, y, text: s, size, weight: 400, color: INK, align: 'left', ...o });
@@ -39,7 +36,7 @@ export function drawCuts(groups, grade, width, axis = gradeAxis(groups, grade)) 
   const near = (x, y, s, size, o) => { const half = wide(s, size) / 2; text(Math.max(left + half - 6, Math.min(right - half + 6, x)), y, s, size, { ...o, align: 'middle' }); };
   let lx = 0; let ly = 13; const key = (draw, label) => { const w = 18 + wide(label, 11.5) + 16; if (lx && lx + w > width) { lx = 0; ly += 19; } draw(lx + 6, ly - 4); text(lx + 17, ly, label, 11.5, { color: SOFT }); lx += w; };
   const box = (color) => (x, y) => put('rect', { x: x - 6, y: y - 6, w: 13, h: 12, r: 2, color });
-  key((x, y) => put('rect', { x: x - 1.5, y: y - 7, w: 3, h: 14, color: INK }), '작년 합격선'); key(box(GOOD), '합격선보다 좋은 성적'); key(box(BAD), '합격선에 부족한 성적');
+  key((x, y) => put('rect', { x: x - 1.5, y: y - 7, w: 3, h: 14, color: INK }), '작년 합격선'); key(box(GOOD), '합격선보다 좋은 성적'); if (same) key(box(SOSO), `비슷 (${NEAR}등급 이내)`); key(box(BAD), '합격선에 부족한 성적');
   key((x, y) => (same ? put('dot', { x, y, r: 5, color: NAVY }) : put('rect', { x: x - 6, y: y - 3, w: 13, h: 6, r: 3, color: NAVY })), '학생 내신');
   let y = ly + 26;
   for (let g = axis.from; g <= axis.to; g += 1) text(at(g), y, `${g}등급`, 11, { color: SOFT, align: g === axis.from ? 'left' : g === axis.to ? 'right' : 'middle' });
@@ -49,16 +46,17 @@ export function drawCuts(groups, grade, width, axis = gradeAxis(groups, grade)) 
     put('rect', { x: 0, y, w: width, h: 1, color: RULE });
     for (const r of g.rows) {
       const last = r.years[0]; const lo = Math.min(...last.cuts); const hi = Math.max(...last.cuts); const value = lo === hi ? `${lo}` : `${lo}~${hi}`;
-      const [say, more] = verdict(r, grade); const tone = { in: GOOD_EDGE, out: BAD_EDGE }[r.side] || '#9aa5a9'; const sub = [r.quota == null ? '모집 인원 원문 확인' : `${r.quota}명 모집`, r.sub].filter(Boolean).join(' · ');
+      const { say, more } = r; const tone = { in: GOOD_EDGE, near: SOSO_EDGE, out: BAD_EDGE }[r.side] || '#9aa5a9'; const sub = [r.quota == null ? '모집 인원 원문 확인' : `${r.quota}명 모집`, r.sub].filter(Boolean).join(' · ');
       const ty = big ? y + 25 : y + 61; const th = 14; const cy = ty + th / 2; const cx = right + 16;
       if (big) {
         text(0, cy - 3, cutText(r.name, 13, left - 20), 13, { weight: 600 }); text(0, cy + 13, cutText(sub, 10.5, left - 20), 10.5, { color: SOFT });
         put('rect', { x: cx, y: cy - 13, w: 10, h: 10, r: 2, color: tone }); text(cx + 15, cy - 3, say, 13, { weight: 700 }); text(cx, cy + 13, more, 10.5, { color: SOFT });
       } else {
-        const w = wide(say, 13); put('rect', { x: width - w - 15, y: y + 10, w: 10, h: 10, r: 2, color: tone }); text(width, y + 20, say, 13, { weight: 700, align: 'right' }); text(0, y + 20, cutText(r.name, 13, width - w - 26), 13, { weight: 600 });
+        const w = wide(say, 13); put('rect', { x: width - w - 20, y: y + 10, w: 10, h: 10, r: 2, color: tone }); text(width, y + 20, say, 13, { weight: 700, align: 'right' }); text(0, y + 20, cutText(r.name, 13, width - w - 31), 13, { weight: 600 });
         text(0, y + 36, cutText(sub, 11, width), 11, { color: SOFT });
       }
       put('rect', { x: left, y: ty, w: right - left, h: th, color: '#e3e7e8' }); put('rect', { x: left, y: ty, w: at(lo) - left, h: th, color: GOOD }); put('rect', { x: at(hi), y: ty, w: right - at(hi), h: th, color: BAD });
+      if (same) { const a = Math.max(left, at(lo - NEAR)); const b = Math.min(right, at(hi + NEAR)); put('rect', { x: a, y: ty, w: b - a, h: th, color: SOSO }); }
       for (let t = axis.from + 1; t < axis.to; t += 1) put('rect', { x: at(t) - 0.5, y: ty, w: 1, h: th, color: '#ffffff' });
       if (same) put('dot', { x: at(grade.low), y: cy, r: 6, color: NAVY, label: mine }); else put('rect', { x: at(grade.low), y: cy - 3, w: at(grade.high) - at(grade.low), h: 6, r: 3, color: NAVY });
       for (const c of new Set(last.cuts)) put('rect', { x: at(c) - 1.5, y: ty - 5, w: 3, h: th + 10, color: INK });

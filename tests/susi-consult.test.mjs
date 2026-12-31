@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from '../susi-consult.js';
+import { basisNote, campusRegion, compareCut, foldRegionDoctor, gradeCut, gradeFromRank, gradesFromRank, judgeCuts, isSpecial, judgeMinimum, linkResults, parseMinimum, programKey, regionKind, renamedResults, sameUnit, schoolGrade, typeName, unitDetail, cutsOf, yearsOf } from '../susi-consult.js';
 
 const G = { korean: 1, math: 1, english: 1, social: 1, science: 2, history: null };
 const status = (text, grades = G) => judgeMinimum(text, grades).status;
@@ -225,4 +225,36 @@ test('입시정보 지역 검색은 다른 지역 캠퍼스가 있는 대학도 
   assert.equal(inRegion({ name: '홍익대학교', region: '세종' }, '서울'), true);
   assert.equal(inRegion({ name: '홍익대학교', region: '세종' }, '부산'), false);
   assert.equal(inRegion({ name: '전북대학교', region: '전북' }, ''), true);
+});
+
+test('석차: 동점자가 경계에 걸리면 범위로, 전체 학점을 비우면 넣은 과목이 전부라고 본다', () => {
+  const nine = [4, 11, 23, 40, 60, 77, 89, 96, 100];
+  assert.deepEqual(gradesFromRank({ rank: 8, total: 200 }, nine), [1, 1]); assert.deepEqual(gradesFromRank({ rank: 7, total: 200, ties: 4 }, nine), [1, 2]); assert.equal(gradesFromRank({ rank: 199, total: 200, ties: 4 }, nine), null);
+  const one = { credit: 4, rank: 5, total: 200 }; const two = { credit: 4, rank: 15, total: 200 };
+  const all = schoolGrade({ system: 5, average: 1, ranked: [one, two] }); assert.deepEqual([all.low, all.high, all.all], [1.5, 1.5, true]);
+  assert.deepEqual(schoolGrade({ system: 5, average: 0, ranked: [one, two] }).five, [1, 1]);
+  assert.match(schoolGrade({ system: 5, average: 1.8, ranked: [one, two] }).error, /전체 학점/); assert.match(schoolGrade({ system: 5, average: 1, ranked: [{ ...one, name: '수학', rank: 300 }] }).error, /수학/);
+  assert.ok(schoolGrade({ system: 5, average: 0, ranked: [one], credits: 20 }).error); assert.ok(schoolGrade({ system: 5, average: 0 }).error);
+  const tie = schoolGrade({ system: 5, average: 1, ranked: [{ credit: 4, rank: 7, total: 200, ties: 4 }] }); assert.deepEqual([tie.low, tie.high], [1, 2]);
+});
+test('석차를 일부만 넣어도 참값은 언제나 범위 안에 있다', () => {
+  const five = [10, 34, 66, 90, 100]; const nine = [4, 11, 23, 40, 60, 77, 89, 96, 100]; let seed = 7; const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  for (let k = 0; k < 4000; k++) {
+    const list = Array.from({ length: 2 + rnd(9) }, () => { const total = 20 + rnd(300); return { credit: 1 + rnd(4), total, rank: 1 + rnd(total) }; });
+    const credits = list.reduce((n, r) => n + r.credit, 0); const mean = (t) => list.reduce((n, r) => n + gradeFromRank(r.rank, r.total, t) * r.credit, 0) / credits; const truth = mean(nine);
+    const g = schoolGrade({ system: 5, average: mean(five), ranked: list.slice(0, rnd(list.length + 1)), credits });
+    assert.ok(!g.error && g.low <= truth + 0.011 && g.high >= truth - 0.011, JSON.stringify({ list, g, truth }));
+  }
+});
+test('판정: 0.3등급 안쪽은 비슷, 해마다 결과가 다르면 단정하지 않는다', () => {
+  const at = (v) => ({ low: v, high: v, exact: true }); const y = (...c) => c.map((v, i) => ({ year: 2026 - i, cuts: [v].flat() })); const side = (g, ...c) => judgeCuts(g, y(...c)).side;
+  assert.equal(side(at(2), 2.02), 'near'); assert.equal(side(at(2), 1.75), 'near'); assert.equal(side(at(2), 2.3), 'in'); assert.equal(side(at(2), 1.7), 'out');
+  assert.deepEqual(judgeCuts(at(2), y(1.6, 2.6)), { side: 'near', say: '해마다 달라요', more: '2025년에는 좋음' }); assert.deepEqual(judgeCuts(at(2), y(2.6, 2.5)), { side: 'in', say: '0.6 여유', more: '합격선보다 좋음 · 2년 모두' });
+  assert.equal(judgeCuts(at(2), y([1.5, 3])).say, '합격선이 갈려요'); const range = { low: 1.3, high: 2.6 };
+  assert.equal(side(range, 1.66), 'over'); assert.equal(side(range, 2.88), 'in'); assert.equal(side(range, 1.1), 'out'); assert.equal(side(range, 2.88, 1.2), 'near'); assert.equal(judgeCuts({ ...range, ranked: true }, y(2)).more, '석차를 더 넣어 주세요'); assert.equal(judgeCuts(range, []), null);
+});
+test('50% 컷이 더 낮은 성적이면 두 값을 모두 합격선으로 본다', () => {
+  const r = { score_basis: '최종등록자 학생부등급', result_year: 2026, final_cut_70: 2.7, final_cut_50: 5.84 };
+  assert.deepEqual(cutsOf(r), [2.7, 5.84]); assert.deepEqual(cutsOf({ ...r, final_cut_50: 2.5 }), [2.7]); assert.deepEqual(yearsOf([{ ...r, result_year: 2025 }, r]).map((v) => v.year), [2026, 2025]);
+  assert.equal(basisNote({ score_basis: '교과등급(국영수사과 이수단위 가중평균)' }), '국영수사과 등급'); assert.equal(basisNote({ score_basis: '최종등록자 학생부등급' }), '');
 });
