@@ -42,3 +42,7 @@ test('올해 뽑지 않는 학과는 그렇게 적는다', () => {
 test('우석대 일반학생 45명, 간호학과는 15명에서 17명으로 늘었다', () => {
   assert.equal(UNITS_2027.우석대학교.reduce((n, u) => n + u.quota, 0), 45); const u = UNITS_2027.우석대학교.find((x) => x.unit === '간호학과'); assert.deepEqual([u.quota, u.planned, u.final.mayChange], [17, 15, true]);
 });
+test('국립군산대 다군 수능 86명, 체육학부 26명', () => {
+  const list = UNITS_2027.국립군산대학교; const sum = (g) => list.filter((u) => u.group === g).reduce((n, u) => n + (u.quota || 0), 0); assert.deepEqual([sum('다'), sum('가')], [86, 26]);
+  assert.deepEqual(list.filter((u) => u.closed).map((u) => u.unit), ['미술학과', '산업디자인학과']); assert.ok(list.every((u) => u.final)); for (const u of list) if (u.planned) assert.ok(u.quota >= u.planned, u.unit);
+});
