@@ -1,14 +1,14 @@
 // 정시 상담 '대학 골라 비교': '서울대 연세대 경영'처럼 적은 대학·학과를 넣은 성적으로 한꺼번에 견준다.
 // 계산은 '대학 찾기'와 같은 findPlaces를 쓴다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 이유를 적는다.
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass72';
-import { gapText, scoreText, toPick } from './compass-combo.js?v=compass72';
-import { quotaShort } from './compass-final-2027.js?v=compass72';
-import { findPlaces, findPlacesNext, regionOf } from './compass-find.js?v=compass72';
-import { admitsText, groupChange } from './compass-outlook.js?v=compass72';
-import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass72';
-import { pickSchools } from './school-search.js?v=cmp110';
-import { chartBox, drawGaps, gapLimit } from './susi-chart.js?v=compass72';
-import { NICK, familyOf, matchUnit } from './susi-units.js?v=compass72';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass73';
+import { gapText, scoreText, toPick } from './compass-combo.js?v=compass73';
+import { quotaShort } from './compass-final-2027.js?v=compass73';
+import { findPlaces, findPlacesNext, regionOf } from './compass-find.js?v=compass73';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass73';
+import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass73';
+import { pickSchools } from './school-search.js?v=cmp111';
+import { chartBox, drawGaps, gapLimit } from './susi-chart.js?v=compass73';
+import { NICK, familyOf, matchUnit } from './susi-units.js?v=compass73';
 
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
 const AREA = { 서울: '서울', 경기: '경기·인천', 인천: '경기·인천', 강원: '강원', 대전: '충청', 세종: '충청', 충북: '충청', 충남: '충청', 광주: '광주·전남', 전남: '광주·전남', 전북: '전북', 대구: '경상', 경북: '경상', 부산: '경상', 울산: '경상', 경남: '경상', 제주: '제주' };
@@ -97,7 +97,7 @@ function schoolCard(c, members) {
 }
 
 /** 결과 화면. rows: 작년 정시 결과, missed: 불러오지 못한 대학 */
-export function showPlaces(result, { year, wanted, place, plan, scores, rules, next, rows, missed, printResult }) {
+export function showPlaces(result, { year, wanted, place, plan, scores, rules, next, rows, missed }) {
   const { units, related, members } = plan;
   const found = year === '2028' ? findPlacesNext(scores, { rules: next.rules, units }, next.now, rows) : findPlaces(scores, rules, units, rows);
   const order = Object.keys(units); const failed = (u) => missed.includes(u.split(' ')[0]);
@@ -130,5 +130,5 @@ export function showPlaces(result, { year, wanted, place, plan, scores, rules, n
   };
   if (names.length > 1) result.append(picker);
   result.append(view); draw();
-  result.append(reportActions({ result, intro, view, printResult, kind: '정시 상담', scope: () => ({ only: names.filter(on), department: place.field, label: picked.size ? title.textContent.replace(/ 정시 상담$/, '') : wanted }) }));
+  result.append(reportActions({ intro, view, kind: '정시 상담', scope: () => ({ only: names.filter(on), department: place.field, label: picked.size ? title.textContent.replace(/ 정시 상담$/, '') : wanted }) }));
 }

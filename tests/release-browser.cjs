@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {chromium,webkit}=require('playwright');
+const printPages=require('./print-pages.cjs');
 const sdk=require('./release-fixture-sdk.cjs');
 (async()=>{
  const browser=await(process.env.EDU_BROWSER==='webkit'?webkit:chromium).launch();
@@ -151,14 +152,19 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('#admissionQuery').fill('약대');await page.locator('#admissionQuery').press('Enter');
   await page.waitForFunction(()=>window.lastProgramFilter?.track==='medical_pharm');
   await page.waitForFunction(()=>document.querySelector('#admissionResults article'));
-  await page.evaluate(()=>{window.printCalls=0;window.print=()=>{window.printCalls++;window.printedHtml=document.getElementById('admissionPrint')?.innerHTML||'';window.printedVisible=document.body.classList.contains('admission-printing');};});
-  await page.locator('.admission-print-tools button',{hasText:'인쇄'}).click();
-  await page.waitForFunction(()=>window.printCalls===1);
-  const printed=await page.evaluate(()=>({html:window.printedHtml,on:window.printedVisible}));
-  assert(printed.on,'print mode class missing');assert(printed.html.includes('검색어 약대'),'print header lacks conditions');assert(printed.html.includes('가상대 가상학과'));assert(!printed.html.includes('<button'),'buttons printed');
-  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('.admission-print-tools button',{hasText:'PDF 저장'}).click()]);
+  const printed=await printPages(page,page.locator('.admission-print-tools button'),{shot:'search'});
+  assert.match(printed,/대학입시정보/);assert.match(printed,/약대/,'찾은 조건이 없다');assert.match(printed,/가상대/);assert.match(printed,/가상학과/);
+  await page.locator('.admission-print-tools button').click();
+  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('.print-note').getByRole('button',{name:'PDF 저장'}).click()]);
+  await page.locator('.print-note [role=status]',{hasText:'PDF를 만들었어요'}).waitFor();await page.locator('.print-note').getByRole('button',{name:'닫기'}).click();
   // 파일 이름은 브라우저마다 다르게 보고되므로(새 창 열기), PDF 내용만 확인한다.
   assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
+  // 학과 입시 카드도 같은 표지로 나온다.
+  await page.evaluate(()=>{window.bigUniversity=true;return window.EduOpenUniversity('연세대학교');});
+  await page.locator('.sec-unit select').selectOption('의예과');const cardPrint=page.locator('.unit-print-tools button');await cardPrint.waitFor({state:'visible'});
+  assert.match(await printPages(page,cardPrint,{shot:'unit'}),/학과 입시 카드 연세대학교 의예과[\s\S]*지난 입결/);
+  await page.evaluate(()=>{window.bigUniversity=false;});
+  await page.locator('.detail-back').click();
   // 모집단위 칸의 '수시'는 모집 시기 조건으로 옮겨진다.
   await page.locator('#admissionQuery').fill('수시');await page.locator('#admissionFilters button.search-submit').first().click();
   await page.waitForFunction(()=>document.querySelector('#admissionPeriod')?.value==='susi'&&document.querySelector('#admissionDepartment').value==='');
@@ -243,9 +249,7 @@ const sdk=require('./release-fixture-sdk.cjs');
   await page.locator('.brief-feature button',{hasText:'전체 화면'}).click();
   assert(await page.locator('#briefingReader').isVisible());assert.equal(new URL(page.url()).searchParams.get('b'),'brief-2');
   if(process.env.EDU_BRIEF_READER_SHOT)await page.screenshot({path:process.env.EDU_BRIEF_READER_SHOT,fullPage:true});
-  await page.evaluate(()=>{window.print=()=>{window.printed=document.getElementById('briefingPrint')?.innerText||'';};});
-  await page.locator('#briefingReader button',{hasText:'PDF·인쇄'}).click();
-  assert.match(await page.evaluate(()=>window.printed),/이청\(以聽\) Edu[\s\S]*핵심 요약[\s\S]*가상 원문/);
+  assert.match(await printPages(page,page.locator('#briefingReader button',{hasText:'출력 · PDF 저장'}),{shot:'briefing'}),/입시 주간 브리핑[\s\S]*핵심 요약[\s\S]*가상 원문/);
   await page.locator('#briefingReader button',{hasText:'브리핑 목록으로'}).click();
   await page.waitForFunction(()=>document.querySelector('#briefingReader').hidden);
   assert.equal(new URL(page.url()).searchParams.get('b'),null);

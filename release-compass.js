@@ -2,19 +2,20 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass72';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass72';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass72';
-import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass72';
-import { referencePosition } from './compass-reference.js?v=compass72';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass72';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass72';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass72';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass72';
-import { countUnits, pickPlaces, showPlaces, unitsFor } from './release-jeongsi-pick.js?v=compass72';
-import { buildSusiView } from './release-susi.js?v=compass72';
-import { buildFindView } from './release-find.js?v=compass72';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass72';
+import { calculateCompass } from './compass-engine.js?v=compass73';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass73';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass73';
+import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass73';
+import { referencePosition } from './compass-reference.js?v=compass73';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass73';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass73';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass73';
+import { findPlaces, lastYearRow } from './compass-find.js?v=compass73';
+import { countUnits, pickPlaces, showPlaces, unitsFor } from './release-jeongsi-pick.js?v=compass73';
+import { openPrintOut, sectionsFrom } from './print-out.js?v=cmp111';
+import { buildSusiView } from './release-susi.js?v=compass73';
+import { buildFindView } from './release-find.js?v=compass73';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass73';
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {
@@ -194,69 +195,8 @@ function showCompare(box, groups, keyword, mine, missed) {
   box.append(el('p', "백분위는 최종등록자 또는 입학자의 70% 컷이고, '(평균)'은 대학이 발표한 평균이에요. 지역인재와 기회균형 전형의 작년 성적은 뺐어요. 대학마다 평균 내는 방법이 달라요. 2028학년도는 수능이 바뀌므로 대략적인 위치로만 보세요. 합격 확률이 아니에요.", 'source-note'));
 }
 
-// 출력 전에 학생 이름과 상담 의견을 적는 창. 적은 내용은 저장하거나 보내지 않고, 화면을 닫으면 사라진다.
-// 비워 두면 인쇄물에 손으로 적을 빈칸이 나온다.
-let note = { name: '', memo: '' };
-// savePdf를 주면 같은 창에서 PDF로도 저장한다.
-function printResult(result, savePdf) {
-  document.querySelector('.print-note')?.remove();
-  const dialog = el('dialog', null, 'print-note'); dialog.setAttribute('aria-labelledby', 'printNoteTitle');
-  const form = el('form'); form.method = 'dialog';
-  const title = el('h3', '출력하기 전에'); title.id = 'printNoteTitle';
-  const field = (text, input) => { const l = el('label', text); l.append(input); return l; };
-  const name = el('input'); name.type = 'text'; name.maxLength = 30; name.autocomplete = 'off'; name.value = note.name;
-  const memo = el('textarea'); memo.rows = 6; memo.maxLength = 1000; memo.value = note.memo;
-  const go = el('button', '출력'); go.type = 'submit'; go.className = 'print-note-go';
-  const wipe = el('button', '지우기'); wipe.type = 'button';
-  const stop = el('button', '취소'); stop.type = 'button';
-  const row = el('div', null, 'print-note-actions'); row.append(go);
-  if (savePdf) {
-    const pdf = el('button', 'PDF 저장'); pdf.type = 'button'; pdf.className = 'print-note-go'; row.append(pdf);
-    pdf.addEventListener('click', () => { keep(); dialog.close(); dialog.remove(); savePdf({ name: name.value.trim(), memo: memo.value.trim() }); });
-  }
-  row.append(wipe, stop);
-  form.append(title, field('학생 이름', name), field('상담 의견', memo),
-    el('p', '비워 두면 손으로 적을 빈칸이 나와요. 이름과 의견은 저장되지 않아요.', 'source-note'), row);
-  dialog.append(form); document.body.append(dialog);
-  const keep = () => { note = { name: name.value, memo: memo.value }; };
-  form.addEventListener('input', keep);
-  wipe.addEventListener('click', () => { name.value = ''; memo.value = ''; keep(); name.focus(); });
-  stop.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => dialog.remove());
-  form.addEventListener('submit', (e) => { e.preventDefault(); keep(); dialog.close(); dialog.remove(); printSheet(result, { name: name.value.trim(), memo: memo.value.trim() }); });
-  dialog.showModal();
-}
-
-function printSheet(result, { name, memo }) {
-  document.getElementById('compassPrint')?.remove();
-  const box = el('div');
-  box.id = 'compassPrint';
-  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) box.className = 'print-ios';
-  box.append(el('h2', '이청 Edu 합격나침반 상담 결과'));
-  box.append(el('p', `상담일 ${new Date().toLocaleDateString('ko-KR')}    학생 이름: ${name || '________________'}`));
-  const copy = result.cloneNode(true);
-  // 도표 무늬는 id로 찾는다. 원본은 인쇄 때 숨으므로 복사본의 id를 바꿔 자기 무늬를 쓰게 한다
-  for (const p of copy.querySelectorAll('pattern[id]')) p.id = `print-${p.id}`;
-  for (const n of copy.querySelectorAll('[fill^="url(#"]')) n.setAttribute('fill', n.getAttribute('fill').replace('url(#', 'url(#print-'));
-  copy.querySelectorAll('.find-item').forEach((b) => { const row = el('div'); row.append(...b.childNodes); b.replaceWith(row); });
-  copy.querySelectorAll('button').forEach((b) => b.remove());
-  const heading = copy.querySelector('.compass-reference h4');
-  if (heading) heading.textContent = '참고 위치';
-  const opinion = el('section', null, 'print-opinion');
-  opinion.append(el('h4', '상담 의견'), el('div', memo || null, 'compass-memo'));
-  const foot = el('div', null, 'print-foot');
-  foot.append(el('p', '이 자료는 상담용 참고 자료이며 합격을 보장하지 않습니다. 최종 지원은 대학 모집요강을 확인한 뒤 결정하세요.'));
-  const contact = el('p', null, 'print-contact');
-  contact.append(el('b', 'www.icheong.com'), ' · 010-5042-2052', el('br'), '전주시 완산구 우전로 334 전주 독학재수 청라학원(기전여고사거리)');
-  foot.append(contact);
-  // 아이폰은 쪽수를 적게 세어 맨 끝을 잘라 버릴 때가 있다. 상담 의견은 언제나 첫 장에 둔다.
-  const cards = copy.querySelector('.combo-row');
-  if (cards) { cards.remove(); box.append(...copy.childNodes, opinion, foot, cards); } else box.append(opinion, ...copy.childNodes, foot);
-  document.body.append(box);
-  document.body.classList.add('compass-printing');
-  addEventListener('afterprint', () => { document.body.classList.remove('compass-printing'); box.remove(); }, { once: true });
-  window.print();
-}
+// 나침반 결과 하나를 청라 표지와 함께 출력하거나 PDF로 저장한다.
+const printOut = (box, { lead, heading, file, first, split, skip }) => openPrintOut(async () => ({ lead, heading: heading(), file: [lead.replace(/ /g, ''), ...file()], sections: await sectionsFrom(box, { first, split, skip, tail: true }) }), { memo: true });
 
 // 작년 모집·충원, 모집군 변경, 두 해 합격선. 발표한 값만 보여 주고 예측하지 않는다.
 function showOutlook(rows, university, unit) {
@@ -278,8 +218,7 @@ export function buildCompassView(db, user) {
   body.append(banner('div', 'compass-hero'));
   const tabs = el('div', null, 'compass-tabs');
   const pane = el('div', null, 'compass-jeongsi');
-  note = { name: '', memo: '' }; // 계정이 바뀌면 앞사람이 적은 내용을 남기지 않는다
-  const susi = buildSusiView(db, printResult, user);
+  const susi = buildSusiView(db, user);
   // 대학 이름 뒤의 캠퍼스는 입결 조회 이름에 없다.
 const outlook = async (university, unit) => {
     const rows = (await loadResults(university.split(' ')[0])).filter((r) => r.round === 'jeongsi');
@@ -288,8 +227,8 @@ const outlook = async (university, unit) => {
     if (last) box.append(el('p', resultSource([last]), 'source-note'));
     return box;
   };
-  const combo = buildComboView({ user, years: { 2027: UNITS_2027, 2028: COMPASS_UNITS }, print: printResult, outlook, tones: BAND_TONES });
-  const find = buildFindView({ user, combo, loadRows: (u) => loadPercentiles(u), resultSource, print: printResult, openDetail: (item, scores, year) => openDetail(item, scores, year), onScores: (scores, year) => { if (yearSelect.value === year) { fillScores(scores); kept.save(); } } });
+  const combo = buildComboView({ user, years: { 2027: UNITS_2027, 2028: COMPASS_UNITS }, print: (sheet, year) => printOut(sheet, { lead: '정시 지원 조합', heading: () => `${year}학년도 가·나·다군`, file: () => [year], first: '한눈에 보기', split: '.combo-card>h4', skip: 'h3' }), outlook, tones: BAND_TONES });
+  const find = buildFindView({ user, combo, loadRows: (u) => loadPercentiles(u), resultSource, print: (out, year) => printOut(out, { lead: '정시 상담', heading: () => `${year}학년도 갈 만한 대학`, file: () => ['갈만한대학', year], first: '성적과 보는 법', split: 'h4', skip: 'h3,.find-groups' }), openDetail: (item, scores, year) => openDetail(item, scores, year), onScores: (scores, year) => { if (yearSelect.value === year) { fillScores(scores); kept.save(); } } });
   const show = (view) => {
     pane.hidden = view !== pane; susi.hidden = view !== susi; find.hidden = view !== find; combo.view.hidden = view !== combo.view;
     for (const [button, target] of [[toFind, find], [toJeongsi, pane], [toCombo, combo.view], [toSusi, susi]]) button.setAttribute('aria-pressed', String(target === view));
@@ -574,7 +513,7 @@ const outlook = async (university, unit) => {
       const rows = []; const missed = []; const queue = [...new Set(Object.keys(plan.units).map((u) => u.split(' ')[0]))];
       await Promise.all(Array.from({ length: 6 }, async () => { for (let name = queue.shift(); name; name = queue.shift()) try { rows.push(...await loadPercentiles(name)); } catch { missed.push(name); } }));
       if (now !== turn || mode !== 'pick') return;
-      showPlaces(result, { year, wanted: text, place, plan, scores, rules: COMPASS_RULES_2027, next: { rules: COMPASS_RULES, now: { rules: COMPASS_RULES_2027, units: UNITS_2027 } }, rows, missed, printResult });
+      showPlaces(result, { year, wanted: text, place, plan, scores, rules: COMPASS_RULES_2027, next: { rules: COMPASS_RULES, now: { rules: COMPASS_RULES_2027, units: UNITS_2027 } }, rows, missed });
       result.scrollIntoView({ block: 'start' });
     } catch { if (now === turn) say('결과를 만들지 못했어요. 다시 눌러 주세요.'); } finally { submit.disabled = false; }
   }
@@ -665,10 +604,10 @@ const outlook = async (university, unit) => {
     const university = rule.university;
     const unit = unitSelect.value;
     const year = yearSelect.value;
-    const print = el('button', '상담 결과 출력');
+    const print = el('button', '출력 · PDF 저장');
     print.type = 'button';
     print.disabled = true;
-    print.addEventListener('click', () => printResult(result));
+    print.addEventListener('click', () => printOut(result, { lead: '정시 상담', heading: () => `${university.replace(/학교(?=$| )/, '')} ${unit}`, file: () => [university, unit], first: '환산 점수', split: 'h4', skip: 'h3' }));
     const compared = compare(compareBox, unit, scores);
     const referred = loadResults(university)
       .then((rows) => {

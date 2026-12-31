@@ -1,11 +1,11 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass72';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass72';
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass72';
-import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass72';
-import { pickSchools } from './school-search.js?v=cmp110';
-import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass72';
-import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass72';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass73';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass73';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass73';
+import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass73';
+import { pickSchools } from './school-search.js?v=cmp111';
+import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass73';
+import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass73';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -195,7 +195,7 @@ function compareTable(cards) {
   box.append(el('h4', '대학 비교'), wrap); return box;
 }
 
-export function buildSusiView(db, printResult, user) {
+export function buildSusiView(db, user) {
   const body = el('div', null, 'susi-body');
   body.append(el('p', '내신과 모의고사 등급으로 2028학년도 수시 전형의 수능최저와 작년 합격선을 함께 봅니다. 입력한 성적은 이 기기에만 저장되고, 합격 확률은 제공하지 않습니다.', 'pilot-note'));
   const form = el('form', null, 'filters');
@@ -384,7 +384,7 @@ export function buildSusiView(db, printResult, user) {
       };
       if (names.length > 1) result.append(picker);
       result.append(view); draw();
-      result.append(reportActions({ result, intro, view, printResult, kind: '수시 상담', scope: () => ({ only: names.filter(on), department, label: picked.size ? title.textContent.replace(/ 수시 상담$/, '') : wanted }) }));
+      result.append(reportActions({ intro, view, kind: '수시 상담', scope: () => ({ only: names.filter(on), department, label: picked.size ? title.textContent.replace(/ 수시 상담$/, '') : wanted }) }));
     } catch {
       if (mine === run) say('자료를 불러오지 못했어요. 인터넷을 확인하고 다시 찾아 주세요.');
     } finally { if (mine === run) submit.disabled = false; }
