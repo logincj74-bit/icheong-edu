@@ -66,3 +66,12 @@ test('조선대 의예과는 일반 9명과 지역인재 18명의 합계다', ()
 test('홍익대 실용음악전공은 나군이다', () => {
   assert.deepEqual(UNITS_2027.홍익대학교.filter((u) => u.unit.includes('실용음악')).map((u) => u.group), ['나']);
 });
+test('12월 31일 저녁 공고 4곳: 군별 합계가 원문 총계와 같고, 이월 전보다 줄지 않는다', () => {
+  const by = (name) => ['가', '나', '다'].map((g) => FINAL_2027[name].units.filter((u) => u[1] === g).reduce((n, u) => n + u[2], 0));
+  const want = { 서울시립대학교: [222, 582, 0], 동국대학교: [444, 430, 310], 한양대학교: [550 + 87, 618 + 9, 50], 한국외국어대학교: [205, 655, 438] };
+  for (const [name, sums] of Object.entries(want)) { assert.deepEqual(by(name), sums, name); for (const u of UNITS_2027[name]) { assert.ok(u.final, name + u.unit); assert.ok(u.quota >= u.planned, name + u.unit); } }
+});
+test('한양대 유기나노공학과는 가군, 관광학부와 수학과는 나군이고 그 군의 방법으로 계산한다', () => {
+  const at = (unit) => { const u = UNITS_2027.한양대학교.find((x) => x.unit === unit); return [u.group, u.track]; };
+  assert.deepEqual([at('유기나노공학과'), at('관광학부'), at('수학과')], [['가', 'natGa'], ['나', 'humNa'], ['나', 'natNa']]);
+});
