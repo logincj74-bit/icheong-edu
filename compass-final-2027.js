@@ -24,6 +24,12 @@ export const FINAL_2027 = {
     source: { title: '2027학년도 신입학 정시(다군) 모집인원 안내(수시 이월인원 포함)', url: 'https://jesus.ac.kr/enter/?menu=190&mode=view&no=702' },
     units: [['간호학부', '다', 17]],
   },
+  우석대학교: {
+    asOf: '12월 30일 오후 5시', mayChange: true,
+    source: { title: '2027학년도 정시모집 모집인원(수시 이월인원 포함)_2026.12.30. 17시 기준', url: 'https://enter.woosuk.ac.kr/main/?menu=42&mode=view&no=362244' },
+    // 수능 일반학생 합계 45명. 한약학과 지역인재2 1명과 학생부교과·실기 전형은 넣지 않는다. 원장님이 보내 주신 공고 화면으로 대조.
+    units: [['한의예과', '나', 6], ['약학과', '나', 18], ['한약학과', '나', 4], ['간호학과', '나', 17]],
+  },
   서울대학교: {
     asOf: '12월 30일',
     source: { title: '2027학년도 수시모집 미충원에 따른 정시 모집인원 변경안내', url: 'https://admission.snu.ac.kr/undergraduate/notice?md=v&bbsidx=181508' },
