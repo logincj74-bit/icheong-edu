@@ -1,12 +1,14 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass73';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass73';
-import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass73';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass73';
-import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass73';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass73';
-import { admitsText, groupChange } from './compass-outlook.js?v=compass73';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass73';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass74';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass74';
+import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass74';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass74';
+import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass74';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass74';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass74';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass74';
+// 올해 뽑지 않는다고 공고한 학과는 추천하지 않는다.
+const OPEN_2027 = Object.fromEntries(Object.entries(UNITS_2027).map(([name, list]) => [name, list.filter((u) => !u.closed)]));
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -239,7 +241,7 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail,
       const { rows, missed } = await loadAll(names, now);
       if (now !== turn) return;
       const now2027 = { rules: COMPASS_RULES_2027, units: UNITS_2027 };
-      const found = y === '2028' ? findPlacesNext(scores, { rules: COMPASS_RULES, units: COMPASS_UNITS }, now2027, rows) : findPlaces(scores, COMPASS_RULES_2027, UNITS_2027, rows);
+      const found = y === '2028' ? findPlacesNext(scores, { rules: COMPASS_RULES, units: COMPASS_UNITS }, now2027, rows) : findPlaces(scores, COMPASS_RULES_2027, OPEN_2027, rows);
       show(found, scores, rows, missed, picked, y);
       status.textContent = '';
       out.scrollIntoView({ block: 'start' });

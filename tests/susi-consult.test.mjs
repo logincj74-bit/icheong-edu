@@ -139,12 +139,12 @@ test('등급이 아닌 컷과 평균은 비교하지 않는다', () => {
 });
 
 test('9등급제는 차이를, 5등급제는 범위와의 관계만 말한다', () => {
-  assert.equal(compareCut({ low: 1.3, high: 1.3, exact: true }, 1.65).text, '0.35 안쪽');
+  assert.equal(compareCut({ low: 1.3, high: 1.3, exact: true }, 1.65).text, '0.35 여유');
   assert.equal(compareCut({ low: 1.3, high: 1.3, exact: true }, 1.21).text, '0.09 부족');
   const range = { low: 1.3, high: 2.6, exact: false };
-  assert.equal(compareCut(range, 1.65).text, '걸침 · 범위 대부분이 바깥쪽');
-  assert.equal(compareCut(range, 2.6).text, '범위 전체가 안쪽');
-  assert.equal(compareCut(range, 1.2).text, '범위 전체가 바깥쪽');
+  assert.equal(compareCut(range, 1.65).text, '아직 알 수 없음 · 석차 필요');
+  assert.equal(compareCut(range, 2.6).text, '합격선보다 좋음');
+  assert.equal(compareCut(range, 1.2).text, '합격선에 부족');
 });
 
 test('약학대학으로 모집하던 이름을 약학과와 잇는다', () => {
@@ -155,9 +155,9 @@ test('약학대학으로 모집하던 이름을 약학과와 잇는다', () => {
 
 test('걸친 합격선은 범위 안의 자리까지 알려 준다', () => {
   const range = { low: 1.8, high: 3.6, exact: false };
-  assert.equal(compareCut(range, 3.4).text, '걸침 · 범위 대부분이 안쪽');
-  assert.equal(compareCut(range, 2.7).text, '걸침 · 석차로 확인');
-  assert.equal(compareCut(range, 2.13).text, '걸침 · 범위 대부분이 바깥쪽');
+  assert.equal(compareCut(range, 3.4).text, '아직 알 수 없음 · 석차 필요');
+  assert.equal(compareCut(range, 2.7).text, '아직 알 수 없음 · 석차 필요');
+  assert.equal(compareCut(range, 2.13).text, '아직 알 수 없음 · 석차 필요');
   assert.deepEqual([3.82, 2.7, 1.5].map((c) => compareCut(range, c).side), ['in', 'over', 'out']);
 });
 

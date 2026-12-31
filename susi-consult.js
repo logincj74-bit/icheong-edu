@@ -355,11 +355,11 @@ export function compareCut(grade, cut) {
   if (cut == null || !grade || grade.error) return null;
   if (grade.exact) {
     const diff = round2(cut - grade.low);
-    return { side: diff >= 0 ? 'in' : 'out', diff, text: diff > 0 ? `${diff} 안쪽` : diff < 0 ? `${Math.abs(diff)} 부족` : '같음' };
+    return { side: diff >= 0 ? 'in' : 'out', diff, text: diff > 0 ? `${diff} 여유` : diff < 0 ? `${Math.abs(diff)} 부족` : '합격선과 같음' };
   }
-  if (grade.high <= cut) return { side: 'in', text: '범위 전체가 안쪽' };
-  if (grade.low > cut) return { side: 'out', text: '범위 전체가 바깥쪽' };
+  if (grade.high <= cut) return { side: 'in', text: '합격선보다 좋음' };
+  if (grade.low > cut) return { side: 'out', text: '합격선에 부족' };
   // 범위 안에서 합격선이 놓인 자리만 말한다. 학생이 어디에 있는지는 모르므로 확률이 아니다.
   const at = (cut - grade.low) / (grade.high - grade.low);
-  return { side: 'over', at, text: at >= 2 / 3 ? '걸침 · 범위 대부분이 안쪽' : at <= 1 / 3 ? '걸침 · 범위 대부분이 바깥쪽' : '걸침 · 석차로 확인' };
+  return { side: 'over', at, text: '아직 알 수 없음 · 석차 필요' };
 }
