@@ -2,18 +2,18 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass70';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass70';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass70';
-import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass70';
-import { referencePosition } from './compass-reference.js?v=compass70';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass70';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass70';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass70';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass70';
-import { buildSusiView } from './release-susi.js?v=compass70';
-import { buildFindView } from './release-find.js?v=compass70';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass70';
+import { calculateCompass } from './compass-engine.js?v=compass71';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass71';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass71';
+import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass71';
+import { referencePosition } from './compass-reference.js?v=compass71';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass71';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass71';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass71';
+import { findPlaces, lastYearRow } from './compass-find.js?v=compass71';
+import { buildSusiView } from './release-susi.js?v=compass71';
+import { buildFindView } from './release-find.js?v=compass71';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass71';
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {
@@ -196,7 +196,8 @@ function showCompare(box, groups, keyword, mine, missed) {
 // 출력 전에 학생 이름과 상담 의견을 적는 창. 적은 내용은 저장하거나 보내지 않고, 화면을 닫으면 사라진다.
 // 비워 두면 인쇄물에 손으로 적을 빈칸이 나온다.
 let note = { name: '', memo: '' };
-function printResult(result) {
+// savePdf를 주면 같은 창에서 PDF로도 저장한다.
+function printResult(result, savePdf) {
   document.querySelector('.print-note')?.remove();
   const dialog = el('dialog', null, 'print-note'); dialog.setAttribute('aria-labelledby', 'printNoteTitle');
   const form = el('form'); form.method = 'dialog';
@@ -207,7 +208,12 @@ function printResult(result) {
   const go = el('button', '출력'); go.type = 'submit'; go.className = 'print-note-go';
   const wipe = el('button', '지우기'); wipe.type = 'button';
   const stop = el('button', '취소'); stop.type = 'button';
-  const row = el('div', null, 'print-note-actions'); row.append(go, wipe, stop);
+  const row = el('div', null, 'print-note-actions'); row.append(go);
+  if (savePdf) {
+    const pdf = el('button', 'PDF 저장'); pdf.type = 'button'; pdf.className = 'print-note-go'; row.append(pdf);
+    pdf.addEventListener('click', () => { keep(); dialog.close(); dialog.remove(); savePdf({ name: name.value.trim(), memo: memo.value.trim() }); });
+  }
+  row.append(wipe, stop);
   form.append(title, field('학생 이름', name), field('상담 의견', memo),
     el('p', '비워 두면 손으로 적을 빈칸이 나와요. 이름과 의견은 저장되지 않아요.', 'source-note'), row);
   dialog.append(form); document.body.append(dialog);

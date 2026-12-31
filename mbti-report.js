@@ -1,6 +1,7 @@
 // 상담용 출력물: 표지(청라 로고·학생 이름·학원 연락처)와 본문을 A4 쪽으로 직접 그린다. 인쇄와 PDF가 같은 쪽을 쓴다.
-import { jpegPdf } from './release-data.js?v=cmp108';
-import { parseBody, shortTitle, vocabulary } from './mbti-text.js?v=cmp108';
+import { jpegPdf } from './release-data.js?v=cmp109';
+import { toCanvas } from './susi-chart.js?v=compass71';
+import { parseBody, shortTitle, vocabulary } from './mbti-text.js?v=cmp109';
 
 export const ACADEMY = { name: '독학재수학원 청라', address: '전주시 완산구 우전로 334, 2층 (기전여고 사거리)', phones: ['상담 010-8664-2052', '학원 063-255-2052'], instagram: '@cheongla_edu', instagramUrl: 'instagram.com/cheongla_edu' };
 const W = 1654; const H = 2339; const mm = W / 210; const pt = mm * 0.3528;
@@ -23,6 +24,8 @@ export function columns(rows, width) {
   return len.map((l) => (width * l) / total);
 }
 
+// parts가 있는 항목은 이미 나눈 글이라 제목도 그대로 쓴다(수시 상담).
+const nameOf = (s) => (s.parts ? s.title : shortTitle(s.title)) || '내용';
 function layout(ctx, sections, words) {
   const pages = [[]]; let y = TOP; const put = (op) => pages.at(-1).push(op); const next = () => { pages.push([]); y = TOP; };
   const need = (h) => { if (y + h > BOTTOM && y > TOP) next(); };
@@ -38,13 +41,13 @@ function layout(ctx, sections, words) {
     push(); return lines;
   }
   const drawLine = (line, x, at, size, color) => { for (const r of line) if (r.text !== ' ') put({ t: 'text', text: r.text, x: x + r.x, y: at, font: font(size, r.weight), color }); };
-  function paragraph(text, { size = 10.3, color = INK, gap = 2.4, width = RIGHT - LEFT, x = LEFT } = {}) {
+  function paragraph(text, { size = 10.3, color = INK, gap = 2.4, width = RIGHT - LEFT, x = LEFT, list = false } = {}) {
     const lh = size * pt * 1.68; let hang = 0;
     text.split('\n').forEach((raw) => {
       const [mark, label, rest] = lead(raw.trim()); if (!mark && !label && !rest) return;
       ctx.font = font(size, 700); const indent = mark ? ctx.measureText(mark.trim()).width + 1.6 * mm : hang;
       // '1. 제목'만 있는 줄은 소항목 제목으로 굵게 쓴다.
-      const title = mark && !label && rest.length <= 30 && text.includes('\n') && !/[.?!]$/.test(rest);
+      const title = !list && mark && !label && rest.length <= 30 && text.includes('\n') && !/[.?!]$/.test(rest);
       const lines = wrap(label ? [[label, 700], [rest, 400]] : [[rest, title ? 700 : 400]], size, width - indent);
       if (title) need(lh * 2);
       lines.forEach((line, i) => { if (i === 0 && lines.length > 2) need(lh * 2); need(lh); if (i === 0 && mark) put({ t: 'text', text: mark.trim(), x, y: y + size * pt, font: font(size, 700), color: GREEN }); drawLine(line, x + indent, y + size * pt, size, label || title ? INK : color); y += lh; });
@@ -77,11 +80,12 @@ function layout(ctx, sections, words) {
     if (i) { if (y > TOP) y += 8 * mm; if (y > TOP + (BOTTOM - TOP) * 0.72) next(); }
     starts.push(pages.length + 1);
     put({ t: 'text', text: String(i + 1).padStart(2, '0'), x: LEFT, y: y + 11 * pt, font: font(11, 700), color: GREEN }); y += 7 * mm;
-    for (const line of wrap([[shortTitle(s.title) || '내용', 700]], 18, RIGHT - LEFT)) { drawLine(line, LEFT, y + 18 * pt, 18, NAVY); y += 18 * pt * 1.35; }
+    for (const line of wrap([[nameOf(s), 700]], 18, RIGHT - LEFT)) { drawLine(line, LEFT, y + 18 * pt, 18, NAVY); y += 18 * pt * 1.35; }
     y += 1.5 * mm; put({ t: 'rect', x: LEFT, y, w: RIGHT - LEFT, h: 0.5 * mm, color: NAVY }); y += 6.5 * mm;
-    for (const part of parseBody(s.body, words)) {
+    for (const part of s.parts || parseBody(s.body, words)) {
       if (part.type === 'table') table(part);
-      else if (part.type === 'text') paragraph(part.text);
+      else if (part.type === 'draw') { const scale = (RIGHT - LEFT) / part.drawing.width; need(part.drawing.height * scale); put({ t: 'draw', drawing: part.drawing, x: LEFT, y, scale }); y += part.drawing.height * scale + 3 * mm; }
+      else if (part.type === 'text') paragraph(part.text, { list: part.list });
       else {
         if (y > TOP) y += 2.5 * mm; need(24 * mm);
         const lines = wrap([[part.text, 700]], 12, RIGHT - LEFT - 4 * mm); put({ t: 'rect', x: LEFT, y: y + 0.6 * mm, w: 1 * mm, h: lines.length * 12 * pt * 1.4 - 0.6 * mm, color: GREEN });
@@ -95,7 +99,7 @@ function layout(ctx, sections, words) {
 const loadLogo = () => new Promise((ok) => { const img = new Image(); img.onload = () => ok(img); img.onerror = () => ok(null); img.src = 'assets/cheongla-print-logo.png?v=1'; });
 
 /** 쪽마다 JPEG 자료 주소를 만든다. onpage로 진행 상황을 알린다. */
-export async function reportPages({ heading, lead: big = '', student = '', sections, words = vocabulary(sections), date = new Date(), onpage = () => {} }) {
+export async function reportPages({ heading, lead: big = '', student = '', sections, words = vocabulary(sections.filter((s) => !s.parts)), closing = '유형은 학습을 돌아보는 참고 자료이며 능력·성적·진로를 단정하지 않습니다.', date = new Date(), onpage = () => {} }) {
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const ctx = canvas.getContext('2d'); const logo = await loadLogo();
   const day = `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`; const who = student ? `${student} 학생` : '';
   const { pages, starts } = layout(ctx, sections, words); const out = [];
@@ -115,7 +119,7 @@ export async function reportPages({ heading, lead: big = '', student = '', secti
   text(day, LEFT, y, 11, 400, SOFT);
   const listed = sections.slice(0, 11); let ly = H - 58 * mm - listed.length * 6.6 * mm;
   text('담은 내용', LEFT, ly, 10, 700, GREEN); ly += 7 * mm;
-  listed.forEach((s, i) => { const name = shortTitle(s.title) || '내용'; text(String(i + 1).padStart(2, '0'), LEFT, ly, 10, 700, SOFT); text(name, LEFT + 9 * mm, ly, fit(name, 10.5, 400, 130 * mm), 400, INK); text(`${starts[i]}쪽`, RIGHT, ly, 10, 400, SOFT, 'right'); ly += 6.6 * mm; });
+  listed.forEach((s, i) => { const name = nameOf(s); text(String(i + 1).padStart(2, '0'), LEFT, ly, 10, 700, SOFT); text(name, LEFT + 9 * mm, ly, fit(name, 10.5, 400, 130 * mm), 400, INK); text(`${starts[i]}쪽`, RIGHT, ly, 10, 400, SOFT, 'right'); ly += 6.6 * mm; });
   const fy = H - 40 * mm; bar(LEFT, fy, RIGHT - LEFT, 0.35 * mm, NAVY);
   text(ACADEMY.name, LEFT, fy + 9 * mm, 13, 700, NAVY); text(ACADEMY.address, LEFT, fy + 15.5 * mm, 10, 400, INK);
   text(ACADEMY.phones.join('   ·   '), LEFT, fy + 21.5 * mm, 10, 600, INK);
@@ -125,9 +129,9 @@ export async function reportPages({ heading, lead: big = '', student = '', secti
   const running = [big, heading].filter(Boolean).join(' ');
   for (let i = 0; i < pages.length; i += 1) {
     clear(); text(running, LEFT, 20 * mm, 9, 600, SOFT); if (who) text(who, RIGHT, 20 * mm, fit(who, 9, 700, 70 * mm), 700, NAVY, 'right'); bar(LEFT, 23.5 * mm, RIGHT - LEFT, 0.25 * mm, LINE);
-    for (const op of pages[i]) if (op.t === 'rect') bar(op.x, op.y, op.w, op.h, op.color); else { ctx.font = op.font; ctx.fillStyle = op.color; ctx.fillText(op.text, op.x, op.y); }
+    for (const op of pages[i]) if (op.t === 'rect') bar(op.x, op.y, op.w, op.h, op.color); else if (op.t === 'draw') toCanvas(ctx, op.drawing, op.x, op.y, op.scale, FONT); else { ctx.font = op.font; ctx.fillStyle = op.color; ctx.fillText(op.text, op.x, op.y); }
     bar(LEFT, H - 19 * mm, RIGHT - LEFT, 0.25 * mm, LINE); text(`${ACADEMY.name}   063-255-2052   ${ACADEMY.instagram}`, LEFT, H - 13.5 * mm, 8.5, 400, SOFT); text(`${i + 2} / ${pages.length + 1}`, RIGHT, H - 13.5 * mm, 9, 700, NAVY, 'right');
-    if (i === pages.length - 1) text('유형은 학습을 돌아보는 참고 자료이며 능력·성적·진로를 단정하지 않습니다.', LEFT, H - 21.5 * mm, 8, 400, SOFT);
+    if (i === pages.length - 1) text(closing, LEFT, H - 21.5 * mm, 8, 400, SOFT);
     await done();
   }
   canvas.width = canvas.height = 0; return out;

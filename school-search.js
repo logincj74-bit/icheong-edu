@@ -1,6 +1,6 @@
 // 검색어를 대학과 분야로 나눈다. '전북대', '전북대 의대', '전북대의대', '이화여대 약대', '의대', '경영' 모두 된다.
 const squash = (x) => String(x || '').replace(/\s/g, '');
-const SHORT = { 연대: '연세대학교', 고대: '고려대학교', 성대: '성균관대학교', 이대: '이화여자대학교', 외대: '한국외국어대학교', 홍대: '홍익대학교', 건대: '건국대학교', 시립대: '서울시립대학교', 과기대: '서울과학기술대학교', 숙대: '숙명여자대학교', 교원대: '한국교원대학교', 한국기술교대: '한국기술교육대학교', 군산대: '국립군산대학교', 목포대: '국립목포대학교', 순천대: '국립순천대학교', 한체대: '한국체육대학교', 항공대: '한국항공대학교', 서울예대: '서울예술대학교' };
+const SHORT = { 연대: '연세대학교', 고대: '고려대학교', 성대: '성균관대학교', 이대: '이화여자대학교', 외대: '한국외국어대학교', 중대: '중앙대학교', 홍대: '홍익대학교', 건대: '건국대학교', 시립대: '서울시립대학교', 과기대: '서울과학기술대학교', 숙대: '숙명여자대학교', 교원대: '한국교원대학교', 한국기술교대: '한국기술교육대학교', 군산대: '국립군산대학교', 목포대: '국립목포대학교', 순천대: '국립순천대학교', 한체대: '한국체육대학교', 항공대: '한국항공대학교', 서울예대: '서울예술대학교' };
 // 줄여 부르는 대학 이름을 정식 이름으로 바꾼다.
 export function fullName(q) {
   const k = squash(q).replace(/^(.+?)대학(?:교)?$/, '$1대');
@@ -100,6 +100,20 @@ export function splitWords(input) {
     if (m && !fieldOf(m[1])) { univ.push(m[1]); field.push(m[2]); } else (!m && isUniversity(t) ? univ : field).push(t);
   }
   return { university: univ.join(' '), field: field.join(' ') };
+}
+
+// '서울대 연세대 경영'처럼 대학을 여러 곳 적어도 된다. 자료에 있는 대학만 대학으로 보고, 나머지는 학과를 찾는 말로 남긴다.
+const AREAS = new Set('서울 경기 인천 강원 대전 세종 충북 충남 광주 전북 전남 대구 경북 부산 울산 경남 제주'.split(' '));
+export function pickSchools(records, input) {
+  const schools = [], words = [], missing = [], areas = []; const tokens = String(input || '').split(/[\s,]+/).filter(Boolean);
+  const find = (q) => { const exact = exactUniversity(records, q); if (exact) return [exact]; const near = matchingUniversities(records, q); return near.length <= 3 ? near : []; };
+  for (const t of tokens) {
+    if (AREAS.has(t)) { areas.push(t); continue; }
+    const named = records.find((u) => u.name.includes('(') && [u.name, u.name.replace('대학교', '대')].some((n) => n.toUpperCase() === t.toUpperCase())); if (named) { schools.push(named); continue; }
+    const s = splitWords(t), hit = s.university ? find(s.university) : !fieldOf(t) && exactUniversity(records, t) ? [exactUniversity(records, t)] : [];
+    if (hit.length) { schools.push(...hit); if (s.field) words.push(s.field); } else { if (s.university && tokens.length > 1) missing.push(s.university); words.push(t); }
+  }
+  return { schools: [...new Set(schools)], field: words.join(' '), missing, areas };
 }
 
 // 본교와 따로 뽑는 캠퍼스는 학교 목록에서 따로 보여 준다.
