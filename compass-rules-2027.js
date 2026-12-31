@@ -1113,7 +1113,7 @@ Object.assign(COMPASS_UNITS_2027, {
     { unit: '목조형가구학과', group: '나', quota: 4, track: 'sArt' },
     { unit: '섬유미술·패션디자인과', group: '나', quota: 4, track: 'sArt' },
     { unit: '미술대학자율전공', group: '나', quota: 16, track: 'sArt' },
-    { unit: '공연예술학부 실용음악전공', group: '다', quota: 2, track: 'sArt' },
+    { unit: '공연예술학부 실용음악전공', group: '나', quota: 2, track: 'sArt' },
     { unit: '세종캠퍼스자율전공(자연·예능) (세종)', group: '다', quota: 53, track: 'jNat' },
     { unit: '세종캠퍼스자율전공(인문·예능) (세종)', group: '다', quota: 53, track: 'jHum' },
     { unit: 'AID융합과학기술대학자율전공 (세종)', group: '다', quota: 15, track: 'jNat' },

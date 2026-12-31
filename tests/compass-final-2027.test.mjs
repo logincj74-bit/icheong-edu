@@ -46,9 +46,9 @@ test('국립군산대 다군 수능 86명, 체육학부 26명', () => {
   const list = UNITS_2027.국립군산대학교; const sum = (g) => list.filter((u) => u.group === g).reduce((n, u) => n + (u.quota || 0), 0); assert.deepEqual([sum('다'), sum('가')], [86, 26]);
   assert.deepEqual(list.filter((u) => u.closed).map((u) => u.unit), ['미술학과', '산업디자인학과']); assert.ok(list.every((u) => u.final)); for (const u of list) if (u.planned) assert.ok(u.quota >= u.planned, u.unit);
 });
-test('12월 31일 공고 8곳: 군별 합계가 원문 총계와 같고, 이월 전보다 줄지 않는다', () => {
+test('12월 31일 공고 9곳: 군별 합계가 원문 총계와 같고, 이월 전보다 줄지 않는다', () => {
   const by = (name) => ['가', '나', '다'].map((g) => FINAL_2027[name].units.filter((u) => u[1] === g).reduce((n, u) => n + u[2], 0));
-  const want = { 한국기술교육대학교: [54, 58, 44], 한국항공대학교: [102, 77, 56], 성균관대학교: [627, 687, 183], 숭실대학교: [445, 329, 417 + 12 + 61], 인하대학교: [434, 559, 319], 홍익대학교: [81, 80, 790 + 338 + 2], 조선대학교: [162, 40, 0] };
+  const want = { 한국기술교육대학교: [54, 58, 44], 한국항공대학교: [102, 77, 56], 성균관대학교: [627, 687, 183], 숭실대학교: [445, 329, 417 + 12 + 61], 인하대학교: [434, 559, 319], 홍익대학교: [81, 80 + 2, 790 + 338], 가톨릭대학교: [199 + 64 + 41 + 10 + 14, 152 + 46, 94 + 40], 조선대학교: [162, 40, 0] };
   for (const [name, sums] of Object.entries(want)) assert.deepEqual(by(name), sums, name);
   for (const name of [...Object.keys(want), '이화여자대학교']) for (const u of UNITS_2027[name]) { assert.ok(u.final, name + u.unit); if (u.planned) assert.ok(u.quota >= u.planned, name + u.unit); }
 });
@@ -62,4 +62,7 @@ test('인하대에 이월로 열린 학과는 인문 반영 방법으로 계산�
 });
 test('조선대 의예과는 일반 9명과 지역인재 18명의 합계다', () => {
   assert.equal(UNITS_2027.조선대학교.find((u) => u.unit === '의예과').quota, 27);
+});
+test('홍익대 실용음악전공은 나군이다', () => {
+  assert.deepEqual(UNITS_2027.홍익대학교.filter((u) => u.unit.includes('실용음악')).map((u) => u.group), ['나']);
 });
