@@ -21,8 +21,9 @@ await go('서울대 경영');assert.deepEqual(await cards(),['서울대학교'])
 await go('서울 경영');assert.deepEqual((await cards()).sort(),['고려대학교','서울대학교','연세대학교']);
 await go('가상대 경영');assert.match(await page.locator('.susi-body .compass-result').innerText(),/대학 목록에서 찾지 못했어요/);
 await go('서울대 연세대 고려대 경영');assert.deepEqual(await cards(),['서울대학교','연세대학교','고려대학교']);assert.equal(await page.locator('.susi-compare tr').count(),4);
+assert.equal(await page.locator('.susi-chart-screen svg circle title').count(),12);assert.equal(await page.locator('.susi-chart-paper').isVisible(),false);
 const pick=page.locator('.susi-pick');for(const n of ['서울대','고려대'])await pick.getByRole('button',{name:n}).click();
-assert.deepEqual(await cards(),['서울대학교','고려대학교']);assert.equal(await pick.locator('[aria-pressed="true"]').count(),2);assert.equal(await page.locator('.susi-compare tr').count(),3);
+assert.deepEqual(await cards(),['서울대학교','고려대학교']);assert.equal(await page.locator('.susi-chart-screen svg circle title').count(),8);assert.equal(await pick.locator('[aria-pressed="true"]').count(),2);assert.equal(await page.locator('.susi-compare tr').count(),3);
 assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 await page.locator('.susi-actions button').click();await page.locator('.print-note input').fill('가상');await page.locator('.print-note').getByRole('button',{name:'PDF 저장'}).click();
 await page.locator('.susi-actions [role=status]',{hasText:'PDF를 만들었어요'}).waitFor({timeout:20000});

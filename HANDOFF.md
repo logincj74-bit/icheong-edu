@@ -1285,4 +1285,4 @@ Claude #48/#49/#50/#55/#56과 Work #51~#54/#57/#58을 합쳐 package/build/인�
 
 - 2026-12-31 정시 카드·대학 비교·학과 카드 출력: 수능최저가 비었거나 없는 정시는 줄을 숨긴다(program-card.js showsMinimum). 서울대 기회균형·중앙대 수능67·우석대 약학처럼 실제로 거는 정시만 표시.
 
-- 2026-12-31 수시 상담: 대학 이름을 함께 적으면('서울대 연세대 경영') 지역과 상관없이 그 대학만 찾는다(school-search.js pickSchools). 결과에서 대학을 골라 비교·출력·PDF 저장. PDF는 mbti-report.js의 청라 표지를 함께 쓴다(sections[].parts).
+- 2026-12-31 수시 상담: 대학 이름을 함께 적으면('서울대 연세대 경영') 지역과 상관없이 그 대학만 찾는다(school-search.js pickSchools). 결과에서 대학을 골라 비교·출력·PDF 저장. PDF는 mbti-report.js의 청라 표지를 함께 쓴다(sections[].parts). 그래프는 susi-chart.js(화면·출력 SVG, PDF 캔버스가 같은 그림).

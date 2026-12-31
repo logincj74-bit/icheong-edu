@@ -3,6 +3,7 @@ import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeM
 import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass71';
 import { departmentKeywords, resultSource } from './compass-consult.js?v=compass71';
 import { pickSchools } from './school-search.js?v=cmp109';
+import { chunkGroups, drawCuts, gradeAxis, toSvg } from './susi-chart.js?v=compass71';
 import { familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass71';
 
 const el = (tag, text, cls) => {
@@ -47,6 +48,39 @@ function cutCell(rows, grade, hasOther, program) {
   return td;
 }
 
+const plainName = (p) => p.program_name.replace(/학생부(교과|종합)|전형|위주|수시/g, '').replace(/\(\s*\)/g, '').replace(/^\s*\((.*)\)\s*$/, '$1').trim() || p.program_name;
+
+// 전형마다 작년 합격선을 한 줄로 모은다. 논술은 내신으로 정해지지 않아 뺀다.
+const CHART_ROWS = 40;
+function cutChart(cards, grade) {
+  const groups = []; let without = 0;
+  for (const c of cards) {
+    if (!c.results) continue;
+    const units = new Set(c.programs.map((p) => p.unit)); const rows = [];
+    for (const { program: p, rows: past } of linkResults(c.programs, c.results).linked) {
+      const kind = typeName(p); if (kind === '논술' || /논술/.test(p.program_name)) continue;
+      const byYear = new Map(); for (const r of past) { const cut = gradeCut(r); if (cut != null) byYear.set(r.result_year, [...(byYear.get(r.result_year) || []), cut]); }
+      const years = [...byYear].map(([y, cuts]) => ({ year: y, cuts })).sort((a, b) => b.year - a.year).slice(0, 3);
+      if (!years.length) { without += 1; continue; }
+      const plain = plainName(p); const sides = new Set(years[0].cuts.map((x) => compareCut(grade, x).side));
+      const minimum = { none: '최저 없음', met: '최저 충족', fail: '최저 부족', check: '최저 원문 확인' }[p.judged.status];
+      rows.push({ name: `${units.size > 1 ? `${shortUnit(p.unit)} ` : ''}${plain}${kind && !plain.includes(kind) ? ` (${kind})` : ''}`, sub: [minimum, regionKind(p) && `${regionKind(p)} 자격`].filter(Boolean).join(' · '), quota: p.quota == null ? null : Number(p.quota), years, side: sides.size === 1 ? [...sides][0] : 'over', gap: grade.exact && years[0].cuts.length === 1 ? compareCut(grade, years[0].cuts[0]).text : '' });
+    }
+    if (rows.length) groups.push({ name: c.name, note: `${c.region}${units.size === 1 ? ` · ${[...units][0]}` : ''}`, rows: rows.sort((a, b) => Math.max(...b.years[0].cuts) - Math.max(...a.years[0].cuts)) });
+  }
+  const total = groups.reduce((n, g) => n + g.rows.length, 0);
+  if (!total) return null;
+  const box = el('section', null, 'susi-chart'); box.append(el('h4', '내신과 작년 합격선'));
+  if (total > CHART_ROWS) { box.append(el('small', `전형이 ${total}개라 그래프로 그리기에는 많아요. 대학을 몇 곳만 고르거나 학과를 함께 적어 주세요.`)); return box; }
+  const axis = gradeAxis(groups, grade); const label = `전형 ${total}개의 작년 합격선과 학생 내신 비교. 같은 숫자가 아래 대학별 표에 있어요.`;
+  const screen = el('div', null, 'susi-chart-screen'); const paper = el('div', null, 'susi-chart-paper'); let drawn = 0;
+  const draw = () => { const w = Math.round(Math.min(940, Math.max(290, screen.clientWidth || Math.min(innerWidth, 1040) - 90))); if (Math.abs(w - drawn) < 12) return; drawn = w; screen.replaceChildren(toSvg(drawCuts(groups, grade, w, axis), label)); };
+  draw(); if (globalThis.ResizeObserver) new ResizeObserver(() => { if (screen.clientWidth) draw(); }).observe(screen);
+  paper.drawings = chunkGroups(groups, 17).map((g) => drawCuts(g, grade, 640, axis)); paper.append(...paper.drawings.map((d) => toSvg(d, label)));
+  box.append(screen, paper, el('small', `점이 학생 내신보다 오른쪽이면 안쪽, 왼쪽이면 바깥쪽이에요. 합격선은 대학이 발표한 70% 컷이고 합격 확률이 아니에요.${without ? ` 비교할 작년 합격선이 없는 전형 ${without}개는 아래 표에만 있어요.` : ''}`));
+  return box;
+}
+
 // 결과 맨 위 요약. 이름이 이어진 작년 합격선이 있는 전형만, 최저를 못 맞추면 뺀다.
 function overview(cards, grade) {
   const groups = { in: [], over: [], out: [] };
@@ -70,7 +104,7 @@ function overview(cards, grade) {
       const kind = typeName(p);
       // 논술은 내신이 아니라 논술 시험으로 정해지므로 내신 합격선으로 안쪽·바깥쪽을 말하지 않는다.
       if (kind === '논술' || /논술/.test(p.program_name)) continue;
-      const plain = p.program_name.replace(/학생부(교과|종합)|전형|위주|수시/g, '').replace(/\(\s*\)/g, '').replace(/^\s*\((.*)\)\s*$/, '$1').trim() || p.program_name;
+      const plain = plainName(p);
       groups[found.side].push({ cut, related: p.same === false, text: `${label(p)}${plain}${kind && !plain.includes(kind) ? ` (${kind})` : ''} ${cut}${pastUnit(row, p) ? ` [작년 ${row.unit}]` : ''}${p.same === false ? ' · 관련 학과' : ''}${row.result_year < latest ? ` (${row.result_year}년)` : ''}${p.judged.status === 'check' ? ' · 최저 원문 확인' : ''}` });
       }
     }
@@ -171,6 +205,8 @@ function reportSections(intro, view, memo) {
   const bullets = (ul) => ({ type: 'text', text: [...ul.children].map((li) => `· ${li.textContent}`).join('\n'), list: true });
   const tableOf = (t) => { const [head, ...rows] = [...t.querySelectorAll('tr')].map((tr) => [...tr.children].map(cell)); return { type: 'table', header: head, rows }; };
   const plain = (n) => { const out = []; for (const x of n.children) {
+    if (x.drawings) { out.push(...x.drawings.map((drawing) => ({ type: 'draw', drawing }))); continue; }
+    if (x.matches('.susi-chart-screen')) continue;
     if (x.matches('details,small,button')) { if (x.matches('small')) out.push({ type: 'text', text: x.textContent }); continue; }
     if (x.matches('h4')) out.push({ type: 'heading', text: x.textContent });
     else if (x.matches('ul')) out.push(bullets(x));
@@ -180,7 +216,7 @@ function reportSections(intro, view, memo) {
   } return out; };
   const sections = [{ title: '성적과 조건', parts: plain(intro) }]; const main = { title: '대학별 전형', parts: [] }; const more = []; const notes = { title: '알아 두기', parts: [] };
   for (const x of view.children) {
-    if (x.matches('.susi-compare,.susi-overview')) sections.push({ title: x.querySelector('h4').textContent, parts: plain(x).slice(1) });
+    if (x.matches('.susi-chart,.susi-compare,.susi-overview')) sections.push({ title: x.querySelector('h4').textContent, parts: plain(x).slice(1) });
     else if (x.matches('.susi-card')) main.parts.push(...plain(x));
     else if (x.matches('details')) { if (x.open) more.push({ title: x.querySelector('summary').textContent.replace(' 보기', ''), parts: [...x.children].flatMap((c) => (c.matches('summary') ? [] : c.matches('p') ? [{ type: 'text', text: c.textContent }] : plain(c))) }); }
     else if (x.matches('p') && !x.matches('.susi-screen')) notes.parts.push({ type: 'text', text: x.textContent });
@@ -355,7 +391,8 @@ export function buildSusiView(db, printResult, user) {
         view.append(el('p', `${new Set(using.map((p) => p.university)).size}개 대학, 전형 ${using.length}개${!picked.size && all.length > shown.length ? ` (특별전형 ${all.length - shown.length}개는 숨김)` : ''}`, 'source-note'));
         const cardsOf = (programs) => cards.map((c) => ({ ...c, results: loaded.get(c.name), programs: foldRegionDoctor(programs.filter((p) => p.university === c.name && p.region === c.region)) })).filter((c) => c.programs.length);
         const show = (box, list) => {
-          if (list.length > 1 && list.length <= 8) box.append(compareTable(list));
+          const chart = list.length <= 8 ? cutChart(list, grade) : null; if (chart) box.append(chart);
+        if (list.length > 1 && list.length <= 8) box.append(compareTable(list));
           const top = overview(list, grade);
           if (top) box.append(top);
           for (const c of list) box.append(universityCard(c.name, c.region, c.programs, c.results, grade, special.checked));

@@ -1,5 +1,6 @@
 // 상담용 출력물: 표지(청라 로고·학생 이름·학원 연락처)와 본문을 A4 쪽으로 직접 그린다. 인쇄와 PDF가 같은 쪽을 쓴다.
 import { jpegPdf } from './release-data.js?v=cmp109';
+import { toCanvas } from './susi-chart.js?v=compass71';
 import { parseBody, shortTitle, vocabulary } from './mbti-text.js?v=cmp109';
 
 export const ACADEMY = { name: '독학재수학원 청라', address: '전주시 완산구 우전로 334, 2층 (기전여고 사거리)', phones: ['상담 010-8664-2052', '학원 063-255-2052'], instagram: '@cheongla_edu', instagramUrl: 'instagram.com/cheongla_edu' };
@@ -83,6 +84,7 @@ function layout(ctx, sections, words) {
     y += 1.5 * mm; put({ t: 'rect', x: LEFT, y, w: RIGHT - LEFT, h: 0.5 * mm, color: NAVY }); y += 6.5 * mm;
     for (const part of s.parts || parseBody(s.body, words)) {
       if (part.type === 'table') table(part);
+      else if (part.type === 'draw') { const scale = (RIGHT - LEFT) / part.drawing.width; need(part.drawing.height * scale); put({ t: 'draw', drawing: part.drawing, x: LEFT, y, scale }); y += part.drawing.height * scale + 3 * mm; }
       else if (part.type === 'text') paragraph(part.text, { list: part.list });
       else {
         if (y > TOP) y += 2.5 * mm; need(24 * mm);
@@ -127,7 +129,7 @@ export async function reportPages({ heading, lead: big = '', student = '', secti
   const running = [big, heading].filter(Boolean).join(' ');
   for (let i = 0; i < pages.length; i += 1) {
     clear(); text(running, LEFT, 20 * mm, 9, 600, SOFT); if (who) text(who, RIGHT, 20 * mm, fit(who, 9, 700, 70 * mm), 700, NAVY, 'right'); bar(LEFT, 23.5 * mm, RIGHT - LEFT, 0.25 * mm, LINE);
-    for (const op of pages[i]) if (op.t === 'rect') bar(op.x, op.y, op.w, op.h, op.color); else { ctx.font = op.font; ctx.fillStyle = op.color; ctx.fillText(op.text, op.x, op.y); }
+    for (const op of pages[i]) if (op.t === 'rect') bar(op.x, op.y, op.w, op.h, op.color); else if (op.t === 'draw') toCanvas(ctx, op.drawing, op.x, op.y, op.scale, FONT); else { ctx.font = op.font; ctx.fillStyle = op.color; ctx.fillText(op.text, op.x, op.y); }
     bar(LEFT, H - 19 * mm, RIGHT - LEFT, 0.25 * mm, LINE); text(`${ACADEMY.name}   063-255-2052   ${ACADEMY.instagram}`, LEFT, H - 13.5 * mm, 8.5, 400, SOFT); text(`${i + 2} / ${pages.length + 1}`, RIGHT, H - 13.5 * mm, 9, 700, NAVY, 'right');
     if (i === pages.length - 1) text(closing, LEFT, H - 21.5 * mm, 8, 400, SOFT);
     await done();
