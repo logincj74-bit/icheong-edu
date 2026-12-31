@@ -51,7 +51,7 @@
   home.querySelector('.home-search').addEventListener('submit',e=>{e.preventDefault();homeSearch(home.querySelector('#homeSearch').value);});
   home.querySelectorAll('[data-home-univ]').forEach(b=>b.addEventListener('click',()=>window.EduOpenUniversity?window.EduOpenUniversity(b.dataset.homeUniv):homeSearch(b.dataset.homeUniv)));
   home.querySelectorAll('[data-home-dept]').forEach(b=>b.addEventListener('click',()=>homeSearch(b.dataset.homeDept)));
-  const coachingTopics=[['introduction','MBTI 학습법 소개'],['group','MBTI 기질별 학습성향'],['parent','학부모 MBTI 학습지도 안내'],['type','기질·유형별 MBTI 학습법']];
+  const coachingTopics=[['type','나의 유형별 학습법'],['group','기질별 학습성향'],['parent','학부모 MBTI 학습지도 안내'],['introduction','MBTI 학습법 소개']];
   function openCoaching(topic){window.EduShell.go('coaching');const select=document.getElementById('coachingCategory');if(select&&select.value!==topic){select.value=topic;select.dispatchEvent(new Event('change'));}}
   for(const [id,label,symbol,description] of menus.filter(m=>moreIds.includes(m[0])).sort((x,y)=>moreIds.indexOf(x[0])-moreIds.indexOf(y[0]))){
     if(id==='coaching'){
