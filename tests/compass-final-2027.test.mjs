@@ -30,3 +30,12 @@ test('학과 이름이 어긋나면 조용히 넘어가지 않는다', () => {
   assert.throws(() => withFinal(units, { 가상대: { asOf: 'x', units: [['나', '가', 1]] } })); assert.throws(() => withFinal(units, { 가상대: { asOf: 'x', units: [['가', '가', 1, 'x']] } }));
   assert.deepEqual(withFinal(units, { 가상대: { asOf: 'x', units: [['가', '가', 1]] } }).가상대, [{ unit: '가', group: '가', quota: 1, track: 'x', final: { asOf: 'x', mayChange: false } }]);
 });
+test('12월 30·31일 공고: 합계가 원문과 같고, 이월 전 인원보다 줄지 않는다', () => {
+  const sum = (name, want = () => true) => FINAL_2027[name].units.filter((u) => want(u[0])).reduce((n, u) => n + u[2], 0); const top = (u) => u.includes('교과우수');
+  assert.deepEqual([sum('서울대학교'), sum('중앙대학교'), sum('건국대학교'), sum('전주교육대학교')], [1266, 1771 + 159 + 76, 1345, 125]); assert.deepEqual([sum('고려대학교', (u) => !top(u)), sum('고려대학교', top)], [1139, 600]);
+  for (const name of ['서울대학교', '고려대학교', '중앙대학교', '건국대학교', '전주교육대학교']) for (const u of UNITS_2027[name]) if (u.planned) assert.ok(u.quota >= u.planned, `${name} ${u.unit}`);
+  assert.equal(quotaFull(UNITS_2027.서울대학교.find((u) => u.unit === '의학과 (지역균형)')), '올해 10명 모집 (수시 이월 전)');
+});
+test('올해 뽑지 않는 학과는 그렇게 적는다', () => {
+  const u = UNITS_2027.중앙대학교.find((x) => x.unit === '유럽문화학부 독일어문학'); assert.equal(u.closed, true); assert.equal(u.carry, undefined); assert.equal(quotaShort(u), '올해는 뽑지 않아요'); assert.match(quotaFull(u), /뽑지 않아요\. 12월 30일/);
+});

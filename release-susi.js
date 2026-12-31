@@ -1,11 +1,11 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass73';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass73';
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass73';
-import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass73';
-import { pickSchools } from './school-search.js?v=cmp111';
-import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass73';
-import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass73';
+import { campusRegion, compareCut, foldRegionDoctor, gradeCut, isSpecial, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail } from './susi-consult.js?v=compass74';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass74';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass74';
+import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass74';
+import { pickSchools } from './school-search.js?v=cmp112';
+import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass74';
+import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass74';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -74,7 +74,7 @@ function cutChart(cards, grade) {
     const box = el('section', null, 'susi-chart'); box.append(el('h4', '내신과 작년 합격선'));
     box.append(el('small', `전형이 ${total}개라 그래프로 그리기에는 많아요. 대학을 몇 곳만 고르거나 학과를 함께 적어 주세요.`)); return box; }
   const axis = gradeAxis(groups, grade); const label = `전형 ${total}개의 작년 합격선과 학생 내신 비교. 같은 숫자가 아래 대학별 표에 있어요.`;
-  return chartBox('내신과 작년 합격선', { groups, label, draw: (g, w) => drawCuts(g, grade, w, axis), note: `점이 학생 내신보다 오른쪽이면 안쪽, 왼쪽이면 바깥쪽이에요. 합격선은 대학이 발표한 70% 컷이고 합격 확률이 아니에요.${without ? ` 비교할 작년 합격선이 없는 전형 ${without}개는 아래 표에만 있어요.` : ''}` });
+  return chartBox('내신과 작년 합격선', { groups, label, perPage: 11, draw: (g, w) => drawCuts(g, grade, w, axis), note: `학생 내신이 초록에 있으면 작년 합격선보다 좋고, 붉은색에 있으면 부족해요.${grade.exact ? '' : ' 두 색에 걸치면 아직 알 수 없으니 석차를 넣어 주세요.'} 합격선은 작년 등록자 100명 가운데 70등쯤의 내신(70% 컷)이고, 올해 합격을 보장하지 않아요.${without ? ` 비교할 작년 합격선이 없는 전형 ${without}개는 아래 표에만 있어요.` : ''}` });
 }
 
 // 결과 맨 위 요약. 이름이 이어진 작년 합격선이 있는 전형만, 최저를 못 맞추면 뺀다.
@@ -98,7 +98,7 @@ function overview(cards, grade) {
       const found = compareCut(grade, cut);
       if (!found || p.judged.status === 'fail') continue;
       const kind = typeName(p);
-      // 논술은 내신이 아니라 논술 시험으로 정해지므로 내신 합격선으로 안쪽·바깥쪽을 말하지 않는다.
+      // 논술은 내신이 아니라 논술 시험으로 정해지므로 내신 합격선과 견주지 않는다.
       if (kind === '논술' || /논술/.test(p.program_name)) continue;
       const plain = plainName(p);
       groups[found.side].push({ cut, related: p.same === false, text: `${label(p)}${plain}${kind && !plain.includes(kind) ? ` (${kind})` : ''} ${cut}${pastUnit(row, p) ? ` [작년 ${row.unit}]` : ''}${p.same === false ? ' · 관련 학과' : ''}${row.result_year < latest ? ` (${row.result_year}년)` : ''}${p.judged.status === 'check' ? ' · 최저 원문 확인' : ''}` });
@@ -108,7 +108,7 @@ function overview(cards, grade) {
   if (!groups.in.length && !groups.over.length && !groups.out.length) return null;
   const box = el('section', null, 'susi-overview');
   box.append(el('h4', '한눈에 보기'));
-  for (const [side, title] of [['in', '작년 합격선 안쪽'], ['over', '걸침 (석차를 넣어 확인)'], ['out', '작년 합격선 바깥쪽']]) {
+  for (const [side, title] of [['in', '작년 합격선보다 좋아요'], ['over', '아직 알 수 없어요 (석차를 넣어 확인)'], ['out', '작년 합격선에 부족해요']]) {
     const list = groups[side].sort((a, b) => a.related - b.related || b.cut - a.cut);
     if (!list.length) continue;
     const row = el('div', null, `susi-over-${side}`);
