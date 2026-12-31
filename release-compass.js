@@ -2,18 +2,18 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass69';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass69';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass69';
-import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass69';
-import { referencePosition } from './compass-reference.js?v=compass69';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass69';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass69';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass69';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass69';
-import { buildSusiView } from './release-susi.js?v=compass69';
-import { buildFindView } from './release-find.js?v=compass69';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass69';
+import { calculateCompass } from './compass-engine.js?v=compass70';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass70';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass70';
+import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass70';
+import { referencePosition } from './compass-reference.js?v=compass70';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass70';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass70';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass70';
+import { findPlaces, lastYearRow } from './compass-find.js?v=compass70';
+import { buildSusiView } from './release-susi.js?v=compass70';
+import { buildFindView } from './release-find.js?v=compass70';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass70';
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {

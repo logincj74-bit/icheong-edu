@@ -37,7 +37,7 @@ module.exports=base.replace("from(name){", `from(name){
     return {data:{records:all.slice(from,to),has_more:all.length>to}};}
    const row=window.admissionsLegacy?program:{
     ...program,review_status:'unconfirmed',source_page:'14,31',doc_version:'가상 v2',correction_notice:true,
-    source_excerpt:'공개 금지 가상 원문',source:{...program.source,supersede_relation:'unconfirmed'}
+    source_excerpt:'공개 금지 가상 원문',source:{...program.source,supersede_relation:'unconfirmed'},...window.fixtureRow
    };
    return {data:{records:[row],has_more:false}};
   }

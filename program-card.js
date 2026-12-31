@@ -16,6 +16,12 @@ export function minimumLines(text) {
   if (!t) return ['미확인'];
   return NONE.test(t) ? ['없음'] : splitLines(t).map(pageNote);
 }
+// 정시는 수능으로 뽑아 대부분 수능최저가 없다. 비었거나 없다고 적힌 정시는 줄을 만들지 않고, 조건을 실제로 거는 정시만 보여 준다.
+export function showsMinimum(row) {
+  if (row.round !== 'jeongsi') return true;
+  const t = String(row.csat_minimum ?? '').trim();
+  return Boolean(t) && !NONE.test(t) && !/^(없음|미적용|해당 ?없음|수능 ?최저학력 ?기준을 적용하지 않음)(?!.*등급)/.test(t);
+}
 export function methodLines(text) {
   const t = String(text ?? '').trim();
   if (!t) return ['미확인'];
