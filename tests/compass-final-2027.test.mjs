@@ -75,3 +75,10 @@ test('한양대 유기나노공학과는 가군, 관광학부와 수학과는 �
   const at = (unit) => { const u = UNITS_2027.한양대학교.find((x) => x.unit === unit); return [u.group, u.track]; };
   assert.deepEqual([at('유기나노공학과'), at('관광학부'), at('수학과')], [['가', 'natGa'], ['나', 'humNa'], ['나', 'natNa']]);
 });
+test('단국대: 캠퍼스별·군별 합계가 원문과 같고, 이월로 열린 세 곳은 요강의 방법으로 계산한다', () => {
+  const by = (cheonan) => ['가', '나', '다'].map((g) => UNITS_2027.단국대학교.filter((u) => u.group === g && u.unit.endsWith('(천안)') === cheonan).reduce((n, u) => n + u.quota, 0));
+  assert.deepEqual([by(false), by(true)], [[225 + 18, 283 + 12, 298 + 40], [338 + 18, 266 + 35, 195 + 96]]);
+  for (const u of UNITS_2027.단국대학교) { assert.ok(u.final, u.unit); if (u.planned) assert.ok(u.quota >= u.planned, u.unit); }
+  const at = (unit) => { const u = UNITS_2027.단국대학교.find((x) => x.unit === unit); return [u.group, u.quota, u.track]; };
+  assert.deepEqual([at('무용과 발레'), at('율곡혁신칼리지(인문사회계열광역) (천안)'), at('율곡혁신칼리지(자연공학계열광역) (천안)')], [['나', 1, 'jMusic'], ['다', 3, 'cHum'], ['다', 2, 'cNat']]);
+});
