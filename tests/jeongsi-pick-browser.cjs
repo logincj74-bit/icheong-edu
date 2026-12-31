@@ -1,0 +1,43 @@
+// 정시 상담(대학 골라 비교): 대학 이름으로 찾기, 대학 골라 비교하기, 고른 대학만 출력·PDF 저장(모두 가상 자료).
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');const {chromium,webkit}=require('playwright');
+const root=path.join(__dirname,'..');let sdk=require(root+'/tests/release-fixture-sdk.cjs');
+const R=[];const cut=(university,unit,group,base,over={})=>R.push({university,unit,campus:null,round:'jeongsi',state:'published',result_year:2026,program_type:'csat',program_name:'일반전형',csat_group:group,quota:20,extra_admits:7,final_cut_70:null,score_basis:'최종등록자 백분위',source_title:'가상 자료',note:`백분위 70% 국어 ${base} 수학 ${base-1} 탐구1 사탐 ${base-2} 탐구2 사탐 ${base-1} 영어등급 2 한국사등급 2`,...over});
+cut('서울대학교','경영대학','na',97);cut('연세대학교','경영학과','ga',95);cut('고려대학교','경영대학','ga',93);cut('전북대학교','경상계열','na',80);
+sdk=sdk.replace('async rpc(name, args = {}) {',`async rpc(name, args = {}) {
+ const R=${JSON.stringify(R)};if(name==='edu_member_list_results')return {data:R.filter(r=>r.university===args.p_university),error:null};`);
+(async()=>{const b=await (process.env.EDU_BROWSER==='webkit'?webkit:chromium).launch();const errors=[];try{const page=await b.newPage({viewport:{width:390,height:844},acceptDownloads:true});page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));
+await page.route('https://pilot.invalid/**',route=>{const u=new URL(route.request().url()).pathname;const file=u.split('/').pop()||'index.html';const ext=path.extname(file);const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png'}[ext];const local=path.join(root,ext==='.png'?path.join('assets',file):file);if(!mime||!fs.existsSync(local))return route.abort();return route.fulfill({body:fs.readFileSync(local),contentType:mime});});
+await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({body:sdk,contentType:'application/javascript'}));
+await page.goto('https://pilot.invalid/?curriculum&admin=owner');await page.waitForFunction(()=>window.EduShell);await page.waitForTimeout(1000);
+await page.evaluate(()=>window.EduShell.go('compass'));await page.locator('.compass-tabs button',{hasText:'정시 상담'}).click();
+const L=t=>page.locator('.compass-jeongsi label',{hasText:new RegExp('^'+t)}).locator('input,select').first();
+const go=async q=>{await L('대학과 학과').fill(q);for(const n of ['탐구 1 표준점수','탐구 2 표준점수'])if(await L(n).isVisible())await L(n).fill('65');await page.locator('.compass-jeongsi form>button',{hasText:'정시 비교하기'}).click();await page.waitForFunction(()=>!document.querySelector('.compass-jeongsi form>button').disabled);};
+const out=page.locator('.compass-jeongsi .compass-result');const cards=async()=>(await out.locator('.susi-card h4').allInnerTexts()).map(t=>t.split(' ')[0]);
+for(const [n,v] of [['국어 백분위',94],['국어 표준점수',131],['수학 백분위',93],['수학 표준점수',132],['탐구 1 백분위',92],['탐구 2 백분위',91]])await L(n).fill(String(v));
+// 1. 대학 네 곳을 적으면 네 곳이 적은 순서로 나오고, 견줄 수 없는 곳은 이유가 보인다.
+await go('서울대 연세대 고려대 전북대 경영');
+assert.deepEqual(await cards(),['서울대학교','연세대학교','고려대학교','전북대학교']);
+assert.equal(await out.locator('.susi-chart-screen svg').count(),1);
+assert.match(await out.locator('.susi-card').first().innerText(),/제2외국어/);
+assert.doesNotMatch(await out.innerText(),/NaN|undefined|null/);
+assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+// 2. 두 곳만 고르면 제목·표·조건에 고르지 않은 대학이 남지 않는다.
+const chip=n=>out.locator('.susi-pick button',{hasText:n});
+await chip('연세대').click();await chip('고려대').click();
+assert.deepEqual(await cards(),['연세대학교','고려대학교']);
+assert.equal(await out.locator('h3').first().innerText(),'연세대·고려대 경영 정시 상담');
+assert.doesNotMatch(await out.locator('.susi-intro').innerText()+await out.locator('.susi-view').innerText(),/전북대|서울대/);
+// 3. PDF로 저장한다. 파일 이름은 컴퓨터의 언어 설정에 따라 바뀌어 읽히므로 링크에서 직접 확인한다.
+await page.evaluate(()=>{const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download)globalThis.savedAs=this.download;return click.call(this);};});
+await out.locator('.susi-actions button').click();await page.locator('.print-note input').fill('김하늘');
+const [file]=await Promise.all([page.waitForEvent('download'),page.locator('.print-note').getByRole('button',{name:'PDF 저장'}).click()]);
+assert.ok(file);assert.equal(await page.evaluate(()=>globalThis.savedAs),'청라-정시상담-연세대고려대경영-김하늘.pdf');
+// 4. 없는 대학은 이름을 알려 준다. 지역만 적어도 찾는다.
+await go('없는대 경영');assert.match(await out.innerText(),/없는대/);assert.equal(await out.locator('.susi-card').count(),0);
+await go('전북 간호');assert.ok((await cards()).includes('원광대학교'));assert.ok(!(await cards()).includes('서울대학교'));
+// 5. 한 학과 자세히는 그대로 쓸 수 있고, 2028로 바꿔도 비교된다.
+await page.locator('.compass-modes button',{hasText:'한 학과 자세히'}).click();assert.equal(await L('대학과 학과').isVisible(),false);
+await page.locator('.compass-modes button',{hasText:'대학 골라 비교'}).click();
+await L('학년도').selectOption('2028');await go('전북대 경영');assert.match(await out.innerText(),/통합형/);assert.deepEqual(await cards(),['전북대학교']);
+assert.deepEqual(errors,[]);console.log('jeongsi school picker passed');
+}finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});
