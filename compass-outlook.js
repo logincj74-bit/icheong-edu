@@ -1,5 +1,5 @@
 // 합격나침반: 작년 충원·이월·모집군과 2년간 합격선 변화 (순수 함수). 원문에 있는 값만 옮기고 예측하지 않는다.
-import { publishedPercentile } from './compass-consult.js?v=compass71';
+import { publishedPercentile } from './compass-consult.js?v=compass72';
 
 const GROUPS = { ga: '가', na: '나', da: '다' };
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));

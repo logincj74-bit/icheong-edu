@@ -2,18 +2,19 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass71';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass71';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass71';
-import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass71';
-import { referencePosition } from './compass-reference.js?v=compass71';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass71';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass71';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass71';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass71';
-import { buildSusiView } from './release-susi.js?v=compass71';
-import { buildFindView } from './release-find.js?v=compass71';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass71';
+import { calculateCompass } from './compass-engine.js?v=compass72';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass72';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass72';
+import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass72';
+import { referencePosition } from './compass-reference.js?v=compass72';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass72';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass72';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass72';
+import { findPlaces, lastYearRow } from './compass-find.js?v=compass72';
+import { countUnits, pickPlaces, showPlaces, unitsFor } from './release-jeongsi-pick.js?v=compass72';
+import { buildSusiView } from './release-susi.js?v=compass72';
+import { buildFindView } from './release-find.js?v=compass72';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass72';
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {
@@ -293,7 +294,7 @@ const outlook = async (university, unit) => {
     pane.hidden = view !== pane; susi.hidden = view !== susi; find.hidden = view !== find; combo.view.hidden = view !== combo.view;
     for (const [button, target] of [[toFind, find], [toJeongsi, pane], [toCombo, combo.view], [toSusi, susi]]) button.setAttribute('aria-pressed', String(target === view));
   };
-  const tabButton = (text, view) => { const b = el('button', text); b.type = 'button'; b.addEventListener('click', () => { if (view === pane) setTogether(yearSelect.value === '2027' && combo.picks('2027').length > 0); show(view); }); tabs.append(b); return b; };
+  const tabButton = (text, view) => { const b = el('button', text); b.type = 'button'; b.addEventListener('click', () => { if (view === pane) setMode(yearSelect.value === '2027' && combo.picks('2027').length > 0 ? 'combo' : mode === 'one' ? 'one' : 'pick'); show(view); }); tabs.append(b); return b; };
   const toFind = tabButton('대학 찾기', find);
   const toJeongsi = tabButton('정시 상담', pane);
   const toCombo = tabButton('지원 조합', combo.view);
@@ -304,10 +305,12 @@ const outlook = async (university, unit) => {
   const yearNote = el('p', null, 'pilot-note');
   // 지원 조합을 담아 두었으면 성적 한 번으로 모두 견준다. 한 학과만 자세히 볼 수도 있다.
   const modes = el('div', null, 'find-groups compass-modes');
-  const modeButton = (text, on) => { const b = el('button', text); b.type = 'button'; b.addEventListener('click', () => setTogether(on)); modes.append(b); return b; };
-  const toAll = modeButton('지원 조합 비교', true); const toOne = modeButton('한 학과 자세히', false);
+  const modeButton = (text, name) => { const b = el('button', text); b.type = 'button'; b.addEventListener('click', () => { result.replaceChildren(); setMode(name); }); modes.append(b); return b; };
+  const toPicked = modeButton('대학 골라 비교', 'pick'); const toAll = modeButton('지원 조합 비교', 'combo'); const toOne = modeButton('한 학과 자세히', 'one');
+  const wantedLabel = el('label', '대학과 학과', 'compass-wanted'); const wanted = el('input'); wanted.type = 'search'; wanted.placeholder = '예: 서울대 연세대 경영'; wanted.maxLength = 80; wanted.enterKeyHint = 'search';
+  wantedLabel.append(wanted, el('small', '대학은 여러 곳 적어도 돼요. \'전북 간호\'처럼 지역을 적거나 학과만 적어도 돼요.', 'source-note'));
   const chosen = el('p', null, 'compass-chosen');
-  pane.append(yearNote, modes, chosen);
+  pane.append(yearNote, modes, chosen, wantedLabel);
 
   const form = el('form', null, 'filters');
   const field = (label, input) => {
@@ -511,21 +514,29 @@ const outlook = async (university, unit) => {
       for (const input of [koreanMax, mathMax]) toggle(input, Boolean(rule?.needs?.includes('koreanMathMax')));
     }
   }
-  for (const select of [inq1Type, inq2Type]) select.addEventListener('change', () => (together ? showTogether() : showUnitInputs()));
+  for (const select of [inq1Type, inq2Type]) select.addEventListener('change', () => (mode === 'one' ? showUnitInputs() : showNeeded()));
 
   // 지원 조합 비교: 담은 대학들이 쓰는 칸만 보인다. 전국 최고점은 비워 두면 그 대학만 계산을 미룬다.
-  let together = false;
-  for (const input of [yearSelect, univSelect, unitSearch, unitSelect, trackSelect]) input.closest('label').classList.add('one-only');
+  // 대학 골라 비교: 적은 대학들이 쓰는 칸만 보인다.
+  let mode = 'pick';
+  yearSelect.closest('label').classList.add('combo-hide');
+  for (const input of [univSelect, unitSearch, unitSelect, trackSelect]) input.closest('label').classList.add('one-only');
   const comboRules = () => combo.picks('2027').map((p) => {
     const unit = UNITS_2027[p.university]?.find((u) => u.unit === p.unit && u.group === p.group);
     return COMPASS_RULES_2027.find((r) => r.university === p.university && r.track === unit?.track);
   }).filter(Boolean);
-  function showTogether() {
-    const rules = comboRules(); const any = (f) => rules.some(f);
+  const wantedPlan = () => { const units = yearData().units; const place = pickPlaces(Object.keys(units), wanted.value.trim()); return { place, plan: unitsFor(units, place) }; };
+  const pickRules = () => {
+    const { units } = wantedPlan().plan; const now = yearSelect.value === '2027';
+    return Object.entries(units).flatMap(([name, list]) => { const tracks = new Set(list.map((u) => u.track)); return yearData().rules.filter((r) => r.university === name && (!now || tracks.has(r.track))); });
+  };
+  const showNeeded = () => showTogether(mode === 'combo' ? comboRules() : pickRules());
+  function showTogether(rules) {
+    const now = yearSelect.value === '2027'; const any = (f) => rules.some(f);
     const toggle = (input, on) => { input.closest('label').hidden = !on; input.disabled = !on; };
-    const needs = (name) => any((r) => COMPASS_RULES_2027.some((x) => x.university === r.university && x.needs?.includes(name)));
+    const needs = (name) => !now || any((r) => COMPASS_RULES_2027.some((x) => x.university === r.university && x.needs?.includes(name)));
     const science = any((r) => r.scienceCombo || r.scienceFirst || r.scienceTwoBonus || r.scienceTwoAdd || r.bothScienceBy || r.scienceNeed || r.subjectBonus);
-    toggle(koreanType, true); toggle(mathType, true);
+    toggle(koreanType, now); toggle(mathType, now);
     toggle(inq1Subject, science && inq1Type.value === 'science'); toggle(inq2Subject, science && inq2Type.value === 'science');
     toggle(secondLanguage, any((r) => r.secondLanguageTable));
     const byGrade = any((r) => r.kind === 'gradeTop');
@@ -534,22 +545,39 @@ const outlook = async (university, unit) => {
     for (const input of [koreanMax, mathMax]) toggle(input, needs('maxStandard') || any((r) => r.needs?.includes('koreanMathMax')));
     for (const input of [inqMax, inq2Max]) toggle(input, needs('maxStandard') || needs('inquiryMax'));
   }
-  function setTogether(on) {
-    const picks = combo.picks('2027');
-    const before = together;
-    together = on && picks.length > 0;
-    if (together && yearSelect.value !== '2027') { yearSelect.value = '2027'; fillYear(); }
-    modes.hidden = !picks.length;
-    toAll.textContent = `지원 조합 ${picks.length}곳 비교`;
-    toAll.setAttribute('aria-pressed', String(together)); toOne.setAttribute('aria-pressed', String(!together));
-    chosen.hidden = !together;
+  function setMode(name) {
+    const picks = combo.picks('2027'); const before = mode;
+    mode = name === 'combo' && !picks.length ? 'pick' : name;
+    if (mode === 'combo' && yearSelect.value !== '2027') { yearSelect.value = '2027'; fillYear(); }
+    toAll.hidden = !picks.length; toAll.textContent = `지원 조합 ${picks.length}곳`;
+    for (const [b, m] of [[toPicked, 'pick'], [toAll, 'combo'], [toOne, 'one']]) b.setAttribute('aria-pressed', String(mode === m));
+    chosen.hidden = mode !== 'combo'; wantedLabel.hidden = mode !== 'pick';
     chosen.textContent = picks.map((p) => `${p.group}군 ${p.university.replace(/학교(?=$| )/, '')} ${p.unit}`).join(' · ');
-    form.classList.toggle('is-combo', together);
-    submit.textContent = together ? '지원 조합과 비교하기' : '환산점수 계산';
-    for (const input of [koreanMax, mathMax, inqMax, inq2Max]) input.required = !together && yearSelect.value === '2027';
-    if (together) { result.replaceChildren(); showTogether(); } else if (before) { showInputs(); showUnitInputs(); }
+    form.classList.toggle('is-combo', mode !== 'one'); form.classList.toggle('is-picks', mode === 'combo');
+    submit.textContent = { combo: '지원 조합과 비교하기', pick: '정시 비교하기', one: '환산점수 계산' }[mode];
+    for (const input of [koreanMax, mathMax, inqMax, inq2Max]) input.required = mode === 'one' && yearSelect.value === '2027';
+    if (mode !== 'one') { if (before !== mode) result.replaceChildren(); showNeeded(); } else if (before !== 'one') { showInputs(); showUnitInputs(); }
   }
-  combo.onChange(() => setTogether(together));
+  combo.onChange(() => setMode(mode));
+  wanted.addEventListener('input', () => { if (mode === 'pick') showNeeded(); });
+  wanted.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+
+  let turn = 0;
+  async function comparePicked() {
+    const say = (text) => result.replaceChildren(el('p', text, 'empty-state')); const text = wanted.value.trim(); const now = ++turn;
+    if (!text) { say('비교할 대학이나 학과를 적어 주세요. (예: 서울대 연세대 경영)'); wanted.focus(); return; }
+    const { place, plan } = wantedPlan(); const year = yearSelect.value;
+    if (place.missing.length) { say(`'${place.missing.join(', ')}'는 ${year}학년도 정시 계산에 아직 없는 대학이에요. 대학 이름을 확인해 주세요. (예: 서울대 경영)`); return; }
+    if (!countUnits(plan.units)) { say(`${place.schools.length ? '이 대학' : '이 조건'}에서 그 학과의 정시 모집단위를 찾지 못했어요. 학과 이름을 짧게 적어 보세요. (예: 간호)`); return; }
+    const scores = readScores(); submit.disabled = true; result.replaceChildren(el('p', '작년 결과를 불러오는 중…', 'source-note'));
+    try {
+      const rows = []; const missed = []; const queue = [...new Set(Object.keys(plan.units).map((u) => u.split(' ')[0]))];
+      await Promise.all(Array.from({ length: 6 }, async () => { for (let name = queue.shift(); name; name = queue.shift()) try { rows.push(...await loadPercentiles(name)); } catch { missed.push(name); } }));
+      if (now !== turn || mode !== 'pick') return;
+      showPlaces(result, { year, wanted: text, place, plan, scores, rules: COMPASS_RULES_2027, next: { rules: COMPASS_RULES, now: { rules: COMPASS_RULES_2027, units: UNITS_2027 } }, rows, missed, printResult });
+      result.scrollIntoView({ block: 'start' });
+    } catch { if (now === turn) say('결과를 만들지 못했어요. 다시 눌러 주세요.'); } finally { submit.disabled = false; }
+  }
 
   async function compareTogether() {
     const scores = readScores(); const picks = combo.picks('2027');
@@ -587,7 +615,8 @@ const outlook = async (university, unit) => {
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (together) { compareTogether(); return; }
+    if (mode === 'combo') { compareTogether(); return; }
+    if (mode === 'pick') { comparePicked(); return; }
     const rule = currentRule();
     if (!selectedUnit() || !rule) {
       result.replaceChildren(el('p', !selectedUnit() ? '모집단위를 먼저 선택해 주세요.' : '계산 보류: 계열을 선택해 주세요. (시행계획에 모집단위별 계열표가 없어요)', 'empty-state'));
@@ -697,7 +726,7 @@ const outlook = async (university, unit) => {
     showInputs();
     fillUnits();
   }
-  yearSelect.addEventListener('change', fillYear);
+  yearSelect.addEventListener('change', () => { fillYear(); setMode(mode); });
   univSelect.addEventListener('change', () => { showInputs(); fillUnits(); });
   unitSearch.addEventListener('input', fillUnits);
   unitSelect.addEventListener('change', syncTrack);
@@ -705,18 +734,21 @@ const outlook = async (university, unit) => {
 
   // 학년도 → 대학 → 모집단위 순서로 목록이 바뀌므로 차례대로 되살린다.
   const picks = () => [yearSelect.value, univSelect.value, unitSelect.value, trackSelect.value];
-  function restore({ picks: [year, university, unit, track], values }) {
+  function restore({ picks: [year, university, unit, track], values, wanted: text = '' }) {
+    wanted.value = String(text).slice(0, 80);
     yearSelect.value = year; fillYear();
     univSelect.value = university; unitSearch.value = ''; showInputs(); fillUnits();
     unitSelect.value = unit; syncTrack();
     if (!writeFields(form, values)) throw new Error('changed');
     unitSearch.value = ''; trackSelect.value = track;
-    showUnitInputs();
+    showUnitInputs(); if (mode !== 'one') setMode(mode);
   }
-  const read = () => ({ picks: picks(), values: readFields(form) });
+  const read = () => ({ picks: picks(), values: readFields(form), wanted: wanted.value });
   const blank = read();
   const kept = keepInputs({ user, name: 'jeongsi', box: form, read, write: restore, reset: () => { restore(blank); result.replaceChildren(); } });
   form.append(kept.clear);
+  wanted.addEventListener('input', () => kept.save());
+  setMode('pick');
 
   // '대학 찾기'에서 고른 학과를 같은 점수로 자세히 계산한다.
   function fillScores(scores) {
@@ -726,7 +758,7 @@ const outlook = async (university, unit) => {
       [inq2Type, b.type], [inq2, b.percentile], [inq2Std, b.standard], [koreanMax, scores.korean.maxStandard || ''], [mathMax, scores.math.maxStandard || ''], [inqMax, a.maxStandard || ''], [inq2Max, b.maxStandard || '']]) input.value = value;
   }
   function openDetail(item, scores, year) {
-    setTogether(false);
+    setMode('one');
     yearSelect.value = year; fillYear();
     univSelect.value = item.university; unitSearch.value = ''; showInputs(); fillUnits();
     unitSelect.value = item.unit;

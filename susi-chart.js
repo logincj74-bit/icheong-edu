@@ -77,6 +77,63 @@ export function drawCuts(groups, grade, width, axis = gradeAxis(groups, grade)) 
   return { width, height: Math.ceil(y + 6), ops };
 }
 
+// 정시: 가운데 세로선이 작년 합격선, 점이 내 위치다. 대학마다 만점이 달라 백분위 차이로 맞춘다.
+export const gapLimit = (groups) => (Math.max(...groups.flatMap((g) => g.rows.map((r) => Math.abs(r.diff)))) <= 5 ? 5 : 10);
+export function drawGaps(groups, width, limit = gapLimit(groups)) {
+  const ops = []; const big = width >= 560; const put = (t, o) => ops.push({ t, ...o });
+  const text = (x, y, s, size, o = {}) => put('text', { x, y, text: s, size, weight: 400, color: INK, align: 'left', ...o });
+  const left = big ? Math.round(width * 0.36) : 10; const right = big ? width - Math.round(width * 0.27) : width - 10;
+  const at = (v) => left + ((Math.max(-limit, Math.min(limit, v)) + limit) / (2 * limit)) * (right - left);
+  const gapX = right + 16; const barX = right + 80; const barW = width - barX - 36; const most = Math.max(1, ...groups.flatMap((g) => g.rows.map((r) => r.quota || 0)));
+  let lx = 0; let ly = 13; const key = (draw, label) => { const w = 18 + wide(label, 11.5) + 16; if (lx && lx + w > width) { lx = 0; ly += 19; } draw(lx + 6, ly - 4); text(lx + 17, ly, label, 11.5, { color: SOFT }); lx += w; };
+  key((x, y) => put('dot', { x, y, r: 5, color: NAVY }), '내 위치');
+  if (groups.some((g) => g.rows.some((r) => r.unsure))) key((x, y) => put('dot', { x, y, r: 4, color: NAVY, hollow: true }), '참고만');
+  key((x, y) => put('rect', { x: x - 1, y: y - 7, w: 2, h: 14, color: INK }), '작년 합격선'); key((x, y) => put('rect', { x: x - 6, y: y - 6, w: 13, h: 12, r: 2, color: WASH }), '비슷한 구간');
+  let y = ly + 26; const marks = [-limit, -limit / 2, 0, limit / 2, limit]; const signed = (v) => (v > 0 ? `+${v}` : `${v}`.replace('-', '−'));
+  for (const m of marks) text(at(m), y, m ? signed(m) : '합격선', 11, { color: m ? SOFT : INK, weight: m ? 400 : 700, align: 'middle' });
+  if (big) { text(gapX, y, '차이', 11, { color: SOFT }); text(barX, y, '모집 인원', 11, { color: SOFT }); }
+  y += 8; const back = ops.length; const areas = []; const rowH = big ? 37 : 69;
+  for (const g of groups) {
+    y += big ? 24 : 26; text(0, y, g.name, 13.5, { weight: 700, color: NAVY }); text(wide(g.name, 13.5) + 8, y, g.note || '', 11.5, { color: SOFT }); y += 8;
+    put('rect', { x: 0, y, w: width, h: 1, color: RULE }); if (big) areas.push([y + 1, y + 1 + g.rows.length * rowH]);
+    for (const r of g.rows) {
+      const cy = big ? y + rowH / 2 : y + 53; const value = signed(r.diff);
+      if (big) {
+        text(0, cy - 2, cutText(r.name, 12.5, left - 26), 12.5, { weight: 600 }); text(0, cy + 13, cutText(r.sub, 10.5, left - 26), 10.5, { color: SOFT });
+        text(gapX, cy - 1, value, 13, { weight: 700 }); text(gapX, cy + 13, r.band, 10.5, { color: SOFT });
+        if (r.quota) { const w = Math.max(3, (r.quota / most) * barW); put('rect', { x: barX, y: cy - 5, w, h: 10, r: 3, color: '#8fb8ab' }); text(barX + w + 5, cy + 4, `${r.quota}명`, 11); } else text(barX, cy + 4, '요강 확인', 10.5, { color: SOFT });
+      } else {
+        text(width, y + 19, value, 14, { weight: 700, align: 'right' }); text(0, y + 19, cutText(r.name, 13, width - wide(value, 14) - 14), 13, { weight: 600 });
+        text(width, y + 35, r.band, 11, { color: SOFT, align: 'right' }); text(0, y + 35, cutText([r.quota ? `모집 ${r.quota}명` : '', r.sub].filter(Boolean).join(' · '), 11, width - wide(r.band, 11) - 14), 11, { color: SOFT });
+        areas.push([cy - 11, cy + 11]);
+      }
+      put('rect', { x: left, y: cy - 0.5, w: right - left, h: 1, color: RULE });
+      const x0 = at(0); const x1 = at(r.diff); const over = Math.abs(r.diff) > limit;
+      if (Math.abs(x1 - x0) > 1) put('rect', { x: Math.min(x0, x1), y: cy - 2, w: Math.abs(x1 - x0), h: 4, color: r.diff < 0 ? '#d3a08f' : '#7fb5a3' });
+      put('dot', { x: x1, y: cy, r: r.unsure ? 4.5 : 5.5, color: NAVY, hollow: r.unsure, label: `${g.name} ${r.name} ${value}` });
+      if (over) text(x1 + (r.diff < 0 ? 9 : -9), cy - 5, r.diff < 0 ? '◀' : '▶', 9, { color: SOFT, align: r.diff < 0 ? 'left' : 'right' });
+      y += rowH; put('rect', { x: 0, y: y - 0.5, w: width, h: 0.5, color: GRID });
+    }
+  }
+  const under = [];
+  for (const [a, b] of areas) {
+    under.push({ t: 'rect', x: at(-2), y: a, w: at(1) - at(-2), h: b - a, color: WASH });
+    for (const m of marks) under.push({ t: 'rect', x: at(m) - (m ? 0.5 : 1), y: a, w: m ? 1 : 2, h: b - a, color: m ? GRID : INK });
+  }
+  ops.splice(back, 0, ...under);
+  return { width, height: Math.ceil(y + 6), ops };
+}
+
+/** 그래프 상자: 화면에서는 너비에 맞춰 다시 그리고, 종이와 PDF에는 쪽으로 나눈 그림을 쓴다. */
+export function chartBox(title, { groups, draw, label, note }) {
+  const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+  const box = el('section', null, 'susi-chart'); const screen = el('div', null, 'susi-chart-screen'); const paper = el('div', null, 'susi-chart-paper'); let drawn = 0;
+  const fit = () => { const w = Math.round(Math.min(940, Math.max(290, screen.clientWidth || Math.min(innerWidth, 1040) - 90))); if (Math.abs(w - drawn) < 12) return; drawn = w; screen.replaceChildren(toSvg(draw(groups, w), label)); };
+  fit(); if (globalThis.ResizeObserver) new ResizeObserver(() => { if (screen.clientWidth) fit(); }).observe(screen);
+  paper.drawings = chunkGroups(groups, 17).map((g) => draw(g, 640)); paper.append(...paper.drawings.map((d) => toSvg(d, label)));
+  box.append(el('h4', title), screen, paper, el('small', note)); return box;
+}
+
 const NS = 'http://www.w3.org/2000/svg';
 export function toSvg({ width, height, ops }, label) {
   const make = (tag, attrs, content) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (content != null) n.textContent = content; return n; };

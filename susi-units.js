@@ -1,7 +1,7 @@
 // 수시 상담에서 희망 학과를 넓게 찾는다 (순수 함수).
 // 1) 계열·단과대학으로 묶어 뽑는 대학: 2028학년도 시행계획에 적힌 소속 학과로 찾는다.
 // 2) 관련 학과: 이름은 다르지만 함께 살펴볼 학과. 화면에는 '관련 학과'라고 적는다.
-import { sameDepartment } from './compass-consult.js?v=compass71';
+import { sameDepartment } from './compass-consult.js?v=compass72';
 
 // 대학 → 모집단위 → 소속 학과. 원문 표의 이름을 그대로 옮긴다.
 export const GROUPED = {
@@ -85,6 +85,8 @@ const FAMILIES = [
   family(['전기', '전자', '반도체', '메카트로닉스'],
     /전기|전자|반도체|메카트로닉스/, /교육|전자상거래|바이오|화학재료|반도체화학과|물리학|^신소재공학부|소비자학과|컴퓨터정보공학부|친환경자동차/),
 ];
+// 부르는 이름을 학과 이름으로 바꾼다.
+export const NICK = { 의대: '의예과', 치대: '치의예과', 한의대: '한의예과', 수의대: '수의예과', 약대: '약학과', 간호대: '간호학과' };
 // '경영'처럼 '학과'를 빼고 적어도 찾는다.
 export const familyOf = (wanted) => FAMILIES.find((f) => f.has(wanted) || f.has(`${wanted}학과`)) || null;
 
