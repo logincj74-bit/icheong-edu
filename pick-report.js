@@ -1,4 +1,6 @@
 // 수시 상담과 정시 상담이 함께 쓰는 부분: 볼 대학 고르기, 고른 대학만 출력·PDF 저장.
+import { openPrintOut } from './print-out.js?v=cmp111';
+
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
 export const shortSchool = (name) => name.replace(/대학교(?=$|\(| )/, '대').replace(/캠퍼스$/, '');
 
@@ -20,7 +22,7 @@ export function buildPicker(names, onChange) {
 }
 
 // 화면에 보이는 상담 결과를 출력물 항목으로 옮긴다. 접어 둔 칸은 넣지 않는다.
-export function reportSections(intro, view, memo) {
+export function reportSections(intro, view) {
   const cell = (td) => [...td.childNodes].map((n) => n.textContent.trim()).filter(Boolean).join('\n');
   const bullets = (ul) => ({ type: 'text', text: [...ul.children].map((li) => `· ${li.textContent}`).join('\n'), list: true });
   const tableOf = (t) => { const [head, ...rows] = [...t.querySelectorAll('tr')].map((tr) => [...tr.children].map(cell)); return { type: 'table', header: head, rows }; };
@@ -42,27 +44,17 @@ export function reportSections(intro, view, memo) {
     else if (x.matches('p') && !x.matches('.susi-screen')) notes.parts.push({ type: 'text', text: x.textContent });
   }
   if (main.parts.length) sections.push(main);
-  sections.push(...more); if (memo) sections.push({ title: '상담 의견', parts: [{ type: 'text', text: memo }] });
+  sections.push(...more);
   if (notes.parts.length) sections.push(notes);
   return sections;
 }
 
 /** '출력 · PDF 저장' 단추. scope()는 지금 고른 대학·학과·파일 이름에 쓸 말을 돌려준다. */
-export function reportActions({ result, intro, view, printResult, kind, scope }) {
+export function reportActions({ intro, view, kind, scope }) {
   const actions = el('div', null, 'susi-actions'); const print = el('button', '출력 · PDF 저장'); print.type = 'button';
-  const state = el('p', null, 'source-note susi-screen'); state.setAttribute('role', 'status');
-  print.addEventListener('click', () => { state.textContent = ''; printResult(result, async ({ name, memo }) => {
-    print.disabled = true; state.textContent = 'PDF를 만드는 중…';
-    try {
-      const { reportPages, reportPdf } = await import('./mbti-report.js?v=cmp110');
-      const { only: list, department, label } = scope(); const only = list.map(shortSchool); const few = only.length <= 3;
-      const heading = [few ? only.join('·') : department ? '' : `${only.length}개 대학`, department].filter(Boolean).join(' ');
-      const pages = await reportPages({ lead: kind, heading, student: name.replace(/\s+/g, ' ').replace(/\s*학생$/, ''), sections: reportSections(intro, view, memo), closing: '상담용 참고 자료이며 합격을 보장하지 않습니다. 최종 지원은 대학 모집요강을 확인한 뒤 결정하세요.' });
-      const url = URL.createObjectURL(reportPdf(pages)); const a = el('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
-      a.download = `청라-${kind.replace(/ /g, '')}-${[label, name].filter(Boolean).join('-').replace(/[^0-9A-Za-z가-힣-]+/g, '')}.pdf`;
-      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 120000);
-      state.textContent = `${pages.length}쪽 PDF를 만들었어요. 아이폰에서는 공유 메뉴에서 파일에 저장할 수 있어요.`;
-    } catch { state.textContent = 'PDF를 만들지 못했어요. 다시 눌러 주세요.'; } finally { print.disabled = false; }
-  }); });
-  actions.append(print, state); return actions;
+  print.addEventListener('click', () => openPrintOut(async () => {
+    const { only: list, department, label } = scope(); const only = list.map(shortSchool); const few = only.length <= 3;
+    return { lead: kind, heading: [few ? only.join('·') : department ? '' : `${only.length}개 대학`, department].filter(Boolean).join(' '), file: [kind.replace(/ /g, ''), label], sections: reportSections(intro, view) };
+  }, { memo: true }));
+  actions.append(print); return actions;
 }

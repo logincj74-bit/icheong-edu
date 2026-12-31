@@ -2,8 +2,8 @@
 // 군마다 한 곳만 담는다. 같은 군에 다시 담으면 앞의 것을 바꾼다.
 // 담은 조합은 이 기기에만 남긴다(계정별, 로그아웃하면 compass-keep.js의 clearKept가 지운다).
 // 합격 확률은 만들지 않는다. 내 점수 비교는 '대학 찾기'에서 계산한 참고 위치를 그때 넣은 성적과 함께 옮겨 적는다.
-import { gaugeChart, subjectChart } from './compass-chart.js?v=compass72';
-import { quotaFull, quotaShort } from './compass-final-2027.js?v=compass72';
+import { gaugeChart, subjectChart } from './compass-chart.js?v=compass73';
+import { quotaFull, quotaShort } from './compass-final-2027.js?v=compass73';
 
 export const COMBO_GROUPS = ['가', '나', '다'];
 
@@ -191,7 +191,7 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
   const sheet = el('div', null, 'combo-sheet');
   const actions = el('div', null, 'combo-actions');
   const button = (text, cls) => { const b = el('button', text, cls); b.type = 'button'; return b; };
-  const printer = button('조합 출력'); const clear = button('조합 비우기', 'compass-clear');
+  const printer = button('출력 · PDF 저장'); const clear = button('조합 비우기', 'compass-clear');
   actions.append(printer, clear);
 
   const direct = el('details', null, 'find-extra'); direct.append(el('summary', '학과를 직접 골라 담기'));
@@ -283,7 +283,7 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
     if (!unit) { notice.textContent = '모집단위를 먼저 선택해 주세요.'; return; }
     put({ year: yearSelect.value, university: univSelect.value, unit: unit.unit, group: unit.group, quota: unit.quota });
   });
-  printer.addEventListener('click', () => print(sheet));
+  printer.addEventListener('click', () => print(sheet, yearSelect.value));
   clear.addEventListener('click', () => {
     if (!confirm('담은 조합을 모두 비울까요?')) return;
     combos[yearSelect.value] = emptyCombo(); notice.textContent = '조합을 비웠어요.'; changed();

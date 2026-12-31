@@ -1,4 +1,5 @@
-import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=cmp110';
+import {OFFICIAL_CLOSING,openPrintOut,sectionsFrom} from './print-out.js?v=cmp111';
+import {$,node,empty,source,safeSource,unavailable} from './release-data.js?v=cmp111';
 
 // 입시 주간 브리핑 매거진: 최신호 특집, 카드 목록(하나만 펼침), 통합 검색, 학년도·주제 필터,
 // 월별 아카이브, 전체 화면 읽기, 공유 링크(?b=<id>#briefings), PDF·인쇄.
@@ -60,7 +61,7 @@ export function setupBriefings(db){
   const row=node('div',undefined,'brief-actions');
   const read=node('button','전체 화면');read.type='button';read.onclick=e=>{e.stopPropagation();openReader(b);};
   const share=node('button','공유하기');share.type='button';share.className='alt';share.onclick=e=>{e.stopPropagation();shareBriefing(b,row);};
-  const pdf=node('button','PDF·인쇄');pdf.type='button';pdf.className='alt';pdf.onclick=e=>{e.stopPropagation();printBriefing(b);};
+  const pdf=node('button','출력 · PDF 저장');pdf.type='button';pdf.className='alt';pdf.onclick=e=>{e.stopPropagation();printBriefing(b);};
   const save=node('button',saved.has(b.id)?'★ 보관됨':'☆ 보관하기');save.type='button';save.className='alt brief-save';save.dataset.id=b.id;save.setAttribute('aria-pressed',String(saved.has(b.id)));save.onclick=e=>{e.stopPropagation();toggleSave(b);};
   row.append(read,save,share,pdf);return row;
  }
@@ -74,18 +75,11 @@ export function setupBriefings(db){
   const sms=node('a','문자로 보내기');sms.href='sms:?&body='+encodeURIComponent(`${b.title}\n${url}`);
   box.append(copy,sms,node('small','카카오톡은 휴대폰의 공유하기 메뉴에서 선택하세요.','source-note'));row.append(box);
  }
- function printBriefing(b){
-  document.getElementById('briefingPrint')?.remove();
-  const p=node('div',undefined);p.id='briefingPrint';
-  p.append(node('p','이청(以聽) Edu · 입시 주간 브리핑','brief-print-brand'),node('h1',b.title),node('p',meta(b)));
-  if(b.summary){p.append(node('h2','핵심 요약'),node('p',b.summary));}
-  const body=node('div');renderBody(body,b.body);p.append(node('h2','브리핑 본문'),body);
-  const src=sourcesOf(b);if(src.length){p.append(node('h2','공식 출처'));const ul=node('ul');for(const s of src)ul.append(node('li',`${s.title} — ${s.url}`));p.append(ul);}
-  p.append(node('p',`이청 Edu · ${location.origin}${location.pathname} · 공식 원문을 함께 확인하세요.`,'brief-print-foot'));
-  document.body.append(p);document.body.classList.add('briefing-printing');
-  const done=()=>{document.body.classList.remove('briefing-printing');p.remove();removeEventListener('afterprint',done);};
-  addEventListener('afterprint',done);window.print();
- }
+ function printBriefing(b){openPrintOut(async()=>{
+  const body=node('div');renderBody(body,b.body);const src=sourcesOf(b);
+  return {lead:'입시 주간 브리핑',heading:b.title,file:['브리핑',b.issue?`제${b.issue}호`:'',b.title],closing:OFFICIAL_CLOSING,sections:[
+   {title:'핵심 요약',parts:[{type:'text',text:meta(b)},...(b.summary?[{type:'text',text:b.summary}]:[])]},...await sectionsFrom(body,{first:'브리핑 본문',split:'h2'}),
+   ...(src.length?[{title:'공식 출처',parts:[{type:'text',list:true,text:src.map(s=>`· ${s.title}\n${s.url}`).join('\n')}]}]:[])]};});}
  function fullView(parent,b){
   parent.append(node('p',meta(b),'brief-meta'),node('h3',b.title,'brief-title'));
   if(b.summary){const s=node('div',undefined,'brief-summary');s.append(node('strong','핵심 요약'),node('p',b.summary));parent.append(s);}

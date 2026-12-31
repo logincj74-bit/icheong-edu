@@ -1,12 +1,12 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass72';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass72';
-import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass72';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass72';
-import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass72';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass72';
-import { admitsText, groupChange } from './compass-outlook.js?v=compass72';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass72';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass73';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass73';
+import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass73';
+import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass73';
+import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass73';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass73';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass73';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass73';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -222,8 +222,8 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail,
     out.append(el('p', '합격 예측이 아니라 작년 결과와 견준 참고 위치예요. 구분은 임시 기준(여유 +4 이상, 조금 높음 +1 이상, 비슷 −2 이상)이에요. 지원자와 모집인원에 따라 합격선은 해마다 달라져요.', 'compass-warn'));
     const used = new Set(list.map((x) => x.university.split(' ')[0]));
     out.append(el('p', resultSource(rows.filter((r) => used.has(r.university) && r.result_year === PERCENTILE_YEAR)), 'source-note'));
-    const printer = el('button', '찾은 결과 출력'); printer.type = 'button';
-    printer.addEventListener('click', () => print(out));
+    const printer = el('button', '출력 · PDF 저장'); printer.type = 'button';
+    printer.addEventListener('click', () => print(out, y));
     out.append(printer);
   }
 

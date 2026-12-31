@@ -1,7 +1,8 @@
 // MBTI 학습코칭 화면: 내 유형 고르기 → 볼 내용 고르기 → 항목을 접었다 펴며 읽기.
-import { reportPages, reportPdf } from './mbti-report.js?v=cmp110';
-import { $, node, field, resultBox, empty, unavailable } from './release-data.js?v=cmp110';
-import { TEMPERAMENTS, TOPICS, TYPES, parseBody, sectionsOf, shortTitle, temperamentOf, vocabulary } from './mbti-text.js?v=cmp110';
+import { reportPages, reportPdf } from './mbti-report.js?v=cmp111';
+import { printPages, savePages } from './print-out.js?v=cmp111';
+import { $, node, field, resultBox, empty, unavailable } from './release-data.js?v=cmp111';
+import { TEMPERAMENTS, TOPICS, TYPES, parseBody, sectionsOf, shortTitle, temperamentOf, vocabulary } from './mbti-text.js?v=cmp111';
 
 const KEY = 'edu-mbti:1:';
 const NAMES = { 'intro-learning': 'MBTI 학습법 소개', 'intro-letter': '학생에게 전하는 편지', 'parent-overview': '한눈에 보기' };
@@ -77,17 +78,10 @@ export function setupCoaching(db, store = globalThis.localStorage) {
       return record === now ? pages : null;
     } catch { status.textContent = '문서를 만들지 못했어요. 항목을 줄여 다시 눌러 주세요.'; return null; } finally { print.disabled = pdf.disabled = false; }
   }
-  const closePrint = () => { document.body.classList.remove('mbti-printing'); $('mbtiPrint')?.remove(); };
-  print.onclick = async () => {
-    const pages = await build(); if (!pages) return;
-    closePrint(); const box = node('div'); box.id = 'mbtiPrint'; const images = pages.map((src, i) => { const img = new Image(); img.alt = `${i + 1}쪽`; img.src = src; box.append(img); return img; });
-    await Promise.all(images.map((img) => img.decode().catch(() => {}))); document.body.append(box); document.body.classList.add('mbti-printing');
-    addEventListener('afterprint', closePrint, { once: true }); status.textContent = `${pages.length}쪽 문서를 만들었어요.`; window.print();
-  };
+  print.onclick = async () => { const pages = await build(); if (!pages) return; status.textContent = `${pages.length}쪽 문서를 만들었어요.`; await printPages(pages); };
   pdf.onclick = async () => {
     const pages = await build(); if (!pages) return;
-    const url = URL.createObjectURL(reportPdf(pages)); const a = node('a'); a.href = url; a.download = `청라-MBTI-${[record?.slug, student.value.trim()].filter(Boolean).join('-').replace(/[^0-9A-Za-z가-힣-]+/g, '')}.pdf`; a.target = '_blank'; a.rel = 'noopener';
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 120000); status.textContent = `${pages.length}쪽 PDF를 만들었어요. 아이폰에서는 공유 메뉴에서 파일에 저장할 수 있어요.`;
+    savePages(reportPdf(pages), ['청라', 'MBTI', record?.slug, student.value.trim()]); status.textContent = `${pages.length}쪽 PDF를 만들었어요. 아이폰에서는 공유 메뉴에서 파일에 저장할 수 있어요.`;
   };
   edit.onclick = () => { if (record) document.dispatchEvent(new CustomEvent('edu:edit-mbti', { detail: { id: record.id } })); };
 

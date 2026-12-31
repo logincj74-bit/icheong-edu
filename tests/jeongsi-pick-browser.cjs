@@ -31,12 +31,27 @@ assert.doesNotMatch(await out.locator('.susi-intro').innerText()+await out.locat
 await page.evaluate(()=>{const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download)globalThis.savedAs=this.download;return click.call(this);};});
 await out.locator('.susi-actions button').click();await page.locator('.print-note input').fill('김하늘');
 const [file]=await Promise.all([page.waitForEvent('download'),page.locator('.print-note').getByRole('button',{name:'PDF 저장'}).click()]);
-assert.ok(file);assert.equal(await page.evaluate(()=>globalThis.savedAs),'청라-정시상담-연세대고려대경영-김하늘.pdf');
+assert.ok(file);await page.locator('.print-note').getByRole('button',{name:'닫기'}).click();
+const printPages=require('./print-pages.cjs');
+const paper=await printPages(page,out.locator('.susi-actions button'),{memo:'가군과 나군을 함께 보세요.',shot:'pick'});assert.match(paper,/연세대학교/);assert.doesNotMatch(paper,/전북대/);
+assert.equal(await page.evaluate(()=>globalThis.savedAs),'청라-정시상담-연세대고려대경영-김하늘.pdf');
 // 4. 없는 대학은 이름을 알려 준다. 지역만 적어도 찾는다.
 await go('없는대 경영');assert.match(await out.innerText(),/없는대/);assert.equal(await out.locator('.susi-card').count(),0);
 await go('전북 간호');assert.ok((await cards()).includes('원광대학교'));assert.ok(!(await cards()).includes('서울대학교'));
 // 5. 한 학과 자세히는 그대로 쓸 수 있고, 2028로 바꿔도 비교된다.
 await page.locator('.compass-modes button',{hasText:'한 학과 자세히'}).click();assert.equal(await L('대학과 학과').isVisible(),false);
+const only=page.locator('.compass-jeongsi label.one-only select');await only.nth(0).selectOption('전북대학교');await only.nth(1).selectOption('간호학과');
+await page.locator('.compass-jeongsi form>button',{hasText:'환산점수 계산'}).click();const one=out.locator('button',{hasText:'출력 · PDF 저장'});await page.waitForFunction(()=>{const b=[...document.querySelectorAll('.compass-jeongsi .compass-result>button')].at(-1);return b&&!b.disabled;});
+assert.match(await printPages(page,one,{shot:'one'}),/전북대 간호학과[\s\S]*상담 의견[\s\S]*환산 점수/);
+// 6. 대학 찾기와 지원 조합도 같은 표지로 나온다.
+await page.locator('.compass-tabs button',{hasText:'대학 찾기'}).click();const find=page.locator('.compass-find');
+for(const [n,v] of [['국어 표준점수',131],['국어 백분위',94],['수학 표준점수',132],['수학 백분위',93],['탐구1 표준점수',65],['탐구1 백분위',92],['탐구2 표준점수',65],['탐구2 백분위',91]])await find.getByLabel(n,{exact:true}).fill(String(v));
+await find.getByLabel('수학 선택과목').selectOption('probability');await find.getByLabel('영어 등급').selectOption('2');await find.getByLabel('한국사 등급').selectOption('2');
+await find.locator('.find-go').click();await find.locator('.find-add').first().waitFor();await find.locator('.find-add').first().click();
+assert.match(await printPages(page,find.locator('.compass-result>button'),{shot:'find'}),/갈 만한 대학[\s\S]*여유/);
+await page.locator('.compass-tabs button',{hasText:'지원 조합'}).click();const combo=page.locator('.compass-combo');await page.waitForFunction(()=>!document.querySelector('.combo-actions button').disabled);
+assert.match(await printPages(page,combo.locator('.combo-actions button').first(),{shot:'combo'}),/정시 지원 조합[\s\S]*가군/);
+await page.locator('.compass-tabs button',{hasText:'정시 상담'}).click();
 await page.locator('.compass-modes button',{hasText:'대학 골라 비교'}).click();
 await L('학년도').selectOption('2028');await go('전북대 경영');assert.match(await out.innerText(),/통합형/);assert.deepEqual(await cards(),['전북대학교']);
 assert.deepEqual(errors,[]);console.log('jeongsi school picker passed');

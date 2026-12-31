@@ -26,11 +26,8 @@ const pick=page.locator('.susi-pick');for(const n of ['서울대','고려대'])a
 assert.deepEqual(await cards(),['서울대학교','고려대학교']);assert.equal(await page.locator('.susi-chart-screen svg circle title').count(),8);assert.equal(await pick.locator('[aria-pressed="true"]').count(),2);assert.equal(await page.locator('.susi-compare tr').count(),3);
 assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 await page.locator('.susi-actions button').click();await page.locator('.print-note input').fill('가상');await page.locator('.print-note').getByRole('button',{name:'PDF 저장'}).click();
-await page.locator('.susi-actions [role=status]',{hasText:'PDF를 만들었어요'}).waitFor({timeout:20000});
-await page.evaluate(()=>{window.print=()=>{window.printed=document.querySelector('#compassPrint').cloneNode(true);window.printed.querySelector('.susi-pick').remove();};});
-await page.locator('.susi-actions button').click();await page.locator('.print-note').getByRole('button',{name:'출력',exact:true}).click();
-const printed=await page.evaluate(()=>window.printed.textContent);assert.match(printed,/서울대학교/);assert.match(printed,/고려대학교/);assert.doesNotMatch(printed,/연세/);
-await page.evaluate(()=>dispatchEvent(new Event('afterprint')));
+await page.locator('.print-note [role=status]',{hasText:'PDF를 만들었어요'}).waitFor({timeout:20000});await page.locator('.print-note').getByRole('button',{name:'닫기'}).click();
+const printed=await require('./print-pages.cjs')(page,page.locator('.susi-actions button'),{memo:'면접 준비를 시작하세요.',shot:'susi'});assert.match(printed,/서울대학교/);assert.match(printed,/고려대학교/);assert.doesNotMatch(printed,/연세/);
 await pick.getByRole('button',{name:'전체'}).click();assert.equal((await cards()).length,3);
 assert.deepEqual(errors,[]);console.log('susi school picker passed');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});
