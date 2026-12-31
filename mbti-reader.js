@@ -1,7 +1,7 @@
 // MBTI 학습코칭 화면: 내 유형 고르기 → 볼 내용 고르기 → 항목을 접었다 펴며 읽기.
-import { reportPages, reportPdf } from './mbti-report.js?v=cmp106';
-import { $, node, field, resultBox, empty, unavailable } from './release-data.js?v=cmp106';
-import { TEMPERAMENTS, TOPICS, TYPES, parseBody, sectionsOf, shortTitle, temperamentOf, vocabulary } from './mbti-text.js?v=cmp106';
+import { reportPages, reportPdf } from './mbti-report.js?v=cmp107';
+import { $, node, field, resultBox, empty, unavailable } from './release-data.js?v=cmp107';
+import { TEMPERAMENTS, TOPICS, TYPES, parseBody, sectionsOf, shortTitle, temperamentOf, vocabulary } from './mbti-text.js?v=cmp107';
 
 const KEY = 'edu-mbti:1:';
 const NAMES = { 'intro-learning': 'MBTI 학습법 소개', 'intro-letter': '학생에게 전하는 편지', 'parent-overview': '한눈에 보기' };
@@ -33,12 +33,18 @@ export function setupCoaching(db, store = globalThis.localStorage) {
   parent.append(picker, topics, choices);
   const output = resultBox(parent, 'coachingResults');
   const tools = node('div', undefined, 'mbti-tools'); const print = button('인쇄'); const pdf = button('PDF 저장'); const edit = button('원장 · 이 자료 편집'); tools.append(print, pdf, edit);
-  const hint = node('p', '펼친 항목만 담겨요. 전부 필요하면 위에서 [모두 펼치기]를 누르세요. 이름은 저장하지 않고 출력물에만 적어요.', 'source-note');
-  const nameForm = node('form', undefined, 'mbti-name'); nameForm.onsubmit = (e) => e.preventDefault(); const student = field(nameForm, 'coachingStudent', '출력물에 적을 학생 이름 (비워도 돼요)', 'text'); student.maxLength = 20; student.autocomplete = 'off'; student.placeholder = '예: 홍길동'; parent.append(nameForm, hint, tools);
+  const panel = node('section', undefined, 'mbti-panel'); const picks = node('div', undefined, 'mbti-topics'); picks.setAttribute('role', 'group'); picks.setAttribute('aria-label', '출력할 내용'); let picked = new Set();
+  const nameForm = node('form', undefined, 'mbti-name'); nameForm.onsubmit = (e) => e.preventDefault(); const student = field(nameForm, 'coachingStudent', '출력물에 적을 학생 이름 (비워도 돼요)', 'text'); student.maxLength = 20; student.autocomplete = 'off'; student.placeholder = '예: 홍길동';
+  panel.append(node('h3', '출력하기'), node('p', '전체를 한 번에 뽑거나, 필요한 항목만 골라 뽑을 수 있어요. 여러 개를 골라도 돼요.', 'source-note'), picks, nameForm, tools, node('p', '학생 이름은 저장하지 않고 출력물에만 적어요.', 'source-note')); parent.append(panel);
+  function drawPicks() {
+    const chip = (text, on, act) => { const b = button(text); b.setAttribute('aria-pressed', String(on)); b.onclick = () => { act(); status.textContent = ''; drawPicks(); }; return b; };
+    picks.hidden = shown.length < 2;
+    picks.replaceChildren(chip('전체', !picked.size, () => picked.clear()), ...shown.map((s, i) => chip(shortTitle(s.title) || '내용', picked.has(i), () => { if (!picked.delete(i)) picked.add(i); if (picked.size === shown.length) picked.clear(); })));
+  }
   const status = resultBox(parent, 'coachingActionStatus');
   const topicOf = () => TOPICS.find((t) => t.id === kind.value) || TOPICS[0];
 
-  function hideActions() { tools.hidden = hint.hidden = nameForm.hidden = true; edit.hidden = true; record = null; adminToken += 1; status.textContent = ''; }
+  function hideActions() { panel.hidden = true; edit.hidden = true; record = null; adminToken += 1; status.textContent = ''; }
   const remember = () => { if (!user) return; try { store.setItem(KEY + user, mine); } catch { /* 저장소를 못 쓰면 이번 화면에서만 쓴다 */ } };
 
   function drawPicker(open = !mine) {
@@ -63,14 +69,13 @@ export function setupCoaching(db, store = globalThis.localStorage) {
     topics.replaceChildren(...TOPICS.map((t) => { const b = button(t.label); b.dataset.topic = t.id; b.setAttribute('aria-pressed', String(t.id === kind.value)); b.onclick = () => { kind.value = t.id; load(); }; return b; }));
   }
 
-  const chosen = () => [...output.querySelectorAll('details')].flatMap((d, i) => (d.open ? [shown[i]] : []));
   async function build() {
-    const sections = chosen(); if (!sections.length) { status.textContent = '인쇄하거나 저장할 항목을 하나 이상 펼쳐 주세요.'; return null; }
+    const sections = picked.size ? shown.filter((_, i) => picked.has(i)) : shown; if (!sections.length) return null;
     const topic = topicOf(); const now = record; print.disabled = pdf.disabled = true; status.textContent = '문서를 만들고 있어요.';
     try {
       const pages = await reportPages({ ...(topic.mine ? { lead: now.slug, heading: topic.id === 'type' ? '학습코칭 리포트' : `${topic.label} 안내` } : { heading: now.title }), student: student.value.replace(/\s+/g, ' ').trim().replace(/\s*학생$/, ''), sections, words: vocabulary(shown), onpage: (n, all) => { status.textContent = `문서를 만들고 있어요. ${n}/${all}쪽`; } });
       return record === now ? pages : null;
-    } catch { status.textContent = '문서를 만들지 못했어요. 펼친 항목을 줄여 다시 눌러 주세요.'; return null; } finally { print.disabled = pdf.disabled = false; }
+    } catch { status.textContent = '문서를 만들지 못했어요. 항목을 줄여 다시 눌러 주세요.'; return null; } finally { print.disabled = pdf.disabled = false; }
   }
   const closePrint = () => { document.body.classList.remove('mbti-printing'); $('mbtiPrint')?.remove(); };
   print.onclick = async () => {
@@ -92,17 +97,19 @@ export function setupCoaching(db, store = globalThis.localStorage) {
     const article = node('article', undefined, 'mbti-article'); article.append(node('h3', topic.mine ? `${next.slug} · ${topic.id === 'type' ? '학습법' : topic.label}` : next.title));
     const words = vocabulary(Array.isArray(next.content?.sections) ? next.content.sections : list);
     if (list.length > 1) {
-      const fold = button('모두 펼치기', 'mbti-fold'); const all = () => [...article.querySelectorAll('details')];
-      const label = () => { fold.textContent = all().every((d) => d.open) ? '모두 접기' : '모두 펼치기'; };
-      fold.onclick = () => { const open = !all().every((d) => d.open); all().forEach((d) => { d.open = open; }); label(); };
-      article.append(fold); article.addEventListener('toggle', label, true);
+      const jump = button('인쇄 · PDF', 'mbti-jump'); jump.onclick = () => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); article.append(jump);
+      // 한 항목을 펼치면 나머지는 접는다. 위가 접히며 제목이 화면 밖으로 밀리면 다시 보이게 한다.
+      article.addEventListener('toggle', (e) => {
+        if (!e.target.open) return; const others = [...article.querySelectorAll('details[open]')].filter((d) => d !== e.target); if (!others.length) return;
+        others.forEach((d) => { d.open = false; }); if (e.target.getBoundingClientRect().top < 80) e.target.scrollIntoView({ block: 'start' });
+      }, true);
     }
     list.forEach((s, i) => {
       const d = node('details'); d.open = i === 0; const summary = node('summary'); summary.append(node('h4', shortTitle(s.title) || '내용')); d.append(summary);
       const box = node('div', undefined, 'mbti-body'); fill(box, s.body, words); d.append(box); article.append(d);
     });
     if (next.updated_at) article.append(node('p', `자료 확인: ${next.updated_at.slice(0, 10)}`, 'source-note'));
-    output.replaceChildren(article); record = next; tools.hidden = hint.hidden = nameForm.hidden = false; shown = list; const check = ++adminToken;
+    output.replaceChildren(article); record = next; panel.hidden = false; shown = list; picked = new Set(); drawPicks(); const check = ++adminToken;
     db.rpc('edu_admin_context').then((r) => { if (check === adminToken && record === next && r.data?.is_admin === true) edit.hidden = false; }).catch(() => {});
   }
   async function open(row, current) {
