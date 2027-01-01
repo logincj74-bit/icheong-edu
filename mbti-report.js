@@ -1,7 +1,7 @@
 // 상담용 출력물: 표지(청라 로고·학생 이름·학원 연락처)와 본문을 A4 쪽으로 직접 그린다. 인쇄와 PDF가 같은 쪽을 쓴다.
-import { jpegPdf } from './release-data.js?v=cmp118';
-import { toCanvas } from './susi-chart.js?v=compass80';
-import { parseBody, shortTitle, vocabulary } from './mbti-text.js?v=cmp118';
+import { jpegPdf } from './release-data.js?v=cmp119';
+import { toCanvas } from './susi-chart.js?v=compass81';
+import { parseBody, shortTitle, vocabulary } from './mbti-text.js?v=cmp119';
 
 export const ACADEMY = { name: '독학재수학원 청라', address: '전주시 완산구 우전로 334, 2층 (기전여고 사거리)', phones: ['상담 010-8664-2052', '학원 063-255-2052'], instagram: '@cheongla_edu', instagramUrl: 'instagram.com/cheongla_edu' };
 const W = 1654; const H = 2339; const mm = W / 210; const pt = mm * 0.3528;
