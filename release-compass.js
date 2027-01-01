@@ -2,20 +2,22 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass82';
-import { COMPASS_RULES, COMPASS_UNITS } from './compass-rules.js?v=compass82';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass82';
-import { UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass82';
-import { referencePosition } from './compass-reference.js?v=compass82';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass82';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass82';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass82';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass82';
-import { countUnits, pickPlaces, showPlaces, unitsFor } from './release-jeongsi-pick.js?v=compass82';
-import { openPrintOut, sectionsFrom } from './print-out.js?v=cmp120';
-import { buildSusiView } from './release-susi.js?v=compass82';
-import { buildFindView } from './release-find.js?v=compass82';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass82';
+import { calculateCompass } from './compass-engine.js?v=compass83';
+import { COMPASS_RULES, COMPASS_UNITS as ALL_UNITS } from './compass-rules.js?v=compass83';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass83';
+import { UNITS_2027 as ALL_UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass83';
+import { inScope, scopedUnits } from './compass-scope.js?v=compass83';
+import { referencePosition } from './compass-reference.js?v=compass83';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass83';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass83';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass83';
+import { findPlaces, lastYearRow } from './compass-find.js?v=compass83';
+import { countUnits, pickPlaces, showPlaces, unitsFor } from './release-jeongsi-pick.js?v=compass83';
+import { openPrintOut, sectionsFrom } from './print-out.js?v=cmp121';
+import { buildSusiView } from './release-susi.js?v=compass83';
+import { buildFindView } from './release-find.js?v=compass83';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass83';
+const COMPASS_UNITS = scopedUnits(ALL_UNITS); const UNITS_2027 = scopedUnits(ALL_UNITS_2027);
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
 const el = (tag, text, cls) => {
@@ -397,7 +399,7 @@ const outlook = async (university, unit) => {
     try {
       const found = (await Promise.all(keywords.map(loadPrograms))).flat();
       const programs = [...new Map(found.map((p) => [p.id, p])).values()];
-      const wanted = PERCENTILE_UNIVERSITIES.filter((u) => programs.some((p) => p.university === u));
+      const wanted = PERCENTILE_UNIVERSITIES.filter((u) => inScope(u) && programs.some((p) => p.university === u));
       const settled = await Promise.allSettled(wanted.map(loadPercentiles));
       const missed = wanted.filter((_, i) => settled[i].status === 'rejected');
       const rows = settled.flatMap((x) => x.value || []);
@@ -676,10 +678,14 @@ const outlook = async (university, unit) => {
   function restore({ picks: [year, university, unit, track], values, wanted: text = '' }) {
     wanted.value = String(text).slice(0, 80);
     yearSelect.value = year; fillYear();
-    univSelect.value = university; unitSearch.value = ''; showInputs(); fillUnits();
+    // 전에 고른 대학이 지금 목록에 없으면 성적은 살리고 대학만 첫 대학으로 둔다.
+    const listed = Boolean(yearData().units[university]); const first = univSelect.value;
+    if (listed) univSelect.value = university;
+    unitSearch.value = ''; showInputs(); fillUnits();
     unitSelect.value = unit; syncTrack();
     if (!writeFields(form, values)) throw new Error('changed');
-    unitSearch.value = ''; trackSelect.value = track;
+    unitSearch.value = '';
+    if (listed) trackSelect.value = track; else { univSelect.value = first; showInputs(); fillUnits(); }
     showUnitInputs(); if (mode !== 'one') setMode(mode);
   }
   const read = () => ({ picks: picks(), values: readFields(form), wanted: wanted.value });

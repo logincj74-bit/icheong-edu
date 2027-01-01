@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { HIDDEN_UNIVERSITIES, inScope, scopedUnits } from '../compass-scope.js';
+import { UNITS_2027 } from '../compass-final-2027.js';
+import { COMPASS_UNITS } from '../compass-rules.js';
+
+test('원장 대상이 아닌 5곳만 숨기고 자료는 그대로 둔다', () => {
+  assert.deepEqual(HIDDEN_UNIVERSITIES, ['상명대학교', '명지대학교', '광운대학교', '경기대학교', '성신여자대학교']);
+  for (const all of [UNITS_2027, COMPASS_UNITS]) {
+    const shown = scopedUnits(all); const gone = Object.keys(all).filter((n) => !shown[n]);
+    assert.deepEqual(gone.filter((n) => !HIDDEN_UNIVERSITIES.includes(n)), []);
+    for (const name of HIDDEN_UNIVERSITIES) assert.equal(shown[name], undefined);
+    for (const name of Object.keys(shown)) assert.equal(shown[name], all[name]);
+  }
+  for (const name of HIDDEN_UNIVERSITIES) assert.ok(UNITS_2027[name].length, name);
+  assert.equal(Object.keys(scopedUnits(UNITS_2027)).length, Object.keys(UNITS_2027).length - 5);
+});
+test('원장이 남기기로 한 3곳은 보인다', () => {
+  for (const name of ['서울과학기술대학교', '한국항공대학교', '한국기술교육대학교']) { assert.ok(inScope(name)); assert.ok(scopedUnits(UNITS_2027)[name].length); }
+});
+test('화면은 숨김을 거친 목록만 쓴다', () => {
+  for (const file of ['release-compass.js', 'release-find.js']) {
+    const code = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    assert.match(code, /const COMPASS_UNITS = scopedUnits\(ALL_UNITS\); const UNITS_2027 = scopedUnits\(ALL_UNITS_2027\);/);
+    assert.equal((code.match(/ALL_UNITS\b/g) || []).length, 2); assert.equal((code.match(/ALL_UNITS_2027\b/g) || []).length, 2);
+  }
+});

@@ -1,7 +1,7 @@
 // 수시 상담: 대학 이름으로 찾기, 대학 골라 비교하기, 고른 대학만 출력·PDF 저장(모두 가상 자료).
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');const {chromium,webkit}=require('playwright');
 const root=path.join(__dirname,'..');let sdk=require(root+'/tests/release-fixture-sdk.cjs');
-const S=[['s','서울대학교','서울'],['y','연세대학교','서울'],['k','고려대학교','서울'],['j','전북대학교','전북'],['n','남서울대학교','충남']];const U=S.map(([id,name,region])=>({id,name,region}));
+const S=[['s','서울대학교','서울'],['y','연세대학교','서울'],['k','고려대학교','서울'],['j','전북대학교','전북'],['n','남서울대학교','충남'],['m','상명대학교','서울']];const U=S.map(([id,name,region])=>({id,name,region}));
 const P=[],R=[];let q=0;S.forEach(([id,n],i)=>{for(const un of ['경영학과','간호학과'])[['학생부교과(추천)','school_record',i%2?'국어, 수학, 영어, 탐구 중 3개 영역 등급 합 7 이내':'없음'],['학생부종합(일반)','comprehensive','없음'],['논술전형','essay','국어, 수학, 영어, 탐구 중 2개 영역 등급 합 3 이내']].forEach(([pn,pt,cm],k)=>{P.push({id:'p'+q++,university_id:id,university:n,unit:un,campus:null,round:'susi',admission_year:2028,program_type:pt,program_name:pn,quota:10+i*3+k,method:'가상 100%',csat_minimum:cm});for(const y of [2026,2025])if(k<2)R.push({university:n,unit:un,campus:null,round:'susi',state:'published',result_year:y,program_type:pt,program_name:pn,final_cut_70:+(1.1+i*0.4+k*0.35+(y%2)*0.1).toFixed(2),score_basis:'학생부 등급(9등급)',source_title:'가상 자료'});});});
 sdk=sdk.replace('async rpc(name, args = {}) {',`async rpc(name, args = {}) {
  const U=${JSON.stringify(U)},P=${JSON.stringify(P)},R=${JSON.stringify(R)};const pg=(a)=>({data:{records:a.slice(args.p_offset,args.p_offset+args.p_limit),has_more:a.length>args.p_offset+args.p_limit},error:null});
@@ -18,7 +18,7 @@ const go=async q=>{await L('희망 학과').fill(q);await page.locator('.susi-bo
 const cards=async()=>(await page.locator('.susi-view>.susi-card h4').allInnerTexts()).map(t=>t.split(' ')[0]);
 await L('내신 평균 등급').fill('1.3');
 await go('서울대 경영');assert.deepEqual(await cards(),['서울대학교']);assert.equal(await page.locator('.susi-pick').count(),0);
-await go('서울 경영');assert.deepEqual((await cards()).sort(),['고려대학교','서울대학교','연세대학교']);
+await go('상명대 경영');assert.deepEqual(await cards(),[]);await go('서울 경영');assert.deepEqual((await cards()).sort(),['고려대학교','서울대학교','연세대학교']);
 await go('가상대 경영');assert.match(await page.locator('.susi-body .compass-result').innerText(),/대학 목록에서 찾지 못했어요/);
 await go('서울대 연세대 고려대 경영');assert.deepEqual(await cards(),['서울대학교','연세대학교','고려대학교']);assert.equal(await page.locator('.susi-compare tr').count(),4);
 assert.equal(await page.locator('.susi-chart-screen svg text',{hasText:/년 합격선 /}).count(),6);assert.equal(await page.locator('.susi-chart-paper').isVisible(),false);assert.doesNotMatch(await page.locator('body').innerText(),/걸침|안쪽|바깥쪽/);if(process.env.PRINT_SHOTS)await page.locator('.susi-chart').screenshot({path:process.env.PRINT_SHOTS+'/screen.png'});
