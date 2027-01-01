@@ -82,3 +82,21 @@ test('단국대: 캠퍼스별·군별 합계가 원문과 같고, 이월로 열�
   const at = (unit) => { const u = UNITS_2027.단국대학교.find((x) => x.unit === unit); return [u.group, u.quota, u.track]; };
   assert.deepEqual([at('무용과 발레'), at('율곡혁신칼리지(인문사회계열광역) (천안)'), at('율곡혁신칼리지(자연공학계열광역) (천안)')], [['나', 1, 'jMusic'], ['다', 3, 'cHum'], ['다', 2, 'cNat']]);
 });
+test('1월 1일 반영 18곳: 군별 합계가 원문 총계와 같고, 이월 전보다 줄지 않는다', () => {
+  const by = (name) => ['가', '나', '다'].map((g) => FINAL_2027[name].units.filter((u) => u[1] === g).reduce((n, u) => n + u[2], 0));
+  const want = { 경상국립대학교: [175 + 36, 608 - 2, 223], 제주대학교: [0, 299 + 19, 373 - 7], 세종대학교: [311 + 17, 369 + 5 + 70, 231], 성신여자대학교: [420, 279, 36], 동덕여자대학교: [169, 168 + 63, 100], 아주대학교: [0, 121 + 11 + 7, 486 + 12], '건국대학교 글로컬캠퍼스': [0, 0, 170 + 117] };
+  for (const [name, sums] of Object.entries(want)) assert.deepEqual(by(name), sums, name);
+  assert.equal(by('고려대학교 세종캠퍼스').reduce((a, b) => a + b), 623);
+  for (const name of [...Object.keys(want), '전남대학교', '충북대학교', '고려대학교 세종캠퍼스', '덕성여자대학교', '춘천교육대학교', '대구교육대학교', '서울교육대학교', '한림대학교', '울산대학교', '동아대학교', '계명대학교']) for (const u of UNITS_2027[name]) if (u.final && u.planned) assert.ok(u.quota >= u.planned, name + u.unit);
+});
+test('성신여대와 동덕여대 인원이 서로 바뀌지 않았다', () => {
+  const at = (name, unit) => UNITS_2027[name].find((u) => u.unit === unit).quota;
+  assert.deepEqual([at('성신여자대학교', '창의융합학부(자유전공)'), at('동덕여자대학교', '약학과'), at('동덕여자대학교', '인문사회문화학부')], [189, 20, 125]);
+});
+test('전남대 의학과는 일반·지역인재·지역의사의 합계이고, 이월로 열린 학과도 계산한다', () => {
+  const at = (unit) => { const u = UNITS_2027.전남대학교.find((x) => x.unit === unit); return [u.quota, u.track]; };
+  assert.deepEqual([at('의학과')[0], at('석유화학소재공학과 (여수)'), at('국악학과')], [15 + 10 + 9 + 2, [5, 'nat'], [5, 'art']]);
+});
+test('세종대에서 이월인원이라고만 적힌 학과는 뽑지 않는다고 단정하지 않는다', () => {
+  for (const unit of ['역사학과', '교육학과', '정보보호학과', '양자원자력공학과']) assert.ok(!UNITS_2027.세종대학교.find((u) => u.unit === unit).closed, unit);
+});
