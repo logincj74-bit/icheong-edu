@@ -1,12 +1,12 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { basisNote, campusRegion, cutsOf, foldRegionDoctor, gradeCut, isSpecial, judgeCuts, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail, yearsOf } from './susi-consult.js?v=compass83';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass83';
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass83';
-import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass83';
-import { pickSchools } from './school-search.js?v=cmp121';
-import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass83';
-import { inScope } from './compass-scope.js?v=compass83';
-import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass83';
+import { basisNote, campusRegion, cutsOf, foldRegionDoctor, gradeCut, isSpecial, judgeCuts, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail, yearsOf } from './susi-consult.js?v=compass84';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass84';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass84';
+import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass84';
+import { pickSchools } from './school-search.js?v=cmp122';
+import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass84';
+import { inScope, programInScope } from './compass-scope.js?v=compass84';
+import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass84';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -341,7 +341,7 @@ export function buildSusiView(db, user) {
       const home = new Map(list.map((u) => [u.name, u.region]));
       const all = [...new Map(found.flat().map((p) => [p.id, p])).values()]
         .map((p) => ({ ...p, region: campusRegion(p, home.get(p.university)), ...(department ? matchUnit(p.university, p.unit, keywords, family) : { same: true, members: [] }) }))
-        .filter((p) => inScope(p.university) && (schools.length || chosen.includes(p.region)) && !/제외/.test(p.unit) && p.same != null);
+        .filter((p) => programInScope(p) && (schools.length || chosen.includes(p.region)) && !/제외/.test(p.unit) && p.same != null);
       const shown = all.filter((p) => special.checked || !isSpecial(p)).map((p) => ({ ...p, judged: judgeMinimum(p.csat_minimum, mock) }));
       const kept = shown.filter((p) => !onlyMet.checked || p.judged.status !== 'fail');
       const cards = [...new Map(kept.map((p) => [`${p.region}|${p.university}`, { name: p.university, region: p.region }])).values()]
