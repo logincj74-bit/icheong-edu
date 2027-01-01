@@ -115,3 +115,11 @@ test('전북대: 의예과와 수의예과가 섞이지 않고, 이월로 열린
 test('상명대 서울캠퍼스는 공고 전이라 이월 전 인원 그대로다', () => {
   for (const u of UNITS_2027.상명대학교) assert.equal(!!u.final, u.unit.includes('(천안)'), u.unit);
 });
+test('가천대·서강대: 군별 합계가 공고 총계와 같다', () => {
+  const by = (name) => ['가', '나', '다'].map((g) => FINAL_2027[name].units.filter((u) => u[1] === g).reduce((n, u) => n + u[2], 0));
+  // 가천대는 수능 계산 방법이 다른 조기취업형 계약학과(나 22+20+3+2)와 회화전공(다 1)을 뺀다.
+  assert.deepEqual(by('가천대학교'), [355, 395 - 47, 382 - 1]);
+  assert.deepEqual(by('서강대학교'), [0, 523, 110]);
+  const at = (name, unit) => UNITS_2027[name].find((u) => u.unit === unit).quota;
+  assert.deepEqual([at('서강대학교', '경영학부'), at('서강대학교', '게페르트국제학부'), at('가천대학교', '인공지능학과'), at('가천대학교', '의예과')], [93, 0, 48, 14]);
+});
