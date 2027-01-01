@@ -39,6 +39,7 @@ assert.equal(await page.evaluate(()=>globalThis.savedAs),'청라-정시상담-�
 await go('없는대 경영');assert.match(await out.innerText(),/없는대/);assert.equal(await out.locator('.susi-card').count(),0);
 // 원장 대상이 아닌 대학은 이름을 적어도, 지역으로 찾아도, 목록에서도 나오지 않는다. 남기기로 한 곳은 나온다.
 await go('상명대 경영');assert.match(await out.innerText(),/상명대/);assert.equal(await out.locator('.susi-card').count(),0);
+await go('제주대 경영');assert.equal(await out.locator('.susi-card').count(),0);assert.doesNotMatch(await out.innerText(),/NaN|undefined|null/);await go('제주대');assert.deepEqual(await cards(),['제주대학교']);assert.doesNotMatch(await out.innerText(),/경영학과|초등교육/);assert.match(await out.innerText(),/수의예과/);
 await go('서울 컴퓨터');const seoul=await cards();assert.ok(seoul.includes('서울과학기술대학교'));for(const n of ['상명대학교','광운대학교','명지대학교','경기대학교','성신여자대학교'])assert.ok(!seoul.includes(n),n);
 const names=await page.evaluate(()=>[...document.querySelectorAll('#compass select option, .compass-tabs ~ * select option')].map(o=>o.textContent));assert.ok(names.includes('한국항공대학교')&&names.includes('한국기술교육대학교'));assert.ok(!names.some(n=>/^(상명|광운|명지|경기|성신여자)대학교$/.test(n)));
 // 전에 상명대를 골라 저장해 둔 기기에서도 넣은 성적은 남는다.
