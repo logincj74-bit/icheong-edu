@@ -123,3 +123,9 @@ test('가천대·서강대: 군별 합계가 공고 총계와 같다', () => {
   const at = (name, unit) => UNITS_2027[name].find((u) => u.unit === unit).quota;
   assert.deepEqual([at('서강대학교', '경영학부'), at('서강대학교', '게페르트국제학부'), at('가천대학교', '인공지능학과'), at('가천대학교', '의예과')], [93, 0, 48, 14]);
 });
+test('연세대 서울: 군별 합계가 요강 총계와 같고 미선발 학부는 닫힌다', () => {
+  const by = ['가', '나'].map((g) => FINAL_2027.연세대학교.units.filter((u) => u[1] === g).reduce((n, u) => n + u[2], 0));
+  assert.deepEqual(by, [1369 + 41 + 51 + 63, 120]);
+  const at = (unit) => UNITS_2027.연세대학교.find((u) => u.unit === unit).quota;
+  assert.deepEqual(['의예과', '치의예과', '전기전자공학부', '진리자유학부(인문)', '진리자유학부(자연)', '언더우드학부(생명과학공학)'].map(at), [47, 26, 79, 81, 77, 0]);
+});
