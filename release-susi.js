@@ -1,12 +1,12 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { basisNote, campusRegion, cutsOf, foldRegionDoctor, gradeCut, isSpecial, judgeCuts, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail, yearsOf } from './susi-consult.js?v=compass84';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass84';
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass84';
-import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass84';
-import { pickSchools } from './school-search.js?v=cmp122';
-import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass84';
-import { inScope, programInScope } from './compass-scope.js?v=compass84';
-import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass84';
+import { basisNote, campusRegion, cutsOf, foldRegionDoctor, gradeCut, isSpecial, judgeCuts, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail, yearsOf } from './susi-consult.js?v=compass85';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass85';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass85';
+import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass85';
+import { pickSchools } from './school-search.js?v=cmp123';
+import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass85';
+import { inScope, programInScope } from './compass-scope.js?v=compass85';
+import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass85';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);

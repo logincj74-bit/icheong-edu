@@ -129,3 +129,10 @@ test('연세대 서울: 군별 합계가 요강 총계와 같고 미선발 학�
   const at = (unit) => UNITS_2027.연세대학교.find((u) => u.unit === unit).quota;
   assert.deepEqual(['의예과', '치의예과', '전기전자공학부', '진리자유학부(인문)', '진리자유학부(자연)', '언더우드학부(생명과학공학)'].map(at), [47, 26, 79, 81, 77, 0]);
 });
+test('의·약학만 넣는 4곳: 일반전형 인원이 공고와 같다', () => {
+  const at = (name, unit) => { const u = UNITS_2027[name].find((x) => x.unit === unit); return [u.group, u.quota, u.planned, !!u.final]; };
+  assert.deepEqual(at('차의과학대학교', '약학과'), ['나', 17, 12, true]);
+  assert.deepEqual([at('대구가톨릭대학교', '의예과'), at('대구가톨릭대학교', '약학부')], [['다', 10, 10, true], ['나', 10, 10, true]]);
+  assert.deepEqual(at('국립목포대학교', '약학과'), ['가', 11, 11, true]);
+  assert.deepEqual(at('동신대학교', '한의예과'), ['가', 8, 8, true]);
+});
