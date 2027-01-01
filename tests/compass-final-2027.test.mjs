@@ -100,3 +100,18 @@ test('전남대 의학과는 일반·지역인재·지역의사의 합계이고,
 test('세종대에서 이월인원이라고만 적힌 학과는 뽑지 않는다고 단정하지 않는다', () => {
   for (const unit of ['역사학과', '교육학과', '정보보호학과', '양자원자력공학과']) assert.ok(!UNITS_2027.세종대학교.find((u) => u.unit === unit).closed, unit);
 });
+test('1월 1일 밤 반영 11곳: 군별 합계가 원문 총계와 같고, 이월 전보다 줄지 않는다', () => {
+  const by = (name) => ['가', '나', '다'].map((g) => FINAL_2027[name].units.filter((u) => u[1] === g).reduce((n, u) => n + u[2], 0));
+  // 전북대는 나군 총계에서 수능을 보지 않는 예술대학 3명을 뺀다. 상명대는 천안캠퍼스만.
+  const want = { 전북대학교: [446 + 5 + 1, 551 + 23 + 2 + 36 - 3, 0], 경기대학교: [10 + 105, 15 + 164 + 31, 6 + 653 + 25], 상명대학교: [6, 368 + 131, 0] };
+  for (const [name, sums] of Object.entries(want)) assert.deepEqual(by(name), sums, name);
+  for (const name of [...Object.keys(want), '순천향대학교', '경성대학교', '영남대학교', '대전대학교', '국립순천대학교', '경인교육대학교', '청주교육대학교', '진주교육대학교']) for (const u of UNITS_2027[name]) if (u.final && u.planned) assert.ok(u.quota >= u.planned, name + u.unit);
+});
+test('전북대: 의예과와 수의예과가 섞이지 않고, 이월로 열린 인문대 학과는 인문계열 비율로 계산한다', () => {
+  const at = (unit) => { const u = UNITS_2027.전북대학교.find((x) => x.unit === unit); return [u.group, u.quota, u.track]; };
+  assert.deepEqual([at('의예과'), at('수의예과'), at('치의예과')], [['나', 50, 'medical'], ['나', 14, 'medical'], ['가', 12, 'medical']]);
+  assert.deepEqual(['고고문화인류학과', '독일학과', '문헌정보학과', '영어영문학과', '철학과'].map(at), [['가', 1, 'a'], ['가', 2, 'a'], ['가', 1, 'a'], ['가', 1, 'a'], ['가', 1, 'a']]);
+});
+test('상명대 서울캠퍼스는 공고 전이라 이월 전 인원 그대로다', () => {
+  for (const u of UNITS_2027.상명대학교) assert.equal(!!u.final, u.unit.includes('(천안)'), u.unit);
+});
