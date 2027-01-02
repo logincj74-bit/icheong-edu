@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateCompass } from '../compass-engine.js';
 import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from '../compass-rules-2027.js';
+import { sameDepartment } from '../compass-consult.js';
 import { cut80, findPlaces, lastYearRow } from '../compass-find.js';
 import { compareLines, toPick } from '../compass-combo.js';
 
@@ -33,4 +34,10 @@ test('합격선을 공개하지 않은 대학은 비교하지 않되 모집·충
   const hidden = row({ university: '서울교육대학교', unit: '초등교육학과', program_name: '수능위주(일반전형)', score_basis: null, note: '성적 미공개: 추가 안내자료 참고' });
   assert.equal(lastYearRow([hidden], '서울교육대학교', seoul), null);
   assert.equal(lastYearRow([hidden], '서울교육대학교', seoul, undefined, false), hidden);
+});
+test("'초등'만 적어도 초등교육과를 찾고, '수학'은 수학교육과를 찾지 않는다", () => {
+  assert.equal(sameDepartment('초등교육과', ['초등']), true);
+  assert.equal(sameDepartment('유아교육과', ['유아']), true);
+  assert.equal(sameDepartment('수학교육과', ['수학']), false);
+  assert.equal(sameDepartment('특수체육교육과', ['특수']), false);
 });

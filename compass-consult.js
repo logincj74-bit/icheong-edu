@@ -95,7 +95,8 @@ export function sameDepartment(unit, keywords) {
     const at = text.indexOf(k);
     if (at < 0 || /[가-힣A-Za-z]/.test(text[at - 1] || '')) return false;
     const rest = text.slice(at + k.length);
-    return !/교육/.test(rest) && (!/의학$/.test(k) || /^(과|부|계열|전공|\s|\(|$)/.test(rest));
+    // '초등'은 초등교육과를 찾는 말이다. '수학'으로 수학교육과를 찾지는 않는다.
+    return (!/교육/.test(rest) || (/^(초등|유아|특수)$/.test(k) && /^교육/.test(rest))) && (!/의학$/.test(k) || /^(과|부|계열|전공|\s|\(|$)/.test(rest));
   });
 }
 
