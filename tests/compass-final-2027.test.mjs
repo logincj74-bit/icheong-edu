@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from '../compass-rules-2027.js';
-import { FINAL_2027, UNITS_2027, quotaFull, quotaShort, withFinal } from '../compass-final-2027.js';
+import { FINAL_2027, UNITS_2027, quotaFull, quotaShort, withFinal, notesWithFinal } from '../compass-final-2027.js';
 import { calculateCompass } from '../compass-engine.js';
 
 const U = '원광대학교'; const of = (unit) => UNITS_2027[U].find((u) => u.unit === unit);
@@ -135,4 +135,23 @@ test('의·약학만 넣는 4곳: 일반전형 인원이 공고와 같다', () =
   assert.deepEqual([at('대구가톨릭대학교', '의예과'), at('대구가톨릭대학교', '약학부')], [['다', 10, 10, true], ['나', 10, 10, true]]);
   assert.deepEqual(at('국립목포대학교', '약학과'), ['가', 11, 11, true]);
   assert.deepEqual(at('동신대학교', '한의예과'), ['가', 8, 8, true]);
+});
+test('전주대·강원대: 군별 합계가 공고 총계와 같다', () => {
+  const by = (list) => ['가', '나', '다'].map((g) => list.filter((u) => u[1] === g).reduce((n, u) => n + u[2], 0));
+  assert.deepEqual(by(FINAL_2027.전주대학교.units), [207, 89, 228]);
+  const all = FINAL_2027.강원대학교.units; const at = (re) => all.filter((u) => re.test(u[0]));
+  const sum = (list) => list.reduce((n, u) => n + u[2], 0);
+  // 춘천 수능 일반 696 + 지역인재 14 + 미술 실기 6, 삼척 일반 196 + 지역인재 11 + 실기 23.
+  assert.equal(sum(all.filter((u) => !/\((삼척·도계|강릉|원주)\)/.test(u[0]))), 696 + 14 + 6);
+  assert.equal(sum(at(/삼척/)), 196 + 11 + 23);
+  // 강릉·원주 일반 147 + 지역인재 2에서 예술체육대학 4개 학과 6명을 뺀다.
+  assert.equal(sum(at(/\((강릉|원주)\)/)), 147 + 2 - 6);
+  const q = (unit) => { const u = UNITS_2027.강원대학교.find((x) => x.unit === unit); return [u.group, u.quota, u.track]; };
+  assert.deepEqual(['의예과', '약학과', '수의학과', '치의예과 (강릉)', '생명과학과 (강릉)', '정책학과 (강릉)'].map(q), [['가', 22, 'nat2'], ['가', 13, 'nat2'], ['가', 10, 'nat2'], ['다', 17, 'dent'], ['다', 2, 'g3'], ['다', 0, 'g3']]);
+});
+test('최종 인원이 나온 대학은 계산 설명에 이월 전 기준이라고 적지 않는다', () => {
+  const notes = ['간호학과 20명은 일반 17명·지역인재 3명이에요.', '모집인원은 수시 이월 전 기준이에요. 학교폭력 조치사항 감점은 넣지 않았어요.', '“2+★”처럼 적힌 학과는 숫자만 넣었어요.', '모집인원은 수시 이월 전 기준이에요.'];
+  const finals = { 가상대학교: {} };
+  assert.deepEqual(notesWithFinal(notes, '가상대학교', finals), ['간호학과 20명은 일반 17명·지역인재 3명이에요. (수시 이월 전 요강 기준)', '학교폭력 조치사항 감점은 넣지 않았어요.']);
+  assert.deepEqual(notesWithFinal(notes, '다른대학교', finals), notes);
 });
