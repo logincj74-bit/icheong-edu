@@ -2,8 +2,8 @@
 // 군마다 한 곳만 담는다. 같은 군에 다시 담으면 앞의 것을 바꾼다.
 // 담은 조합은 이 기기에만 남긴다(계정별, 로그아웃하면 compass-keep.js의 clearKept가 지운다).
 // 합격 확률은 만들지 않는다. 내 점수 비교는 '대학 찾기'에서 계산한 참고 위치를 그때 넣은 성적과 함께 옮겨 적는다.
-import { gaugeChart, subjectChart } from './compass-chart.js?v=compass89';
-import { quotaFull, quotaShort } from './compass-final-2027.js?v=compass89';
+import { gaugeChart, subjectChart } from './compass-chart.js?v=compass90';
+import { quotaFull, quotaShort } from './compass-final-2027.js?v=compass90';
 
 export const COMBO_GROUPS = ['가', '나', '다'];
 
@@ -75,8 +75,9 @@ export function compareLines(item) {
   if (item.broad) lines.push({ text: `작년에는 ${item.broad}로 뽑음 · 그 합격선과 비교`, sure: false });
   if (item.how === 'score') lines.push({ text: `참고만 · ${both}`, sure: false });
   if (item.how === 'same') lines.push({ text: `${both} · 작년과 같은 계산 방식`, sure: true });
-  if (item.how === 'old') lines.push({ text: `${both} · 작년 방식으로 계산`, sure: true });
+  if (item.how === 'old') lines.push({ text: `${both} · 작년 방식${item.full ? `(${item.full}점 만점)` : ''}으로 계산`, sure: true });
   if (item.how === 'changed') lines.push({ text: '참고만 · 작년과 계산 방식이 다를 수 있음', sure: false });
+  if (item.kind === '80% 컷') lines.push({ text: '작년 합격선은 70%가 아니라 80% 컷(대학이 이것만 발표)', sure: true });
   if (item.kind === '평균') lines.push({ text: '작년 합격자 평균과 비교', sure: false });
   return lines;
 }
@@ -257,7 +258,7 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
       cards.append(box);
     }
     sheet.append(cards);
-    if (rows.some((r) => r.pick?.compare)) sheet.append(el('p', '작년 최종등록자의 70% 합격선과 견준 대략의 위치예요. 올해 합격을 보장하지 않아요. ‘약’이 붙은 합격선은 발표된 과목별 백분위를 올해 계산 방식에 넣은 어림값이에요.', 'source-note'));
+    if (rows.some((r) => r.pick?.compare)) sheet.append(el('p', '작년 최종등록자의 70% 합격선(80%라고 적은 곳은 80%)과 견준 대략의 위치예요. 올해 합격을 보장하지 않아요. ‘약’이 붙은 합격선은 발표된 과목별 백분위를 올해 계산 방식에 넣은 어림값이에요.', 'source-note'));
     if (year === '2028' && count) sheet.append(el('p', '2028학년도부터 수능이 통합형으로 바뀌어 작년 합격선과 바로 견줄 수 없어요. 참고만 하세요.', 'compass-warn'));
     sheet.append(el('p', '‘수시 이월 전’이라고 적힌 인원은 늘어날 수 있어요. 원서를 내기 전에 대학 입학처에서 최종 인원을 확인하세요.', 'source-note'));
     clear.disabled = !count; printer.disabled = !count || waits.length > 0;

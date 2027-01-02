@@ -4507,6 +4507,13 @@ export const LAST_YEAR_RULES = {
     general: { ...gachon('general', '2026 일반전형1 · 국어·수학·영어 높은 순 35·25·20 + 탐구 20', { areas: four(35, 25, 20, 20), order: [{ areas: ['korean', 'math', 'english'], shares: [0.35, 0.25, 0.2] }], inquiryTypes: SOC, inquiryCount: 1 }),
       id: 'gachon-2026-general', admissionYear: 2026, source: src2('가천대학교 2026학년도 정시모집요강 (대입정보포털 어디가)', 'https://www.adiga.kr/ucp/uvt/uni/univDetail.do?menuId=PCUVTINF2000&searchSyr=2026&unvCd=0000063', '인쇄 60쪽(반영 방법)') },
   },
+  // 2026 요강은 과목당 200점(수능 800점 + 면접 200점), 올해는 225점(900점 + 면접 100점)이다. 비율과 계산식은 같다.
+  전주교육대학교: {
+    elem: { ...jnue('elem', '2026 정시 수능 · 국어·수학·영어·탐구 25%씩 (수능 800점)', {
+      areas: { korean: pc(2, 0.25), math: pc(2, 0.25), english: en(1, 0.25), inquiry: pc(2, 0.25) },
+      englishGradeTable: table(200, 180, 160, 140, 100, 80, 60, 40, 0), inquiryTypes: SOC, inquiryCount: 2, inquiryAverage: true, roundEach: 2, scale: times(1, '수능 800점 만점') }),
+      id: 'jnue-2026-elem', admissionYear: 2026, full: 800, source: src9('전주교육대학교 2026학년도 정시 신입생 모집요강', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000242162&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000258&searchSyr=2026', '일반학생 전형방법') },
+  },
 };
 
 // 수시에서 못 채운 인원이 있을 때만 정시로 뽑는 학과(요강의 ◉ ☆ ◇ ★ '이월인원' 표시). 인원은 최종 공고 전이라 비워 둔다.
