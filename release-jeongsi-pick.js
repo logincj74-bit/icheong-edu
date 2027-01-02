@@ -1,14 +1,14 @@
 // 정시 상담 '대학 골라 비교': '서울대 연세대 경영'처럼 적은 대학·학과를 넣은 성적으로 한꺼번에 견준다.
 // 계산은 '대학 찾기'와 같은 findPlaces를 쓴다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 이유를 적는다.
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass92';
-import { gapText, scoreText, toPick } from './compass-combo.js?v=compass92';
-import { quotaShort } from './compass-final-2027.js?v=compass92';
-import { findPlaces, findPlacesNext, regionOf } from './compass-find.js?v=compass92';
-import { admitsText, groupChange } from './compass-outlook.js?v=compass92';
-import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass92';
-import { pickSchools } from './school-search.js?v=cmp130';
-import { chartBox, drawGaps, gapLimit } from './susi-chart.js?v=compass92';
-import { NICK, familyOf, matchUnit } from './susi-units.js?v=compass92';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass93';
+import { gapText, scoreText, toPick } from './compass-combo.js?v=compass93';
+import { quotaShort } from './compass-final-2027.js?v=compass93';
+import { findPlaces, findPlacesNext, regionOf } from './compass-find.js?v=compass93';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass93';
+import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass93';
+import { pickSchools } from './school-search.js?v=cmp131';
+import { chartBox, drawGaps, gapLimit } from './susi-chart.js?v=compass93';
+import { NICK, familyOf, matchUnit } from './susi-units.js?v=compass93';
 
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
 const AREA = { 서울: '서울', 경기: '경기·인천', 인천: '경기·인천', 강원: '강원', 대전: '충청', 세종: '충청', 충북: '충청', 충남: '충청', 광주: '광주·전남', 전남: '광주·전남', 전북: '전북', 대구: '경상', 경북: '경상', 부산: '경상', 울산: '경상', 경남: '경상', 제주: '제주' };
