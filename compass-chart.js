@@ -119,15 +119,15 @@ export function subjectChart(rows) {
 // 과목별 합격선을 발표하지 않은 대학: 총점은 작년 합격선과 견주고, 과목은 내가 얻은 점수만 그린다.
 // parts: [[과목, 내 점수, 만점], …]
 // mean: 총점 대신 평균 백분위를 견준다.
-export function scoreChart({ mine, cut, full, parts, mean = false }) {
+export function scoreChart({ mine, cut, full, parts, mean = false, line = '작년 합격선' }) {
   const whole = mean ? '평균' : '총점'; const unit = mean ? '' : '점'; const step = mean ? 10 : 100;
   const W = 360; const L = 52; const w = 190; const wide = 160; const each = 36; const first = 116; const H = first + parts.length * each;
   const r1 = (v) => Math.round(v * 10) / 10; const gap = r1(mine - cut); const short = gap < 0;
   const low = Math.max(0, Math.floor((Math.min(mine, cut) - full * 0.1) / step) * step); const at = (v) => L + ((v - low) / (full - low)) * wide;
   const lost = parts.map(([, got, max]) => max - got); const most = short ? lost.indexOf(Math.max(...lost)) : -1;
-  const g = svg(W, H, `${whole} 나 ${r1(mine)}, 작년 합격선 ${cut}, ${full}${unit} 만점. 과목별 내 ${mean ? '백분위' : '점수'}: ${parts.map(([n, got, max], i) => `${n} ${max}${unit} 중 ${r1(got)}${i === most ? ', 가장 많이 잃은 과목' : ''}`).join('. ')}`);
+  const g = svg(W, H, `${whole} 나 ${r1(mine)}, ${line} ${cut}, ${full}${unit} 만점. 과목별 내 ${mean ? '백분위' : '점수'}: ${parts.map(([n, got, max], i) => `${n} ${max}${unit} 중 ${r1(got)}${i === most ? ', 가장 많이 잃은 과목' : ''}`).join('. ')}`);
   const text = (x, y, size, t, more = {}) => node('text', { x, y, 'font-size': size, 'font-weight': 700, fill: INK, ...more }, t);
-  g.append(node('circle', { cx: L + 6, cy: 11, r: 6, fill: MINE }), text(L + 17, 15, 12.5, '나'), node('path', { d: `M${L + 52} 3v16`, stroke: INK, 'stroke-width': 3.5 }), text(L + 60, 15, 12.5, '작년 합격선'),
+  g.append(node('circle', { cx: L + 6, cy: 11, r: 6, fill: MINE }), text(L + 17, 15, 12.5, '나'), node('path', { d: `M${L + 52} 3v16`, stroke: INK, 'stroke-width': 3.5 }), text(L + 60, 15, 12.5, line),
     text(W - 2, 15, 11.5, '괄호는 차이', { 'text-anchor': 'end', 'font-weight': 400, fill: SOFT }));
   const color = short ? WARN : MINE;
   g.append(text(4, 49, 14.5, whole, { 'font-weight': 800 }), node('path', { d: `M${L} 44h${wide}`, stroke: '#dbe3e1', 'stroke-width': 2.5 }),

@@ -1,10 +1,10 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass94';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass94';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass94';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass94';
+import { calculateCompass } from './compass-engine.js?v=compass95';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass95';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass95';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass95';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -22,7 +22,10 @@ const SAME_METHOD = ['전북대학교', '원광대학교', '국립군산대학�
 const METHOD_CHANGED = { 충남대학교: /식품영양/ };
 // 전주대는 '최종등록자 수능 백분위'를 어떻게 셈했는지 밝히지 않아 미확인으로 둔다.
 // 예수대는 작년에도 1,000점 만점이지만 작년 산출식을 확인하지 못해 미확인으로 둔다. 인제대도 작년 산출식과 탐구 백분위가 없어 미확인이다.
-const RAW_SCORE = [...SAME_METHOD, '전주교육대학교', '청주교육대학교', '전주대학교', '예수대학교', '인제대학교'];
+// 작년과 올해 산식이 같고 과목별 합격선은 발표하지 않는 교대의 수능 만점. 총점 도표에 쓴다.
+// 춘천교대: 2026 정시요강 10쪽, 서울교대: 2026 정시요강 13~15쪽을 올해 요강과 대조했다.
+const SAME_TOTAL = { 춘천교육대학교: 600, 서울교육대학교: 800 };
+const RAW_SCORE = [...SAME_METHOD, ...Object.keys(SAME_TOTAL), '전주교육대학교', '청주교육대학교', '전주대학교', '예수대학교', '인제대학교'];
 // 전국 최고점으로 나누는 대학(인하·서울과기·숙명 등)은 해마다 분모가 달라 이 목록에 넣지 않는다.
 // 과목별 컷을 올해 방식으로 다시 계산하면 발표한 환산점수가 거의 그대로 나온 대학. 크게 어긋나는 학과만 미확인으로 돌린다.
 const SAME_SCALE = ['상명대학교', '경기대학교', '강원대학교', '성신여자대학교', '제주대학교', '경북대학교', '단국대학교', '동덕여자대학교', '명지대학교', '한국기술교육대학교'];
@@ -101,6 +104,12 @@ export function cut80(row) {
 
 // 같은 대학·캠퍼스·학과의 작년 일반전형 결과 한 줄. 이름이 애매하면 붙이지 않는다.
 // needCut: false면 합격선이 없는 결과(모집·충원 인원만 발표)도 찾는다.
+// 70% 컷 없이 최종등록자의 평균과 최저만 발표한 대학(춘천교대)의 환산점수.
+export function meanCut(row) {
+  if (row?.final_cut_70 != null || !/^수능 환산점수 평균·최저/.test(row?.score_basis || '')) return null;
+  const m = String(row.note || '').match(/수능 환산점수\(최종등록자\) 평균 (\d+(?:\.\d+)?) · 최저 (\d+(?:\.\d+)?)/);
+  return m ? { mean: Number(m[1]), lowest: Number(m[2]) } : null;
+}
 export function lastYearRow(rows, university, unit, year = PERCENTILE_YEAR, needCut = true) {
   if (unit.unit === '언더우드학부(생명과학공학)') return null; // 작년 발표는 '언더우드학부'뿐이라 어느 전공인지 알 수 없다
   const [school, campusName] = university.split(' ');
@@ -111,7 +120,7 @@ export function lastYearRow(rows, university, unit, year = PERCENTILE_YEAR, need
     && !SPECIAL.test(r.program_name) && !/지역인재/.test(r.unit)
     && (campusOf(r.campus) === campus || (!campus && school === '경북대학교' && campusOf(r.campus) === '상주') || (!campus && (home.test(campusOf(r.campus)) || (school === '강원대학교' && campusOf(r.campus) === '춘천'))) || (campus && !r.campus && new RegExp(campus).test(r.unit)))
     && (method ? String(r.program_name).replace(/\s/g, '').includes(method) : !/교과우수|지역균형/.test(r.program_name))
-    && (!needCut || r.final_cut_70 != null || cut80(r) != null || publishedPercentile(r) || areaCuts(r)));
+    && (!needCut || r.final_cut_70 != null || cut80(r) != null || meanCut(r) || publishedPercentile(r) || areaCuts(r)));
   const own = exact(unit.unit); const alias = [Object.entries(ALIAS[school] || {}).find(([name]) => exact(name) === own)?.[1] || []].flat().map(exact);
   const tail = exact(unit.unit.replace(parent, ''));
   const picks = [
@@ -229,9 +238,10 @@ export function compareUnit(scores, rule, calculation, row, nextYear = false) {
       return { how: gap > 4 ? 'changed' : 'area', diff: round1((calculation.rawTotal - cut.rawTotal) / slope), ...(nextYear ? {} : { points: { mine: calculation.total, cut: cut.total, unit: '점', rough: true }, subjects: area }) };
     }
   }
-  const low = cut80(row);
-  if (RAW_SCORE.includes(rule.university) && (row.final_cut_70 != null || low != null) && slope) {
-    const cut = low ?? Number(row.final_cut_70);
+  const low = cut80(row); const mean = meanCut(row);
+  // 재작년 산식은 대조하지 않았으므로 SAME_TOTAL 대학의 재작년 점수는 그대로 견주지 않는다.
+  if (RAW_SCORE.includes(rule.university) && !(row.older && SAME_TOTAL[rule.university]) && (row.final_cut_70 != null || low != null || mean) && slope) {
+    const cut = mean?.mean ?? low ?? Number(row.final_cut_70);
     if (row.score_basis === '최종등록자 수능 백분위') {
       if (!Number.isFinite(calculation.weightedPercentile)) return null;
       return { how: 'score', diff: round1(calculation.weightedPercentile - cut), mine: calculation.weightedPercentile, cut, scale: '백분위' };
@@ -242,8 +252,10 @@ export function compareUnit(scores, rule, calculation, row, nextYear = false) {
     const each = past && mine.status === 'ok' ? perPercentile(scores, past, mine.rawTotal) : slope;
     if (mine.status !== 'ok' || !each) return null;
     // 가산점 일부를 넣지 못한 계산(partial)은 같은 방식이어도 참고만 한다.
-    const same = SAME_METHOD.includes(rule.university) && !METHOD_CHANGED[rule.university]?.test(row.unit) && !mine.partial;
-    return { how: past ? 'old' : same ? 'same' : 'score', diff: round1((mine.rawTotal - cut) / each), mine: mine.total, cut, ...(past?.full ? { full: past.full, parts: mine.components.map((c) => [c.label, c.points, past.full * c.weight]), subjects: partCuts(row), past: past.note } : {}), ...(low != null ? { kind: '80% 컷' } : {}) };
+    const whole = nextYear ? null : SAME_TOTAL[rule.university];
+    // 서울교대의 부분 계산은 면접만 뺀 것이고 발표한 점수도 수능 점수라 그대로 견준다.
+    const same = whole || (SAME_METHOD.includes(rule.university) && !METHOD_CHANGED[rule.university]?.test(row.unit) && !mine.partial);
+    return { how: past ? 'old' : same ? 'same' : 'score', diff: round1((mine.rawTotal - cut) / each), mine: mine.total, cut, ...(past?.full ? { full: past.full, parts: mine.components.map((c) => [c.label, c.points, past.full * c.weight]), subjects: partCuts(row), past: past.note } : {}), ...(whole ? { full: whole, parts: calculation.components.filter((c) => c.weight > 0).map((c) => [c.label, c.points, whole * c.weight]) } : {}), ...(mean ? { kind: '평균', lowest: mean.lowest } : low != null ? { kind: '80% 컷' } : {}) };
   }
   return averageGap(scores, row);
 }

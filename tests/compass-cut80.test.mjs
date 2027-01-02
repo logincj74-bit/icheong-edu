@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { calculateCompass } from '../compass-engine.js';
 import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from '../compass-rules-2027.js';
 import { sameDepartment } from '../compass-consult.js';
-import { OLDER_CUT, cut80, findPlaces, lastYearRow } from '../compass-find.js';
+import { OLDER_CUT, cut80, findPlaces, lastYearRow, meanCut } from '../compass-find.js';
 import { compareLines, toPick } from '../compass-combo.js';
 
 const name = '전주교육대학교'; const unit = COMPASS_UNITS_2027[name][0];
@@ -67,4 +67,25 @@ test('작년 합격선을 공개하지 않은 교대는 재작년 결과와 참�
   // 목록에 없는 대학은 재작년 자료로 대신하지 않는다.
   const other = row({ university: '진주교육대학교', unit: '초등교육과', program_name: '수능(일반학생)', result_year: 2025, final_cut_70: 600, score_basis: '최종등록자 수능 환산점수(총점 800점)', note: '백분위 평균 70% 75.5' });
   assert.equal(findOne('진주교육대학교', [other]).found.length, 0);
+});
+// 아래 점수도 모두 가상이다.
+const elem = (university, over) => row({ university, campus: null, unit: '초등교육학과', program_name: '수능(일반학생)', csat_group: 'na', ...over });
+const MEAN = { score_basis: '수능 환산점수 평균·최저(최종등록자, 600점 만점)', note: '수시 이월 1명, 최종 모집 90명; 수능 환산점수(최종등록자) 평균 380.5 · 최저 370.2' };
+test('춘천교대: 작년 평균·최저만 발표해 평균과 견주고 최저를 함께 적는다', () => {
+  const now = elem('춘천교육대학교', MEAN); const before = elem('춘천교육대학교', { result_year: 2025, final_cut_70: 500, note: '백분위 70% 국어 75 수학 66 탐구1 72 탐구2 73 영어등급 3 한국사등급 2' });
+  assert.deepEqual(meanCut(now), { mean: 380.5, lowest: 370.2 });
+  assert.equal(meanCut({ ...now, score_basis: null }), null); assert.equal(meanCut({ ...now, final_cut_70: 400 }), null);
+  const [item] = findOne('춘천교육대학교', [now, before]).found;
+  // 118 + 112 + 영어 95 + 탐구 상위 1과목 57 + 한국사 9.6
+  assert.deepEqual([item.how, item.mine, item.cut, item.lowest, item.kind, item.full, item.older], ['same', 391.6, 380.5, 370.2, '평균', 600, undefined]);
+  assert.deepEqual(item.parts.map(([n, got, max]) => [n, got, Math.round(max)]), [['국어', 118, 200], ['수학', 112, 200], ['영어', 95, 100], ['탐구', 57, 100]]);
+  const { compare } = toPick(item, '2027', '성적', std); const text = compare.lines.join(' ');
+  assert.equal(compare.points.mean, true); assert.equal(compare.older, false); assert.match(text, /작년과 같은 계산 방식/); assert.match(text, /최저 370\.2점보다 21\.4점 높음/); assert.doesNotMatch(text, /재작년/);
+});
+test('서울교대: 작년 70% 컷이 들어오면 같은 산식의 점수로 견주고, 재작년 점수는 그대로 견주지 않는다', () => {
+  const basis = '최종등록자 수능 환산점수'; const note = '백분위 평균 70% 81.5';
+  const [now] = findOne('서울교육대학교', [elem('서울교육대학교', { final_cut_70: 570, score_basis: basis, note: '수능 환산점수(최종등록자) 평균 575 · 80% 컷 569' })]).found;
+  assert.deepEqual([now.how, now.cut, now.full, now.kind], ['same', 570, 800, undefined]);
+  const [old] = findOne('서울교육대학교', [elem('서울교육대학교', { score_basis: null, note: '성적 미공개' }), elem('서울교육대학교', { result_year: 2025, final_cut_70: 570, score_basis: basis, note })]).found;
+  assert.deepEqual([old.how, old.older], ['average', 2025]);
 });

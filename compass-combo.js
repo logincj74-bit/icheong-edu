@@ -2,9 +2,9 @@
 // 군마다 한 곳만 담는다. 같은 군에 다시 담으면 앞의 것을 바꾼다.
 // 담은 조합은 이 기기에만 남긴다(계정별, 로그아웃하면 compass-keep.js의 clearKept가 지운다).
 // 합격 확률은 만들지 않는다. 내 점수 비교는 '대학 찾기'에서 계산한 참고 위치를 그때 넣은 성적과 함께 옮겨 적는다.
-import { gaugeChart, scoreChart, subjectChart } from './compass-chart.js?v=compass94';
-import { quotaFull, quotaShort } from './compass-final-2027.js?v=compass94';
-import { campusName, campusText } from './compass-campus.js?v=compass94';
+import { gaugeChart, scoreChart, subjectChart } from './compass-chart.js?v=compass95';
+import { quotaFull, quotaShort } from './compass-final-2027.js?v=compass95';
+import { campusName, campusText } from './compass-campus.js?v=compass95';
 
 // 앱을 새로 낼 때마다 바뀌는 표시. 저장해 둔 비교가 예전 앱에서 만든 것인지 알아본다.
 const REV = new URL(import.meta.url).searchParams.get('v') || 'dev';
@@ -91,6 +91,7 @@ export function compareLines(item) {
   if (item.kind === '80% 컷') lines.push({ text: '작년 합격선은 대학이 발표한 80% 컷', sure: true });
   if (item.past) lines.push({ text: item.past, sure: true });
   if (item.kind === '평균') lines.push({ text: '작년 합격자 평균과 비교', sure: false });
+  if (Number.isFinite(item.lowest)) { const gap = round2(item.mine - item.lowest); lines.push({ text: `작년 최종등록자 최저 ${item.lowest}점${gap ? `보다 ${Math.abs(gap)}점 ${gap < 0 ? '낮음' : '높음'}` : '과 같음'}`, sure: true }); }
   return lines;
 }
 
@@ -179,7 +180,7 @@ export function compareBlock(compare, tones = {}) {
   }
   if (!subjects && points && compare.total) {
     const mean = points.unit !== '점';
-    box.append(el('p', mean ? '국어·수학·탐구 평균 백분위' : `환산점수 (작년 ${compare.total.full}점 만점)`, 'chart-title'), scoreChart({ mine: points.mine, cut: points.cut, mean, ...compare.total }),
+    box.append(el('p', mean ? '국어·수학·탐구 평균 백분위' : `환산점수 (작년 ${compare.total.full}점 만점)`, 'chart-title'), scoreChart({ mine: points.mine, cut: points.cut, mean, line: points.mean && !mean ? '작년 평균' : '작년 합격선', ...compare.total }),
       el('p', `이 대학은 과목별 합격선을 발표하지 않아 ${mean ? '평균으로' : '총점으로'}만 견줘요.`, 'source-note'));
   }
   // 점수를 위에 적었으면 같은 숫자를 되풀이하지 않는다.
