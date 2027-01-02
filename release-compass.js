@@ -2,21 +2,21 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass87';
-import { COMPASS_RULES, COMPASS_UNITS as ALL_UNITS } from './compass-rules.js?v=compass87';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass87';
-import { UNITS_2027 as ALL_UNITS_2027, quotaShort, notesWithFinal } from './compass-final-2027.js?v=compass87';
-import { inScope, programInScope, scopedUnits } from './compass-scope.js?v=compass87';
-import { referencePosition } from './compass-reference.js?v=compass87';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass87';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass87';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass87';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass87';
-import { countUnits, pickPlaces, showPlaces, unitsFor } from './release-jeongsi-pick.js?v=compass87';
-import { openPrintOut, sectionsFrom } from './print-out.js?v=cmp125';
-import { buildSusiView } from './release-susi.js?v=compass87';
-import { buildFindView } from './release-find.js?v=compass87';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass87';
+import { calculateCompass } from './compass-engine.js?v=compass88';
+import { COMPASS_RULES, COMPASS_UNITS as ALL_UNITS } from './compass-rules.js?v=compass88';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass88';
+import { UNITS_2027 as ALL_UNITS_2027, quotaShort, notesWithFinal } from './compass-final-2027.js?v=compass88';
+import { inScope, programInScope, scopedUnits } from './compass-scope.js?v=compass88';
+import { referencePosition } from './compass-reference.js?v=compass88';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass88';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass88';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass88';
+import { findPlaces, lastYearRow } from './compass-find.js?v=compass88';
+import { countUnits, pickPlaces, showPlaces, unitsFor } from './release-jeongsi-pick.js?v=compass88';
+import { openPrintOut, sectionsFrom } from './print-out.js?v=cmp126';
+import { buildSusiView } from './release-susi.js?v=compass88';
+import { buildFindView } from './release-find.js?v=compass88';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass88';
 const COMPASS_UNITS = scopedUnits(ALL_UNITS); const UNITS_2027 = scopedUnits(ALL_UNITS_2027);
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };

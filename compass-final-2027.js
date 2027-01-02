@@ -1,6 +1,6 @@
 // 2027 정시 최종 모집인원(수시 이월 반영). 대학 공고에 적힌 숫자만 옮긴다. 요강의 이월 전 인원(compass-rules-2027.js)은 그대로 둔다.
 // asOf: 공고에 적힌 기준 시각. mayChange: 공고가 '추후 변동될 수 있음'이라고 밝힌 경우.
-import { COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass87';
+import { COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass88';
 
 export const FINAL_2027 = {
   원광대학교: {
@@ -501,6 +501,26 @@ export const FINAL_2027 = {
     source: { title: '2027학년도 정시모집 모집단위별 모집인원(2026.12.31. 15:00 기준)', url: 'https://iphak.inje.ac.kr/board/view.asp?m=6&m2=1&idx=2800' },
     // 수능 + 지역인재(의예 12+29, 약학 7+6). 지역의사 11명과 기초생활수급권자는 따로다.
     units: [['의예과', '가', 41], ['약학과', '가', 13]],
+  },
+  호원대학교: {
+    asOf: '12월 31일', mayChange: true,
+    source: { title: '2027학년도 정시모집 신입생 모집요강(12월 31일 작성본)', url: 'https://howon.ac.kr/web/_admission/' },
+    // 원장이 내려받은 요강 4쪽 일반전형(정원내 합계 309). 실기·학생부만 보는 학과는 넣지 않는다.
+    units: [
+      ['자동차기계공학과', '가', 19], ['경영학과', '가', 13], ['유아교육과', '가', 10], ['호텔외식조리학과', '가', 5], ['한국어학과', '가', 13],
+      ['자유전공학부', '가', 11], ['간호학과', '가', 41], ['물리치료학과', '가', 8], ['응급구조학과', '가', 4], ['치위생학과', '가', 9],
+    ],
+  },
+  건양대학교: {
+    asOf: '12월 31일', mayChange: true,
+    source: { title: '2027학년도 건양대학교 정시전형 모집요강(이월반영)', url: 'https://ipsi.konyang.ac.kr' },
+    // 일반[수능] 5 + 지역[수능] 1. 지역의사 3명은 따로다.
+    units: [['의학과', '가', 6]],
+  },
+  세명대학교: {
+    asOf: '12월 31일', mayChange: true,
+    source: { title: '2027학년도 정시모집 모집인원 현황(2026.12.31. 10:00 기준)', url: 'https://www.semyung.ac.kr/cop/bbs/BBSMSTR_000000000350/selectBoardArticle.do?nttId=489877' },
+    units: [['한의예과', '나', 15]],
   },
 };
 
