@@ -1,12 +1,13 @@
 // 수시 상담 화면 (원장 전용 합격나침반 안). 입력값은 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { basisNote, campusRegion, cutsOf, foldRegionDoctor, gradeCut, isSpecial, judgeCuts, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail, yearsOf } from './susi-consult.js?v=compass93';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass93';
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass93';
-import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass93';
-import { pickSchools } from './school-search.js?v=cmp131';
-import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass93';
-import { inScope, programInScope } from './compass-scope.js?v=compass93';
-import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass93';
+import { basisNote, campusRegion, cutsOf, foldRegionDoctor, gradeCut, isSpecial, judgeCuts, judgeMinimum, linkResults, regionKind, pastOf, renamedResults, sameUnit, schoolGrade, typeName, unitDetail, yearsOf } from './susi-consult.js?v=compass94';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass94';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass94';
+import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass94';
+import { pickSchools } from './school-search.js?v=cmp132';
+import { chartBox, drawCuts, gradeAxis } from './susi-chart.js?v=compass94';
+import { inScope, programInScope } from './compass-scope.js?v=compass94';
+import { campusOfProgram } from './compass-campus.js?v=compass94';
+import { NICK, familyOf, matchUnit, searchWords, splitPrograms } from './susi-units.js?v=compass94';
 
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -146,7 +147,7 @@ function universityCard(name, region, programs, results, grade, withSpecial) {
     const tr = el('tr');
     const first = el('td', p.program_name);
     const kind = typeName(p);
-    const extra = [kind && !p.program_name.includes(kind) && `${kind}전형`, p.same === false && '관련 학과', units.length > 1 && p.unit, p.members?.length && `${p.members.join(', ')} 포함`, p.campus !== '본교' && p.campus, quota(p), regionKind(p) && `${regionKind(p)} 자격 필요`].filter(Boolean).join(' · ');
+    const extra = [kind && !p.program_name.includes(kind) && `${kind}전형`, p.same === false && '관련 학과', units.length > 1 && p.unit, p.members?.length && `${p.members.join(', ')} 포함`, campusOfProgram(p), quota(p), regionKind(p) && `${regionKind(p)} 자격 필요`].filter(Boolean).join(' · ');
     first.append(el('small', extra));
     tr.append(first, minimumCell(p.judged), cutCell(rows, grade, other.length + loose.length > 0 && regionKind(p) !== '지역의사', p));
     table.append(tr);
