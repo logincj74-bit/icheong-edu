@@ -1,0 +1,32 @@
+// 작년 결과에 이름이 다르게 적힌 모집단위. 점수와 합격선은 모두 가상이다.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from '../compass-rules-2027.js';
+import { findPlaces, lastYearRow } from '../compass-find.js';
+
+const row = (university, unit, over = {}) => ({ university, unit, campus: null, program_name: '수능(일반전형)', csat_group: null, result_year: 2026, round: 'jeongsi', state: 'published', final_cut_70: 900, score_basis: '최종등록자 수능 환산점수', note: '백분위 평균 70% 88.5', ...over });
+const sci = (subject) => ({ name: subject, subject, type: 'science', percentile: 90, standard: 63, maxStandard: 72 });
+const scores = { korean: { percentile: 90, standard: 127, maxStandard: 147 }, math: { type: 'calculus', percentile: 90, standard: 128, maxStandard: 139 }, english: { grade: 2 }, history: { grade: 2 }, inquiry: [sci('생명과학Ⅰ'), sci('지구과학Ⅰ')] };
+const unitOf = (u, name) => COMPASS_UNITS_2027[u].find((x) => x.unit === name);
+
+test('통합선발과 괄호 표기만 다른 학과는 작년 결과를 찾는다', () => {
+  const ewha = [row('이화여자대학교', '인문계열'), row('이화여자대학교', '자연계열')];
+  assert.equal(lastYearRow(ewha, '이화여자대학교', unitOf('이화여자대학교', '계열별 통합선발(인문)')).unit, '인문계열');
+  assert.equal(lastYearRow(ewha, '이화여자대학교', unitOf('이화여자대학교', '계열별 통합선발(자연)')).unit, '자연계열');
+  const cau = [row('중앙대학교', '경영학부(글로벌금융)', { campus: '서울' }), row('중앙대학교', '경영학부', { campus: '서울' })];
+  assert.equal(lastYearRow(cau, '중앙대학교', unitOf('중앙대학교', '경영학부 글로벌금융')).unit, '경영학부(글로벌금융)');
+});
+
+const name = '상지대학교'; const all = '백분위 70% 국어 KO 수학 90 탐구1 과탐 90 탐구2 과탐 90 평균백분위 90 한국사등급 2 영어등급 2';
+const sangji = (form, korean, cut) => row(name, '한의예과', { program_name: `수능(정시-수능일반, 한의대${form})`, csat_group: 'da', final_cut_70: cut, note: all.replace('KO', korean) });
+const units = { [name]: [unitOf(name, '한의예과(A형)'), unitOf(name, '한의예과(B형)')] };
+test('상지대 한의예과는 전형 이름의 A·B로 나눈다', () => {
+  const rows = [sangji('A', 90, 920), sangji('B', 90, 920)];
+  for (const u of units[name]) assert.match(lastYearRow(rows, name, u).program_name, new RegExp(`한의대${u.unit.at(-3)}`));
+  const { found } = findPlaces(scores, COMPASS_RULES_2027, units, rows);
+  assert.deepEqual(found.map((x) => [x.how, x.diff]), [['area', 0], ['area', 0]]);
+});
+test('과목 값이 총점과 맞지 않으면 과목 도표 없이 발표 총점과 참고만으로 견준다', () => {
+  const [item] = findPlaces(scores, COMPASS_RULES_2027, { [name]: [units[name][0]] }, [sangji('A', 9, 950)]).found;
+  assert.equal(item.how, 'score'); assert.equal(item.cut, 950); assert.equal(item.subjects, undefined); assert.ok(item.diff < 0);
+});
