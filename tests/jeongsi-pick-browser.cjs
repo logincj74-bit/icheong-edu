@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.join(__dirname,'..');let sdk=require(root+'/tests/release-fixture-sdk.cjs');
 const R=[];const cut=(university,unit,group,base,over={})=>R.push({university,unit,campus:null,round:'jeongsi',state:'published',result_year:2026,program_type:'csat',program_name:'일반전형',csat_group:group,quota:20,extra_admits:7,final_cut_70:null,score_basis:'최종등록자 백분위',source_title:'가상 자료',note:`백분위 70% 국어 ${base} 수학 ${base-1} 탐구1 사탐 ${base-2} 탐구2 사탐 ${base-1} 영어등급 2 한국사등급 2`,...over});
 cut('서울대학교','경영대학','na',97);cut('연세대학교','경영학과','ga',95);cut('고려대학교','경영대학','ga',93);cut('전북대학교','경상계열','na',80);
+R.push({university:'전주교육대학교',unit:'전체 모집단위(전형 합계)',campus:'본교',round:'jeongsi',state:'published',result_year:2026,program_type:'csat',program_name:'일반학생',quota:100,extra_admits:5,final_cut_70:null,score_basis:'수능 환산점수 80% cut(대학 공개 기준, 메모 참고)',source_title:'가상 자료',note:'수능 환산점수 80% cut(최종 입학자) 700.5; 충원 칸 = 추가합격 예비후보 번호(1~3차 누적, 대학 발표값)'});
 sdk=sdk.replace('async rpc(name, args = {}) {',`async rpc(name, args = {}) {
  const R=${JSON.stringify(R)};if(name==='edu_member_list_results')return {data:R.filter(r=>r.university===args.p_university),error:null};`);
 (async()=>{const b=await (process.env.EDU_BROWSER==='webkit'?webkit:chromium).launch();const errors=[];try{const page=await b.newPage({viewport:{width:390,height:844},acceptDownloads:true});page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));
@@ -60,7 +61,14 @@ await find.locator('.find-go').click();await find.locator('.find-add').first().w
 assert.match(await printPages(page,find.locator('.compass-result>button'),{shot:'find'}),/갈 만한 대학[\s\S]*여유/);
 await page.locator('.compass-tabs button',{hasText:'지원 조합'}).click();const combo=page.locator('.compass-combo');await page.waitForFunction(()=>!document.querySelector('.combo-actions button').disabled);
 assert.match(await printPages(page,combo.locator('.combo-actions button').first(),{shot:'combo'}),/정시 지원 조합[\s\S]*가군/);
-await page.locator('.compass-tabs button',{hasText:'정시 상담'}).click();
+// 7. 예전 앱에서 비교한 조합은 지원 조합을 열 때 같은 성적으로 저절로 다시 견준다.
+const openCombo=async()=>{await page.reload();await page.waitForFunction(()=>window.EduShell);await page.waitForTimeout(1000);await page.evaluate(()=>window.EduShell.go('compass'));await page.locator('.compass-tabs button',{hasText:'지원 조합'}).click();};
+const old=(change)=>page.evaluate(([c])=>{const k=Object.keys(localStorage).find(x=>x.startsWith('edu-compass:1:')&&x.endsWith(':combo'));const v=JSON.parse(localStorage.getItem(k));v['2027']={가:null,나:{year:'2027',university:'전주교육대학교',unit:'초등교육과',group:'나',quota:125,compare:null,why:'견줄 수 있는 작년 합격선이 없어요'},다:null};delete v.made;if(c.noInput)delete v.inputs;localStorage.setItem(k,JSON.stringify(v));},[change]);
+for(const change of [{},{noInput:true}]){await old(change);await openCombo();await combo.locator('.combo-card .compass-chart').waitFor();const t=await combo.locator('.combo-card').nth(1).innerText();assert.match(t,/내 점수 [\d.]+ · 작년 합격선 700\.5/);assert.match(t,/작년 800점 만점/);assert.match(t,/과목별 합격선을 발표하지 않아/);assert.doesNotMatch(t,/견줄 수 있는 작년 합격선이 없어요|NaN|undefined/);assert.equal(await combo.getByText('앱이 새로워지기 전에').count(),0);}
+if(process.env.PRINT_SHOTS)await combo.locator('.combo-card').nth(1).screenshot({path:process.env.PRINT_SHOTS+'/jnue-card.png'});
+// 성적을 알 수 없으면 바꾸지 않고 다시 비교하라고 알려 준다.
+await page.evaluate(()=>{const k=Object.keys(localStorage).find(x=>x.startsWith('edu-compass:1:')&&x.endsWith(':jeongsi'));localStorage.removeItem(k);});await old({noInput:true});await openCombo();await page.waitForTimeout(500);assert.match(await combo.innerText(),/앱이 새로워지기 전에[\s\S]*견줄 수 있는 작년 합격선이 없어요/);
+await page.locator('.compass-tabs button',{hasText:'정시 상담'}).click();for(const [n,v] of [['국어 백분위',94],['국어 표준점수',131],['수학 백분위',93],['수학 표준점수',132],['탐구 1 백분위',92],['탐구 2 백분위',91]])await L(n).fill(String(v));
 await page.locator('.compass-modes button',{hasText:'대학 골라 비교'}).click();
 await L('학년도').selectOption('2028');await go('전북대 경영');assert.match(await out.innerText(),/통합형/);assert.deepEqual(await cards(),['전북대학교']);
 assert.deepEqual(errors,[]);console.log('jeongsi school picker passed');
