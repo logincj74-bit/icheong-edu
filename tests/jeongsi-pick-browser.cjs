@@ -61,6 +61,10 @@ await find.locator('.find-go').click();await find.locator('.find-add').first().w
 assert.match(await printPages(page,find.locator('.compass-result>button'),{shot:'find'}),/갈 만한 대학[\s\S]*여유/);
 await page.locator('.compass-tabs button',{hasText:'지원 조합'}).click();const combo=page.locator('.compass-combo');await page.waitForFunction(()=>!document.querySelector('.combo-actions button').disabled);
 assert.match(await printPages(page,combo.locator('.combo-actions button').first(),{shot:'combo'}),/정시 지원 조합[\s\S]*가군/);
+// 직접 골라 담기는 눈에 띄는 큰 단추이고, 눌러서 담을 수 있다.
+const add=combo.locator('.combo-add>summary');const size=await add.boundingBox(),wide=await combo.locator('.combo-sheet').boundingBox();assert.ok(size.height>=56&&size.width>=wide.width-2,JSON.stringify(size));
+if(process.env.PRINT_SHOTS){await add.scrollIntoViewIfNeeded();await page.screenshot({path:process.env.PRINT_SHOTS+'/add.png'});}
+await add.click();await combo.locator('.combo-form button').click();assert.match(await combo.locator('p[role=status]').innerText(),/군에 담았어요|바꿨어요/);
 // 7. 예전 앱에서 비교한 조합은 지원 조합을 열 때 같은 성적으로 저절로 다시 견준다.
 const openCombo=async()=>{await page.reload();await page.waitForFunction(()=>window.EduShell);await page.waitForTimeout(1000);await page.evaluate(()=>window.EduShell.go('compass'));await page.locator('.compass-tabs button',{hasText:'지원 조합'}).click();};
 const old=(change)=>page.evaluate(([c])=>{const k=Object.keys(localStorage).find(x=>x.startsWith('edu-compass:1:')&&x.endsWith(':combo'));const v=JSON.parse(localStorage.getItem(k));v['2027']={가:null,나:{year:'2027',university:'전주교육대학교',unit:'초등교육과',group:'나',quota:125,compare:null,why:'견줄 수 있는 작년 합격선이 없어요'},다:null};delete v.made;if(c.noInput)delete v.inputs;localStorage.setItem(k,JSON.stringify(v));},[change]);
