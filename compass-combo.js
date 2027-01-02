@@ -77,7 +77,7 @@ export function compareLines(item) {
   if (item.how === 'same') lines.push({ text: `${both} · 작년과 같은 계산 방식`, sure: true });
   if (item.how === 'old') lines.push({ text: `${both} · 작년 방식${item.full ? `(${item.full}점 만점)` : ''}으로 계산`, sure: true });
   if (item.how === 'changed') lines.push({ text: '참고만 · 작년과 계산 방식이 다를 수 있음', sure: false });
-  if (item.kind === '80% 컷') lines.push({ text: '작년 합격선은 70%가 아니라 80% 컷(대학이 이것만 발표)', sure: true });
+  if (item.kind === '80% 컷') lines.push({ text: '작년 합격선은 대학이 발표한 80% 컷', sure: true });
   if (item.kind === '평균') lines.push({ text: '작년 합격자 평균과 비교', sure: false });
   return lines;
 }
