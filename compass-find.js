@@ -1,10 +1,10 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass95';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass95';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass95';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass95';
+import { calculateCompass } from './compass-engine.js?v=compass96';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass96';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass96';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass96';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -25,7 +25,9 @@ const METHOD_CHANGED = { 충남대학교: /식품영양/ };
 // 작년과 올해 산식이 같고 과목별 합격선은 발표하지 않는 교대의 수능 만점. 총점 도표에 쓴다.
 // 춘천교대: 2026 정시요강 10쪽, 서울교대: 2026 정시요강 13~15쪽을 올해 요강과 대조했다.
 const SAME_TOTAL = { 춘천교육대학교: 600, 서울교육대학교: 800 };
-const RAW_SCORE = [...SAME_METHOD, ...Object.keys(SAME_TOTAL), '전주교육대학교', '청주교육대학교', '전주대학교', '예수대학교', '인제대학교'];
+const RAW_SCORE = [...SAME_METHOD, ...Object.keys(SAME_TOTAL), '전주교육대학교', '청주교육대학교', '전주대학교', '예수대학교', '인제대학교', '상지대학교'];
+// 과목별 컷으로 다시 계산한 점수가 발표 총점과 크게 다르면 원문의 과목 값이 잘못 적힌 것으로 보고, 발표 총점으로 참고만 견준다.
+const TOTAL_IF_ODD = ['상지대학교'];
 // 전국 최고점으로 나누는 대학(인하·서울과기·숙명 등)은 해마다 분모가 달라 이 목록에 넣지 않는다.
 // 과목별 컷을 올해 방식으로 다시 계산하면 발표한 환산점수가 거의 그대로 나온 대학. 크게 어긋나는 학과만 미확인으로 돌린다.
 const SAME_SCALE = ['상명대학교', '경기대학교', '강원대학교', '성신여자대학교', '제주대학교', '경북대학교', '단국대학교', '동덕여자대학교', '명지대학교', '한국기술교육대학교'];
@@ -63,6 +65,9 @@ const ALIAS = {
   성균관대학교: { 컴퓨터공학과: '소프트웨어학과', 전자전기정보공학부: '전자전기공학부', 글로벌AI융합학부: '글로벌융합학부' },
   가톨릭관동대학교: { '의학과(의예과)': '의학과' },
   차의과학대학교: { 약학과: '약학대학' },
+  // 아래 둘은 같은 모집단위를 다르게 적은 것이다(통합선발 인문계열·자연계열, 괄호 표기).
+  이화여자대학교: { '계열별 통합선발(인문)': '인문계열', '계열별 통합선발(자연)': '자연계열' },
+  중앙대학교: { '경영학부 글로벌금융': '경영학부(글로벌금융)' },
   전주교육대학교: { 초등교육과: '전체 모집단위(전형 합계)' }, // 학과가 하나뿐이라 전형 합계가 곧 이 학과다
   '동국대학교(WISE)': { 자동차소재부품공학과: '자동차소재부품공학전공', 글로벌무역학과: '항공서비스무역학과', '한의예과(유형Ⅰ)': '한의예과(자연)', '한의예과(유형Ⅱ)': '한의예과(인문)' },
 };
@@ -86,6 +91,9 @@ const clash = (a, b) => { const x = splitOf(a); const y = splitOf(b); return Boo
 
 function choose(rows, unit) {
   let hit = rows;
+  // 상지대 한의예과는 결과에 학과가 아니라 전형 이름으로 A·B형을 적는다.
+  const form = unit.unit.match(/\(([AB])형\)$/)?.[1];
+  if (form) hit = hit.filter((r) => r.unit.includes(`${form}형`) || new RegExp(`한의대\\s*${form}`).test(r.program_name));
   const group = hit.filter((r) => ({ ga: '가', na: '나', da: '다' })[r.csat_group] === unit.group);
   if (group.length) hit = group;
   // 같은 이름이 여러 줄이면 '일반' 전형 하나만 남을 때만 쓴다.
@@ -121,9 +129,11 @@ export function lastYearRow(rows, university, unit, year = PERCENTILE_YEAR, need
     && (campusOf(r.campus) === campus || (!campus && school === '경북대학교' && campusOf(r.campus) === '상주') || (!campus && (home.test(campusOf(r.campus)) || (school === '강원대학교' && campusOf(r.campus) === '춘천'))) || (campus && !r.campus && new RegExp(campus).test(r.unit)))
     && (method ? String(r.program_name).replace(/\s/g, '').includes(method) : !/교과우수|지역균형/.test(r.program_name))
     && (!needCut || r.final_cut_70 != null || cut80(r) != null || meanCut(r) || publishedPercentile(r) || areaCuts(r)));
-  const own = exact(unit.unit); const alias = [Object.entries(ALIAS[school] || {}).find(([name]) => exact(name) === own)?.[1] || []].flat().map(exact);
+  const own = exact(unit.unit);
   const tail = exact(unit.unit.replace(parent, ''));
+  const named = [Object.entries(ALIAS[school] || {}).find(([name]) => exact(name) === own)?.[1] || []].flat(); const alias = named.map(exact);
   const picks = [
+    (r) => named.includes(r.unit), // 적어 둔 이름 그대로가 먼저다('글로벌금융'을 캠퍼스 표기로 지우면 경영학부와 섞인다)
     (r) => (alias.length ? alias.includes(exact(r.unit)) : exact(r.unit) === own),
     (r) => exact(r.unit.replace(parent, '')) === own,
     (r) => tail !== own && tail.length >= 3 && exact(r.unit) === tail,
@@ -172,7 +182,8 @@ export function areaCuts(row) {
   // 탐구1이 사탐·과탐으로 나뉘어 있으면(학과 전체 컷) 순서마다 첫 값만 쓴다.
   const inquiry = [];
   // 2025학년도 자료에는 탐구 종류가 없다. 재작년과 견줄 때만 쓴다.
-  if (row.older) for (const [, n, value] of text.matchAll(/탐구(\d) ([\d.]+)/g)) inquiry[n - 1] = [null, Number(value)];
+  // 대구교대는 2026 입학처 발표에도 탐구 종류를 적지 않았고, 사탐·과탐을 똑같이 계산해 종류가 없어도 된다.
+  if (row.older || row.university === '대구교육대학교') for (const [, n, value] of text.matchAll(/탐구(\d) ([\d.]+)/g)) inquiry[n - 1] = [null, Number(value)];
   for (const [, n, type, value] of text.matchAll(/탐구(\d) (사탐|과탐|직탐) ([\d.]+)/g)) if (!inquiry[n - 1]) inquiry[n - 1] = [INQUIRY[type], Number(value)];
   const list = inquiry.filter(Boolean);
   if (list.length === 1) list.push(list[0]);
@@ -233,7 +244,8 @@ export function compareUnit(scores, rule, calculation, row, nextYear = false) {
   if (area && nextYear) { const mean = (area.inquiry[0][1] + area.inquiry[1][1]) / 2; area.inquiry = [[null, mean], [null, mean]]; }
   if (area && slope) {
     const cut = calculateCompass(cutScores(scores, area, rule.topStandard), rule);
-    if (cut.status === 'ok') {
+    const odd = cut.status === 'ok' && !nextYear && TOTAL_IF_ODD.includes(rule.university) && row.final_cut_70 != null && Math.abs(cut.rawTotal - Number(row.final_cut_70)) / slope > 4;
+    if (cut.status === 'ok' && !odd) {
       const gap = !nextYear && SAME_SCALE.includes(rule.university) && row.final_cut_70 != null ? Math.abs(cut.rawTotal - Number(row.final_cut_70)) / slope : 0;
       return { how: gap > 4 ? 'changed' : 'area', diff: round1((calculation.rawTotal - cut.rawTotal) / slope), ...(nextYear ? {} : { points: { mine: calculation.total, cut: cut.total, unit: '점', rough: true }, subjects: area }) };
     }

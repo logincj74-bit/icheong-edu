@@ -2,9 +2,9 @@
 // 군마다 한 곳만 담는다. 같은 군에 다시 담으면 앞의 것을 바꾼다.
 // 담은 조합은 이 기기에만 남긴다(계정별, 로그아웃하면 compass-keep.js의 clearKept가 지운다).
 // 합격 확률은 만들지 않는다. 내 점수 비교는 '대학 찾기'에서 계산한 참고 위치를 그때 넣은 성적과 함께 옮겨 적는다.
-import { gaugeChart, scoreChart, subjectChart } from './compass-chart.js?v=compass95';
-import { quotaFull, quotaShort } from './compass-final-2027.js?v=compass95';
-import { campusName, campusText } from './compass-campus.js?v=compass95';
+import { gaugeChart, scoreChart, subjectChart } from './compass-chart.js?v=compass96';
+import { quotaFull, quotaShort } from './compass-final-2027.js?v=compass96';
+import { campusName, campusText } from './compass-campus.js?v=compass96';
 
 // 앱을 새로 낼 때마다 바뀌는 표시. 저장해 둔 비교가 예전 앱에서 만든 것인지 알아본다.
 const REV = new URL(import.meta.url).searchParams.get('v') || 'dev';
