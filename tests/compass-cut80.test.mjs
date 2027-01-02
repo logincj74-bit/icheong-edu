@@ -61,7 +61,7 @@ test('작년 합격선을 공개하지 않은 교대는 재작년 결과와 참�
     const [item] = findOne(university, [now, before]).found;
     assert.equal(item.older, 2025); assert.equal(item.row.quota, 50);
     const { compare } = toPick(item, '2027', '성적', std);
-    assert.equal(compare.unsure, true); assert.equal(compare.older, true); assert.match(compare.lines[0], /재작년\(2025학년도\)/);
+    assert.equal(compare.unsure, true); assert.ok(compare.subjects || compare.total, `${university} 도표`); assert.equal(compare.older, true); assert.match(compare.lines[0], /재작년\(2025학년도\)/);
     assert.equal(findOne(university, [now]).noData.length, 1);
   }
   // 목록에 없는 대학은 재작년 자료로 대신하지 않는다.

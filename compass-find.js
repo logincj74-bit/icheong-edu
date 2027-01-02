@@ -1,10 +1,10 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass92';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass92';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass92';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass92';
+import { calculateCompass } from './compass-engine.js?v=compass93';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass93';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass93';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass93';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -275,7 +275,10 @@ export function findPlaces(scores, rules, units, rows) {
       if (!compared && OLDER_CUT.includes(university)) {
         const before = lastYearRow(own, university, unit, PERCENTILE_YEAR - 1);
         compared = before && compareUnit(scores, rule, calculation, { ...before, older: true });
-        if (compared) { compared = { ...compared, older: PERCENTILE_YEAR - 1 }; row = lastYearRow(own, university, unit, PERCENTILE_YEAR, false) || before; }
+        if (compared) {
+          // 평균 백분위만 발표한 대학(서울교대)은 과목별 합격선이 없어 내 백분위만 도표에 둔다.
+          const mean = compared.how === 'average' ? { full: 100, parts: [['국어', scores.korean.percentile, 100], ['수학', scores.math.percentile, 100], ['탐구', (scores.inquiry[0].percentile + scores.inquiry[1].percentile) / 2, 100]] } : {};
+          compared = { ...compared, ...mean, older: PERCENTILE_YEAR - 1 }; row = lastYearRow(own, university, unit, PERCENTILE_YEAR, false) || before; }
       }
       if (compared) found.push({ ...item, total: calculation.total, ...compared, row, broad: row.broad, band: bandOf(compared.diff) });
       else noData.push({ ...item, total: calculation.total });
