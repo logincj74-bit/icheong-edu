@@ -1,10 +1,10 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass96';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass96';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass96';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass96';
+import { calculateCompass } from './compass-engine.js?v=compass97';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass97';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass97';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass97';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -25,7 +25,7 @@ const METHOD_CHANGED = { 충남대학교: /식품영양/ };
 // 작년과 올해 산식이 같고 과목별 합격선은 발표하지 않는 교대의 수능 만점. 총점 도표에 쓴다.
 // 춘천교대: 2026 정시요강 10쪽, 서울교대: 2026 정시요강 13~15쪽을 올해 요강과 대조했다.
 const SAME_TOTAL = { 춘천교육대학교: 600, 서울교육대학교: 800 };
-const RAW_SCORE = [...SAME_METHOD, ...Object.keys(SAME_TOTAL), '전주교육대학교', '청주교육대학교', '전주대학교', '예수대학교', '인제대학교', '상지대학교'];
+const RAW_SCORE = [...SAME_METHOD, ...Object.keys(SAME_TOTAL), '전주교육대학교', '청주교육대학교', '전주대학교', '예수대학교', '인제대학교', '상지대학교', '국립목포대학교', '대전대학교'];
 // 과목별 컷으로 다시 계산한 점수가 발표 총점과 크게 다르면 원문의 과목 값이 잘못 적힌 것으로 보고, 발표 총점으로 참고만 견준다.
 const TOTAL_IF_ODD = ['상지대학교'];
 // 전국 최고점으로 나누는 대학(인하·서울과기·숙명 등)은 해마다 분모가 달라 이 목록에 넣지 않는다.
@@ -55,6 +55,17 @@ const ALIAS = {
   고려대학교: { 경영학과: '경영대학', 간호학과: '간호대학', 의학과: ['의예과', '의과대학'] },
   서울대학교: { 의학과: '의예과' },
   전남대학교: { 치의학전문대학원학석사통합과정: '치의학과' },
+  // 2027학년도 학과 개편 안내에서 '명칭 변경'을 확인한 짝(2027-01-02, PR #397 대조)
+  전북대학교: { 사회과교육계열: '사회과교육학부' },
+  국립군산대학교: { AI융합계열: '컴퓨터소프트웨어특성화대학' },
+  원광대학교: { AI공학계열: '공학3계열' },
+  전주대학교: { 첨단신소재공학과: '신소재화학공학과' },
+  강원대학교: { 바이오시스템공학과: '스마트팜융합바이오시스템공학과' },
+  경상국립대학교: { 에너지시스템공학과: '에너지공학과', '해양식품공학·수산생명의학부(해양식품공학전공/수산생명의학전공)': '해양식품생명의학부' },
+  부산대학교: { 'AI컴퓨터공학부 컴퓨터공학전공': '정보의생명공학대학 정보컴퓨터공학부(컴퓨터공학전공)', 'AI컴퓨터공학부 인공지능전공': '정보의생명공학대학 정보컴퓨터공학부(인공지능전공)', 'AI컴퓨터공학부 인터랙티브컴퓨팅전공': '정보의생명공학대학 정보컴퓨터공학부(디자인테크놀로지전공)', 'AX융합학부(스마트시티전공)': '공과대학 스마트시티전공' },
+  가천대학교: { 정보보호학과: '스마트보안학과' },
+  아주대학교: { 첨단스마트산업공학과: '산업공학과', AI컴퓨터공학부: '소프트웨어학과' },
+  건국대학교: { 환경생태과학부: '환경보건·산림조경학부', 생명과학과: '생명과학특성학과' },
   // 아래는 2027 정시 모집요강의 학과 개편·명칭 변경 안내에 적힌 짝이다.
   인하대학교: { '화공에너지공학부(화학공학전공)': '화학공학과', '화공에너지공학부(이차전지공학전공)': '이차전지융합학과', '경영학부(경영학과)': '경영학과', '경영학부(파이낸스경영학과)': '파이낸스경영학과' },
   광운대학교: { '반도체시스템공학부반도체시스템공학전공': '반도체시스템공학부', 영어영문학과: '영어산업학과' },
@@ -67,7 +78,7 @@ const ALIAS = {
   차의과학대학교: { 약학과: '약학대학' },
   // 아래 둘은 같은 모집단위를 다르게 적은 것이다(통합선발 인문계열·자연계열, 괄호 표기).
   이화여자대학교: { '계열별 통합선발(인문)': '인문계열', '계열별 통합선발(자연)': '자연계열' },
-  중앙대학교: { '경영학부 글로벌금융': '경영학부(글로벌금융)' },
+  중앙대학교: { '경영학부 글로벌금융': '경영학부(글로벌금융)', '국어국문학부 국어국문학': '국어국문학부', '[전공개방모집]창의ICT공과대학': '[전공개방모집]' },
   전주교육대학교: { 초등교육과: '전체 모집단위(전형 합계)' }, // 학과가 하나뿐이라 전형 합계가 곧 이 학과다
   '동국대학교(WISE)': { 자동차소재부품공학과: '자동차소재부품공학전공', 글로벌무역학과: '항공서비스무역학과', '한의예과(유형Ⅰ)': '한의예과(자연)', '한의예과(유형Ⅱ)': '한의예과(인문)' },
 };
@@ -83,6 +94,33 @@ const BROAD = {
     첨단융합계열: ['인공지능데이터사이언스학과', 'AI로봇학과', '지능정보융합학과', '콘텐츠소프트웨어학과'],
     공과계열: ['건축공학과', '건축학과', '건설환경공학과', '환경융합공학과', '에너지자원공학과', '기계공학과', '나노신소재공학과', '양자원자력공학과', '우주항공시스템공학부 우주항공공학전공'],
   },
+  // 아래는 2027 요강의 개편 표에 '분리'로 적힌 학과다. 작년에는 한 모집단위였다.
+  전남대학교: {
+    '공학계열': ['전기전자컴퓨터공학계열(전자통신공학과, 전기및반도체공학과, 컴퓨터공학과) (여수)', '기계공학계열(기계설계공학과, 기계시스템공학과, 메카트로닉스공학과, 냉동공조공학과) (여수)', '기계설계공학과 (여수)', '기계시스템공학과 (여수)', '메카트로닉스공학과 (여수)', '냉동공조공학과 (여수)', '화공환경공학계열(환경시스템공학과, 융합생명공학과, 화공생명공학과) (여수)', '환경시스템공학과 (여수)', '융합생명공학과 (여수)', '화공생명공학과 (여수)'],
+    '해양수산광역': ['해양수산자율전공계열(양식생물학과, 해양생산관리학과, 해양융합과학과, 해양바이오식품학과, 해양경찰학과) (여수)', '양식생물학과 (여수)', '해양생산관리학과 (여수)', '해양융합과학과 (여수)', '해양바이오식품학과 (여수)', '해양경찰학과 (여수)'],
+  },
+  충남대학교: {
+    농생명융합학부: ['농업경제학과', '식물자원학과', '원예학과', '산림환경자원학과', '환경소재공학과', '동물자원생명과학과', '동물바이오시스템과학과', '응용생물학과', '생물환경화학과', '식품공학과', '지역환경토목학과', '스마트농업시스템기계공학과'],
+    인문사회융합학부: ['인문대학 자율전공', '사회과학대학 자율전공', '경상대학 자율전공', '지식융합학부 자율전공'],
+    자연과학융합학부: ['자연과학대학 자율전공', '생활과학대학 자율전공', '생명시스템과학대학 자율전공'],
+    공학융합학부: ['공과대학 자율전공'],
+  },
+  국립군산대학교: { 법행정경찰학부: ['법경찰학과', '행정학과'], 첨단에너지대학: ['이차전지·에너지학과', '스마트오션모빌리티공학과', '스마트시티학과', '바이오헬스학과'] },
+  전주대학교: { 반려동물산업학부: ['동물보건학과', '펫산업학과'] },
+  부산대학교: { '정보의생명공학대학 의생명융합공학부': ['바이오메디컬공학과', '데이터사이언스학부'], '공과대학 첨단IT자율전공': ['AI컴퓨팅자율전공'] },
+  건국대학교: { '동물자원·식품과학·유통학부': ['식품융합학부', '동물자원과학과'] },
+  연세대학교: { 첨단컴퓨팅학부: ['컴퓨터과학과', '인공지능학과', '인공지능시스템학과'] },
+  서울과학기술대학교: { ST자유전공학부: ['ST자유전공학부 자연'] },
+};
+// 작년의 여러 모집단위가 하나로 합쳐진 곳. 너무 후하게 나오지 않게 그중 합격선이 가장 높은 곳과 견주고 '참고만'으로 적는다.
+const JOINED = {
+  전남대학교: { '에너지공학계열(에너지자원공학과, 토목공학과, 신소재공학부, 화학공학부, 전기공학과, 에너지공학부)': ['에너지자원공학과', '토목공학과', '신소재공학부', '화학공학부', '전기공학과'] },
+  충남대학교: { '농업생명과학대학 자율전공': ['자연과학융합학부', '농생명융합학부'] },
+  경상국립대학교: { '영어영문학부(영어영문학전공/영어전공)': ['영어영문학부 영어영문학전공', '영어영문학부 영어전공'], 'AI컴퓨터공학부(컴퓨터공학전공/인공지능전공)': ['컴퓨터공학부', '소프트웨어공학과', 'AI정보공학과'] },
+  부산대학교: { 'X-모빌리티융합학부': ['공과대학 첨단IT자율전공', '공과대학 첨단모빌리티자율전공'] },
+  아주대학교: { 첨단에코에너지공학과: ['환경안전공학과', '응용화학과'] },
+  숭실대학교: { 지능전자공학부: ['전자정보공학부(전자공학)', '전자정보공학부(IT융합)'] },
+  건국대학교: { 생명공학부: ['시스템생명공학과', '융합생명공학과'] },
 };
 // 괄호 속 구분(인문/자연, 서울/수원 등)이 서로 다르면 같은 학과가 아니다.
 const SPLIT = /인문|자연|이공|예체능|서울|수원|야간|\(야\)/g;
@@ -155,7 +193,13 @@ export function lastYearRow(rows, university, unit, year = PERCENTILE_YEAR, need
   if (year !== PERCENTILE_YEAR) return null; // 계열 구성은 작년 요강에서만 확인했다
   const broad = Object.entries(BROAD[school] || {}).find(([, list]) => list.includes(unit.unit))?.[0];
   const row = broad && choose(usable.filter((r) => r.unit === broad), { ...unit, group: '' });
-  return row ? { ...row, broad } : null;
+  if (row) return { ...row, broad };
+  const parts = JOINED[school]?.[unit.unit] || [];
+  // 하나라도 합격선이 없으면 어느 쪽이 높은지 알 수 없어 견주지 않는다.
+  const before = parts.map((name) => choose(usable.filter((r) => exact(r.unit) === exact(name)), { ...unit, group: '' }));
+  if (!parts.length || before.some((r) => r?.final_cut_70 == null)) return null;
+  const top = before.reduce((a, b) => (Number(b.final_cut_70) > Number(a.final_cut_70) ? b : a));
+  return { ...top, broad: top.unit, joined: parts };
 }
 
 // 2026 정시 합격선을 공개하지 않은 대학. 2025학년도(재작년) 결과와 견주고 '참고만'으로 적는다.
@@ -304,7 +348,7 @@ export function findPlaces(scores, rules, units, rows) {
           const mean = compared.how === 'average' ? { full: 100, parts: [['국어', scores.korean.percentile, 100], ['수학', scores.math.percentile, 100], ['탐구', (scores.inquiry[0].percentile + scores.inquiry[1].percentile) / 2, 100]] } : {};
           compared = { ...compared, ...mean, older: PERCENTILE_YEAR - 1 }; row = lastYearRow(own, university, unit, PERCENTILE_YEAR, false) || before; }
       }
-      if (compared) found.push({ ...item, total: calculation.total, ...compared, row, broad: row.broad, band: bandOf(compared.diff) });
+      if (compared) found.push({ ...item, total: calculation.total, ...compared, row, broad: row.broad, joined: row.joined, band: bandOf(compared.diff) });
       else noData.push({ ...item, total: calculation.total });
     }
   }
@@ -342,7 +386,7 @@ export function findPlacesNext(scores, next, now, rows) {
           else reason = calculation.reasons.join(' ');
         }
       }
-      if (compared) found.push({ ...item, ...compared, row, broad: row.broad, band: bandOf(compared.diff) });
+      if (compared) found.push({ ...item, ...compared, row, broad: row.broad, joined: row.joined, band: bandOf(compared.diff) });
       else if (reason) held.push({ ...item, reason });
       else noData.push(item);
     }
