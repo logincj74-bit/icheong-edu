@@ -170,3 +170,15 @@ test('호원대·건양대·세명대: 요강과 공고에 적힌 인원과 같�
   assert.deepEqual([at('호원대학교', '간호학과'), at('호원대학교', '물리치료학과')], [['가', 19, 41], ['가', 3, 8]]);
   assert.deepEqual([at('건양대학교', '의학과'), at('세명대학교', '한의예과')], [['가', 6, 6], ['나', 14, 15]]);
 });
+test('충남대·서울과학기술대·광주교대·상지대: 공고의 합계와 학과별 인원이 같다', () => {
+  const at = (name, unit) => { const u = UNITS_2027[name].find((x) => x.unit === unit); return [u.group, u.planned, u.quota]; };
+  const sum = (name, f = () => true) => UNITS_2027[name].filter(f).reduce((n, u) => n + u.quota, 0);
+  for (const name of ['충남대학교', '서울과학기술대학교', '광주교육대학교', '상지대학교']) assert.equal(UNITS_2027[name].every((u) => u.final), true, name);
+  // 공고 합계행: 가 일반 377 + 지역인재 39 + 국가안보 3, 나 일반 457.
+  assert.deepEqual([sum('충남대학교', (u) => u.group === '가'), sum('충남대학교', (u) => u.group === '나')], [377 + 39 + 3, 457]);
+  assert.deepEqual([at('충남대학교', '의예과'), at('충남대학교', '수의예과'), at('충남대학교', '약학과')], [['가', 32, 13 + 21], ['가', 20, 12 + 10], ['나', 12, 12]]);
+  assert.deepEqual(['가', '나', '다'].map((g) => sum('서울과학기술대학교', (u) => u.group === g)), [350, 293 + 127, 88]);
+  assert.deepEqual([at('서울과학기술대학교', '인공지능응용학과'), at('서울과학기술대학교', '시각디자인학과 (실기)')], [['다', 18, 34], ['나', 30, 31]]);
+  assert.deepEqual(at('광주교육대학교', '초등교육과'), ['나', 53, 57]);
+  assert.deepEqual([at('상지대학교', '한의예과(A형)'), at('상지대학교', '한의예과(B형)')], [['다', 15, 15], ['다', 9, 9]]);
+});
