@@ -490,3 +490,4 @@ body:not([data-route="home"]) header#home{display:none}
 .print-note-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.print-note-actions button{width:100%;margin:0;white-space:nowrap}
 .susi-chart{margin:0 0 14px;padding:14px;border:1px solid #d5dee0;border-radius:16px;background:#fff}.susi-chart h4{margin:0 0 8px}.susi-chart svg{display:block;width:100%;height:auto;font-family:inherit;font-variant-numeric:tabular-nums}.susi-chart small{display:block;margin-top:8px;color:#52606b;line-height:1.6}.susi-chart-paper{display:none}
 .compass-modes button[hidden],.compass-wanted[hidden]{display:none}.compass-wanted{display:block;margin:0 0 14px;font-weight:700}.compass-wanted input{width:100%;margin-top:6px}.compass-wanted small{display:block;margin-top:6px;font-weight:400}
+.unit-campus,.combo-campus,.compass-campus{color:#0f5c5c;font-weight:700}.combo-campus,.compass-campus{margin:2px 0 6px}

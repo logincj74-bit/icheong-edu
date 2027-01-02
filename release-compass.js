@@ -2,21 +2,22 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass93';
-import { COMPASS_RULES, COMPASS_UNITS as ALL_UNITS } from './compass-rules.js?v=compass93';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass93';
-import { UNITS_2027 as ALL_UNITS_2027, quotaShort, notesWithFinal } from './compass-final-2027.js?v=compass93';
-import { inScope, programInScope, scopedUnits } from './compass-scope.js?v=compass93';
-import { referencePosition } from './compass-reference.js?v=compass93';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass93';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass93';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass93';
-import { OLDER_CUT, findPlaces, lastYearRow } from './compass-find.js?v=compass93';
-import { countUnits, pickPlaces, showPlaces, unitsFor } from './release-jeongsi-pick.js?v=compass93';
-import { openPrintOut, sectionsFrom } from './print-out.js?v=cmp131';
-import { buildSusiView } from './release-susi.js?v=compass93';
-import { buildFindView } from './release-find.js?v=compass93';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass93';
+import { calculateCompass } from './compass-engine.js?v=compass94';
+import { COMPASS_RULES, COMPASS_UNITS as ALL_UNITS } from './compass-rules.js?v=compass94';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass94';
+import { UNITS_2027 as ALL_UNITS_2027, quotaShort, notesWithFinal } from './compass-final-2027.js?v=compass94';
+import { inScope, programInScope, scopedUnits } from './compass-scope.js?v=compass94';
+import { campusName, campusText } from './compass-campus.js?v=compass94';
+import { referencePosition } from './compass-reference.js?v=compass94';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass94';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass94';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass94';
+import { OLDER_CUT, findPlaces, lastYearRow } from './compass-find.js?v=compass94';
+import { countUnits, pickPlaces, showPlaces, unitsFor } from './release-jeongsi-pick.js?v=compass94';
+import { openPrintOut, sectionsFrom } from './print-out.js?v=cmp132';
+import { buildSusiView } from './release-susi.js?v=compass94';
+import { buildFindView } from './release-find.js?v=compass94';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass94';
 const COMPASS_UNITS = scopedUnits(ALL_UNITS); const UNITS_2027 = scopedUnits(ALL_UNITS_2027);
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
@@ -418,9 +419,10 @@ const outlook = async (university, unit) => {
 
   function fillUnits() {
     const q = unitSearch.value.trim();
-    const units = yearData().units[univSelect.value].filter((u) => !q || u.unit.includes(q));
+    const campus = (u) => campusName(univSelect.value, u.unit);
+    const units = yearData().units[univSelect.value].filter((u) => !q || u.unit.includes(q) || campus(u).includes(q));
     unitSelect.replaceChildren(...units.map((u) => {
-      const o = el('option', `${u.unit} (${u.group}군${u.quota || u.closed ? ` · ${quotaShort(u)}` : u.carry ? ' · 수시 이월 때만' : ''})`);
+      const o = el('option', `${u.unit} (${u.group}군${u.quota || u.closed ? ` · ${quotaShort(u)}` : u.carry ? ' · 수시 이월 때만' : ''}${campus(u) ? ` · ${campus(u)}` : ''})`);
       o.value = u.unit;
       return o;
     }));
@@ -590,6 +592,8 @@ const outlook = async (university, unit) => {
     const r = calculateCompass(scores, rule);
     result.replaceChildren();
     result.append(el('h3', `${yearSelect.value}학년도 ${rule.university} ${unitSelect.value || ''}`));
+    const campus = campusText(rule.university, unitSelect.value);
+    if (campus) result.append(el('p', `캠퍼스: ${campus}`, 'compass-campus'));
     result.append(el('p', rule.program, 'source-note'));
     const electives = [['국어', scores.korean.elective], ['수학', scores.math.elective]].filter(([, name]) => name).map((x) => x.join(' '));
     if (electives.length) result.append(el('p', `선택과목: ${electives.join(' · ')}`, 'compass-electives'));

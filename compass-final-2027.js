@@ -1,6 +1,6 @@
 // 2027 정시 최종 모집인원(수시 이월 반영). 대학 공고에 적힌 숫자만 옮긴다. 요강의 이월 전 인원(compass-rules-2027.js)은 그대로 둔다.
 // asOf: 공고에 적힌 기준 시각. mayChange: 공고가 '추후 변동될 수 있음'이라고 밝힌 경우.
-import { COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass93';
+import { COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass94';
 
 export const FINAL_2027 = {
   원광대학교: {

@@ -83,5 +83,16 @@ await page.evaluate(()=>{const k=Object.keys(localStorage).find(x=>x.startsWith(
 await page.locator('.compass-tabs button',{hasText:'정시 상담'}).click();for(const [n,v] of [['국어 백분위',94],['국어 표준점수',131],['수학 백분위',93],['수학 표준점수',132],['탐구 1 백분위',92],['탐구 2 백분위',91]])await L(n).fill(String(v));
 await page.locator('.compass-modes button',{hasText:'대학 골라 비교'}).click();
 await L('학년도').selectOption('2028');await go('전북대 경영');assert.match(await out.innerText(),/통합형/);assert.deepEqual(await cards(),['전북대학교']);
+// 8. 캠퍼스가 둘 이상인 대학은 학과마다 캠퍼스를 적는다.
+await L('학년도').selectOption('2027');await go('전북대 수의예');assert.match(await out.locator('.susi-card').innerText(),/특성화캠퍼스\(익산\) · 1학년은 전주/);
+if(process.env.PRINT_SHOTS)await out.locator('.susi-card').screenshot({path:process.env.PRINT_SHOTS+'/campus-vet.png'});
+await go('전북대 경희대 간호');const campus=await out.locator('.unit-campus').allInnerTexts();assert.ok(campus.includes('전주캠퍼스')&&campus.includes('서울캠퍼스'),campus.join());
+if(process.env.PRINT_SHOTS)await out.screenshot({path:process.env.PRINT_SHOTS+'/campus-list.png'});
+await page.locator('.compass-tabs button',{hasText:'지원 조합'}).click();if(!await combo.locator('.combo-form').isVisible())await add.click();
+await combo.locator('.combo-form select').first().selectOption('전북대학교');await combo.getByLabel('모집단위 검색').fill('익산');
+const ik=await combo.locator('.combo-form select').last().locator('option').allInnerTexts();assert.equal(ik.length,3);assert.ok(ik.every(t=>/특성화캠퍼스\(익산\)/.test(t)),ik.join());
+await combo.locator('.combo-form select').last().selectOption({label:ik.find(t=>t.startsWith('수의예과'))});await combo.locator('.combo-form button').click();
+await combo.locator('.combo-campus',{hasText:'특성화캠퍼스(익산)'}).waitFor();
+if(process.env.PRINT_SHOTS)await combo.locator('.combo-card',{hasText:'수의예과'}).screenshot({path:process.env.PRINT_SHOTS+'/campus-combo.png'});
 assert.deepEqual(errors,[]);console.log('jeongsi school picker passed');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});
