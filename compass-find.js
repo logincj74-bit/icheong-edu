@@ -1,10 +1,10 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass97';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass97';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass97';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass97';
+import { calculateCompass } from './compass-engine.js?v=compass98';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass98';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass98';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass98';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -152,7 +152,12 @@ export function cut80(row) {
 // needCut: false면 합격선이 없는 결과(모집·충원 인원만 발표)도 찾는다.
 // 70% 컷 없이 최종등록자의 평균과 최저만 발표한 대학(춘천교대)의 환산점수.
 export function meanCut(row) {
-  if (row?.final_cut_70 != null || !/^수능 환산점수 평균·최저/.test(row?.score_basis || '')) return null;
+  if (!row || row.final_cut_70 != null) return null;
+  // 합격자가 3명 이하라 컷 없이 평균만 발표한 학과(충북대·경상국립대)
+  const only = (/^수능 환산점수 평균\(/.test(row.score_basis || '') && String(row.note || '').match(/수능 환산점수\(최종등록자\) 평균 (\d+(?:\.\d+)?)/))
+    || (row.university === '경상국립대학교' && String(row.note || '').match(/원문 지표: 수능 환산점수 평균 (\d+(?:\.\d+)?)/));
+  if (only) return { mean: Number(only[1]), few: true };
+  if (!/^수능 환산점수 평균·최저/.test(row.score_basis || '')) return null;
   const m = String(row.note || '').match(/수능 환산점수\(최종등록자\) 평균 (\d+(?:\.\d+)?) · 최저 (\d+(?:\.\d+)?)/);
   return m ? { mean: Number(m[1]), lowest: Number(m[2]) } : null;
 }
@@ -296,7 +301,7 @@ export function compareUnit(scores, rule, calculation, row, nextYear = false) {
   }
   const low = cut80(row); const mean = meanCut(row);
   // 재작년 산식은 대조하지 않았으므로 SAME_TOTAL 대학의 재작년 점수는 그대로 견주지 않는다.
-  if (RAW_SCORE.includes(rule.university) && !(row.older && SAME_TOTAL[rule.university]) && (row.final_cut_70 != null || low != null || mean) && slope) {
+  if ((RAW_SCORE.includes(rule.university) || mean?.few) && !(row.older && SAME_TOTAL[rule.university]) && (row.final_cut_70 != null || low != null || mean) && slope) {
     const cut = mean?.mean ?? low ?? Number(row.final_cut_70);
     if (row.score_basis === '최종등록자 수능 백분위') {
       if (!Number.isFinite(calculation.weightedPercentile)) return null;
@@ -311,7 +316,7 @@ export function compareUnit(scores, rule, calculation, row, nextYear = false) {
     const whole = nextYear ? null : SAME_TOTAL[rule.university];
     // 서울교대의 부분 계산은 면접만 뺀 것이고 발표한 점수도 수능 점수라 그대로 견준다.
     const same = whole || (SAME_METHOD.includes(rule.university) && !METHOD_CHANGED[rule.university]?.test(row.unit) && !mine.partial);
-    return { how: past ? 'old' : same ? 'same' : 'score', diff: round1((mine.rawTotal - cut) / each), mine: mine.total, cut, ...(past?.full ? { full: past.full, parts: mine.components.map((c) => [c.label, c.points, past.full * c.weight]), subjects: partCuts(row), past: past.note } : {}), ...(whole ? { full: whole, parts: calculation.components.filter((c) => c.weight > 0).map((c) => [c.label, c.points, whole * c.weight]) } : {}), ...(mean ? { kind: '평균', lowest: mean.lowest } : low != null ? { kind: '80% 컷' } : {}) };
+    return { how: past ? 'old' : same ? 'same' : 'score', diff: round1((mine.rawTotal - cut) / each), mine: mine.total, cut, ...(past?.full ? { full: past.full, parts: mine.components.map((c) => [c.label, c.points, past.full * c.weight]), subjects: partCuts(row), past: past.note } : {}), ...(whole ? { full: whole, parts: calculation.components.filter((c) => c.weight > 0).map((c) => [c.label, c.points, whole * c.weight]) } : {}), ...(mean ? { kind: '평균', ...(mean.few ? { few: true } : { lowest: mean.lowest }) } : low != null ? { kind: '80% 컷' } : {}) };
   }
   return averageGap(scores, row);
 }
