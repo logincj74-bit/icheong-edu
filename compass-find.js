@@ -182,7 +182,8 @@ export function areaCuts(row) {
   // 탐구1이 사탐·과탐으로 나뉘어 있으면(학과 전체 컷) 순서마다 첫 값만 쓴다.
   const inquiry = [];
   // 2025학년도 자료에는 탐구 종류가 없다. 재작년과 견줄 때만 쓴다.
-  if (row.older) for (const [, n, value] of text.matchAll(/탐구(\d) ([\d.]+)/g)) inquiry[n - 1] = [null, Number(value)];
+  // 대구교대는 2026 입학처 발표에도 탐구 종류를 적지 않았고, 사탐·과탐을 똑같이 계산해 종류가 없어도 된다.
+  if (row.older || row.university === '대구교육대학교') for (const [, n, value] of text.matchAll(/탐구(\d) ([\d.]+)/g)) inquiry[n - 1] = [null, Number(value)];
   for (const [, n, type, value] of text.matchAll(/탐구(\d) (사탐|과탐|직탐) ([\d.]+)/g)) if (!inquiry[n - 1]) inquiry[n - 1] = [INQUIRY[type], Number(value)];
   const list = inquiry.filter(Boolean);
   if (list.length === 1) list.push(list[0]);

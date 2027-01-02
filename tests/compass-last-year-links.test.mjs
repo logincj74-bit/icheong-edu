@@ -30,3 +30,12 @@ test('과목 값이 총점과 맞지 않으면 과목 도표 없이 발표 총�
   const [item] = findPlaces(scores, COMPASS_RULES_2027, { [name]: [units[name][0]] }, [sangji('A', 9, 950)]).found;
   assert.equal(item.how, 'score'); assert.equal(item.cut, 950); assert.equal(item.subjects, undefined); assert.ok(item.diff < 0);
 });
+test('대구교대는 탐구 종류가 적히지 않은 작년 과목별 합격선도 읽고, 재작년으로 대신하지 않는다', () => {
+  const dnue = '대구교육대학교'; const note = '수시 이월 1명; 백분위 70% 국어 80 수학 75 탐구1 72 탐구2 71 영어등급 3';
+  const now = row(dnue, '초등교육과', { csat_group: 'na', final_cut_70: 800, note });
+  const [item] = findPlaces(scores, COMPASS_RULES_2027, { [dnue]: COMPASS_UNITS_2027[dnue] }, [now, { ...now, result_year: 2025 }]).found;
+  assert.equal(item.how, 'area'); assert.equal(item.older, undefined); assert.ok(item.diff > 0);
+  assert.deepEqual([item.subjects.korean, item.subjects.math, item.subjects.inquiry.map((x) => x[1]), item.subjects.english], [80, 75, [72, 71], 3]);
+  const other = row('진주교육대학교', '초등교육과', { csat_group: 'na', note });
+  assert.notEqual(findPlaces(scores, COMPASS_RULES_2027, { 진주교육대학교: COMPASS_UNITS_2027.진주교육대학교 }, [other]).found[0]?.how, 'area');
+});
