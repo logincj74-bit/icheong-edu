@@ -89,8 +89,10 @@ test('작년 결과 연결(가상 합격선)', () => {
   assert.equal(how('cha', '차의과학대학교', [row('차의과학대학교', '약학대학', '수능(일반전형)', good)]), 'area');
   assert.equal(how('erica', '한양대학교 ERICA캠퍼스', [row('한양대학교', '약학과', '수능(일반)', good, { campus: 'ERICA' })]), 'area');
   assert.equal(how('duksung', '덕성여자대학교', [row('덕성여자대학교', '약학과(6년제)', '수능(수능100%전형)', good, { csat_group: 'ga' })]), 'area');
-  // 원문이 1로 적은 값은 합격선으로 쓰지 않는다
-  assert.ok(!how('mokpo', '국립목포대학교', [row('국립목포대학교', '약학과', '수능위주(일반전형)', '백분위 평균 50% 1.0 · 70% 1.0; 백분위 70% 국어 1.0 평균백분위 1.0')]));
+  // 원문이 1로 적은 백분위는 쓰지 않는다. 환산점수가 있을 때만 그 점수로 참고만 견준다.
+  const ones = '백분위 평균 50% 1.0 · 70% 1.0; 백분위 70% 국어 1.0 평균백분위 1.0';
+  assert.equal(how('mokpo', '국립목포대학교', [row('국립목포대학교', '약학과', '수능위주(일반전형)', ones)]), 'score');
+  assert.ok(!how('mokpo', '국립목포대학교', [row('국립목포대학교', '약학과', '수능위주(일반전형)', ones, { final_cut_70: null })]));
   // 상지대는 전형 이름에 A·B가 적힌 결과만 그 형에 붙인다
   assert.match(lastYearRow([row('상지대학교', '한의예과', '수능(정시-수능일반, 한의대A)', good), row('상지대학교', '한의예과', '수능(정시-수능일반, 한의대B)', good)], '상지대학교', COMPASS_UNITS_2027.상지대학교[0]).program_name, /한의대A/);
   assert.equal(lastYearRow([row('상지대학교', '한의예과', '수능(정시-수능일반)', good)], '상지대학교', COMPASS_UNITS_2027.상지대학교[0]), null);

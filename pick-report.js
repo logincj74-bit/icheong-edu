@@ -1,5 +1,5 @@
 // 수시 상담과 정시 상담이 함께 쓰는 부분: 볼 대학 고르기, 고른 대학만 출력·PDF 저장.
-import { openPrintOut } from './print-out.js?v=cmp134';
+import { openPrintOut } from './print-out.js?v=cmp135';
 
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
 export const shortSchool = (name) => name.replace(/대학교(?=$|\(| )/, '대').replace(/캠퍼스$/, '');
