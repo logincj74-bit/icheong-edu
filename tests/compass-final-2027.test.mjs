@@ -162,3 +162,11 @@ test('공주교대·동의대·인제대: 공고에 적힌 인원과 같다', ()
   assert.deepEqual([at('인제대학교', '의예과'), at('인제대학교', '약학과')], [['가', 34, 12 + 29], ['가', 12, 7 + 6]]);
   assert.match(notesWithFinal(['더한 수예요(의예 12+22). 수능전형과 지역인재전형'], '인제대학교')[0], /이월 전 요강 기준/);
 });
+test('호원대·건양대·세명대: 요강과 공고에 적힌 인원과 같다', () => {
+  const at = (name, unit) => { const u = UNITS_2027[name].find((x) => x.unit === unit); return [u.group, u.planned, u.quota]; };
+  // 정원내 합계 309에서 K-POP 6, 공연미디어 61, 실용음악 100, 스포츠 9를 뺀다.
+  assert.equal(FINAL_2027.호원대학교.units.reduce((n, u) => n + u[2], 0), 309 - 6 - 61 - 100 - 9);
+  assert.equal(UNITS_2027.호원대학교.every((u) => u.final), true);
+  assert.deepEqual([at('호원대학교', '간호학과'), at('호원대학교', '물리치료학과')], [['가', 19, 41], ['가', 3, 8]]);
+  assert.deepEqual([at('건양대학교', '의학과'), at('세명대학교', '한의예과')], [['가', 6, 6], ['나', 14, 15]]);
+});
