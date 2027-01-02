@@ -1,5 +1,5 @@
 /* Public shell only. Never cache Supabase calls, credentials, private scores or callback URLs. */
-const CACHE='icheong-edu-public-shell-145';
+const CACHE='icheong-edu-public-shell-146';
 const FILES=['./','./index.html','./release.css?v=home59','./release-shell.js?v=home41','./release-runtime.js?v=release1','./draft-guard.js?v=release1','./navigation.js?v=nav2','./icheong-one-id.js?v=2','./icheong-one-id.css?v=2','./icheong-sso.js?v=1','./manifest.webmanifest','./assets/icheong-edu-icon-192.png?v=3','./assets/icheong-edu-mark.png?v=1','./assets/icheong-edu-icon-512.png?v=3','./support.html','./terms.html','./offline.html'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('icheong-edu-public-shell-')&&key!==CACHE).map(key=>caches.delete(key))))));
