@@ -79,3 +79,16 @@ test('적어 둔 이름은 모두 2027 모집단위에 실제로 있다', async 
     }
   }
 });
+
+test('합격자가 적어 평균만 발표한 학과는 그 평균과 참고만 견준다', () => {
+  const chungbuk = row('충북대학교', '약학과', { final_cut_70: null, score_basis: '수능 환산점수 평균(최종등록자, 1000점 만점)', note: '충원 칸 = 예비순위(대학 발표값); 수능 환산점수(최종등록자) 평균 970.5' });
+  const item = placed('충북대학교', '약학과', [chungbuk]);
+  assert.equal(item.cut, 970.5); assert.equal(item.kind, '평균'); assert.equal(item.lowest, undefined);
+  assert.ok(compareLines(item).some((x) => !x.sure && /3명 이하라 작년 평균과 비교/.test(x.text)));
+  const gnu = row('경상국립대학교', '일어교육과', { final_cut_70: null, score_basis: null, note: '원문 지표: 수능 환산점수 평균 800.5 · 수능등급 평균 3.5' });
+  const other = placed('경상국립대학교', '일어교육과', [gnu]);
+  assert.equal(other.how, 'score'); assert.equal(other.cut, 800.5);
+  // 다른 대학이나 성적이 없는 줄에는 쓰지 않는다
+  assert.equal(placed('충북대학교', '약학과', [{ ...chungbuk, score_basis: null }]), undefined);
+  assert.equal(placed('경상국립대학교', '일어교육과', [{ ...gnu, note: '성적 미공개' }]), undefined);
+});

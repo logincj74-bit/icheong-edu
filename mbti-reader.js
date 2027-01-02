@@ -1,8 +1,8 @@
 // MBTI 학습코칭 화면: 내 유형 고르기 → 볼 내용 고르기 → 항목을 접었다 펴며 읽기.
-import { reportPages, reportPdf } from './mbti-report.js?v=cmp135';
-import { printPages, savePages } from './print-out.js?v=cmp135';
-import { $, node, field, resultBox, empty, unavailable } from './release-data.js?v=cmp135';
-import { TEMPERAMENTS, TOPICS, TYPES, parseBody, sectionsOf, shortTitle, temperamentOf, vocabulary } from './mbti-text.js?v=cmp135';
+import { reportPages, reportPdf } from './mbti-report.js?v=cmp136';
+import { printPages, savePages } from './print-out.js?v=cmp136';
+import { $, node, field, resultBox, empty, unavailable } from './release-data.js?v=cmp136';
+import { TEMPERAMENTS, TOPICS, TYPES, parseBody, sectionsOf, shortTitle, temperamentOf, vocabulary } from './mbti-text.js?v=cmp136';
 
 const KEY = 'edu-mbti:1:';
 const NAMES = { 'intro-learning': 'MBTI 학습법 소개', 'intro-letter': '학생에게 전하는 편지', 'parent-overview': '한눈에 보기' };
