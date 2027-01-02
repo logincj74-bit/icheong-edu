@@ -155,3 +155,10 @@ test('최종 인원이 나온 대학은 계산 설명에 이월 전 기준이라
   assert.deepEqual(notesWithFinal(notes, '가상대학교', finals), ['간호학과 20명은 일반 17명·지역인재 3명이에요. (수시 이월 전 요강 기준)', '학교폭력 조치사항 감점은 넣지 않았어요.']);
   assert.deepEqual(notesWithFinal(notes, '다른대학교', finals), notes);
 });
+test('공주교대·동의대·인제대: 공고에 적힌 인원과 같다', () => {
+  const at = (name, unit) => { const u = UNITS_2027[name].find((x) => x.unit === unit); return [u.group, u.planned, u.quota]; };
+  assert.deepEqual(at('공주교육대학교', '초등교육과'), ['나', 159, 179]);
+  assert.deepEqual([at('동의대학교', '한의예과(미적분/기하)'), at('동의대학교', '한의예과(확률과통계)')], [['나', 11, 12], ['나', 3, 3]]);
+  assert.deepEqual([at('인제대학교', '의예과'), at('인제대학교', '약학과')], [['가', 34, 12 + 29], ['가', 12, 7 + 6]]);
+  assert.match(notesWithFinal(['더한 수예요(의예 12+22). 수능전형과 지역인재전형'], '인제대학교')[0], /이월 전 요강 기준/);
+});

@@ -1,6 +1,6 @@
 // 2027 정시 최종 모집인원(수시 이월 반영). 대학 공고에 적힌 숫자만 옮긴다. 요강의 이월 전 인원(compass-rules-2027.js)은 그대로 둔다.
 // asOf: 공고에 적힌 기준 시각. mayChange: 공고가 '추후 변동될 수 있음'이라고 밝힌 경우.
-import { COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass86';
+import { COMPASS_UNITS_2027 } from './compass-rules-2027.js?v=compass87';
 
 export const FINAL_2027 = {
   원광대학교: {
@@ -484,6 +484,24 @@ export const FINAL_2027 = {
       ['자유전공학부 (원주)', '다', 1], ['생명과학과 (강릉)', '다', 2, 'g3'], ['자연과학대학자유전공학과 (강릉)', '다', 1, 'g3'],
     ],
   },
+  공주교육대학교: {
+    asOf: '12월 31일',
+    source: { title: '2027학년도 정시모집 모집인원 공지(수시모집 이월 인원 포함)', url: 'https://www.gjue.ac.kr/ipsi/article/BBSMSTR_000000000011/13088' },
+    // 일반학생 159 + 이월 20. 농어촌 9명과 장애인 등 대상자 5명은 따로다.
+    units: [['초등교육과', '나', 179]],
+  },
+  동의대학교: {
+    asOf: '12월 31일',
+    source: { title: '2027학년도 정시 신입생 모집요강(12.31 수정)', url: 'https://ipsi.deu.ac.kr/submenu.do?menuUrl=JETkhzlXXhAnzp6D4CXG7g%3d%3d&' },
+    // 일반학생.
+    units: [['한의예과(미적분/기하)', '나', 12], ['한의예과(확률과통계)', '나', 3]],
+  },
+  인제대학교: {
+    asOf: '12월 31일',
+    source: { title: '2027학년도 정시모집 모집단위별 모집인원(2026.12.31. 15:00 기준)', url: 'https://iphak.inje.ac.kr/board/view.asp?m=6&m2=1&idx=2800' },
+    // 수능 + 지역인재(의예 12+29, 약학 7+6). 지역의사 11명과 기초생활수급권자는 따로다.
+    units: [['의예과', '가', 41], ['약학과', '가', 13]],
+  },
 };
 
 // 요강 목록에 최종 인원을 얹는다. 공고에 없는 학과는 건드리지 않고, 짝이 안 맞으면 바로 알린다.
@@ -513,4 +531,4 @@ export const notesWithFinal = (notes, name, finals = FINAL_2027) => (!finals[nam
   .filter((n) => !n.startsWith('“2+★”'))
   .map((n) => n.replace(/모집인원은 수시 이월 전 기준이에요\.\s*/, ''))
   .filter(Boolean)
-  .map((n) => (/\d+명/.test(n) && /일반|지역인재|지역의사/.test(n) ? `${n} (수시 이월 전 요강 기준)` : n)));
+  .map((n) => (/\d+명|\d+\+\d+/.test(n) && /일반|지역인재|지역의사/.test(n) ? `${n} (수시 이월 전 요강 기준)` : n)));
