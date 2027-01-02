@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { calculateCompass } from '../compass-engine.js';
 import { COMPASS_RULES_2027, COMPASS_UNITS_2027 } from '../compass-rules-2027.js';
 import { sameDepartment } from '../compass-consult.js';
-import { cut80, findPlaces, lastYearRow } from '../compass-find.js';
+import { OLDER_CUT, cut80, findPlaces, lastYearRow } from '../compass-find.js';
 import { compareLines, toPick } from '../compass-combo.js';
 
 const name = '전주교육대학교'; const unit = COMPASS_UNITS_2027[name][0];
@@ -25,6 +25,8 @@ test('올해 900점이 아니라 작년 800점 방식으로 계산한 점수와 
   assert.deepEqual([item.how, item.mine, item.cut, item.full, item.kind], ['old', 679, 700.5, 800, '80% 컷']);
   assert.equal(item.total, 763.88);
   assert.equal(Math.round(item.diff * 10) / 10, -3.6); // 백분위 1이 모두 바뀌면 6점
+  assert.deepEqual(item.parts, [['국어', 170, 200], ['수학', 162, 200], ['영어', 180, 200], ['탐구', 167, 200]]);
+  assert.deepEqual(toPick(item, '2027', '성적', scores).compare.total, { full: 800, parts: item.parts });
   const text = compareLines(item).map((l) => l.text).join(' ');
   assert.match(text, /작년 방식\(800점 만점\)으로 계산/); assert.match(text, /80% 컷/);
   assert.deepEqual([toPick(item, '2027', '성적', scores).compare.points.mine, toPick(item, '2027', '성적', scores).compare.points.cut], [679, 700.5]);
@@ -40,4 +42,29 @@ test("'초등'만 적어도 초등교육과를 찾고, '수학'은 수학교육�
   assert.equal(sameDepartment('유아교육과', ['유아']), true);
   assert.equal(sameDepartment('수학교육과', ['수학']), false);
   assert.equal(sameDepartment('특수체육교육과', ['특수']), false);
+});
+const at = (p, s) => ({ name: '사탐', subject: '', type: 'social', percentile: p, standard: s, maxStandard: 72 });
+const std = { korean: { percentile: 80, standard: 118, maxStandard: 147 }, math: { type: 'probability', percentile: 70, standard: 112, maxStandard: 139 }, english: { grade: 2 }, history: { grade: 3 }, inquiry: [at(75, 57), at(70, 55)] };
+const findOne = (university, rows) => findPlaces(std, COMPASS_RULES_2027, { [university]: COMPASS_UNITS_2027[university] }, rows);
+test('청주교대: 올해 1,000점 대신 작년 800점 방식으로 견주고, 발표된 국어·수학만 도표로 그린다', () => {
+  const cje = row({ university: '청주교육대학교', unit: '초등교육학과', program_name: '수능(일반전형)', csat_group: 'na', final_cut_70: 490, score_basis: '최종등록자 수능 환산점수', note: '백분위 평균 70% 66.0; 백분위 70% 국어 71.0 수학 61.0 평균백분위 66.0 영어등급 3.0' });
+  const [item] = findOne('청주교육대학교', [cje]).found;
+  assert.deepEqual([item.how, item.mine, item.cut, item.full], ['old', 534, 490, 800]); // 118 + 112 + 192 + 57 + 55
+  const { compare } = toPick(item, '2027', '성적', std);
+  assert.deepEqual(compare.subjects, { rows: [['국어', 80, 71], ['수학', 70, 61]], english: [2, 3] });
+  assert.match(compare.lines.join(' '), /면접 200점/);
+});
+test('작년 합격선을 공개하지 않은 교대는 재작년 결과와 참고만으로 견주고, 모집·충원은 작년 것을 쓴다', () => {
+  for (const university of OLDER_CUT) {
+    const now = row({ university, unit: '초등교육학과', program_name: '수능(일반전형)', csat_group: 'na', quota: 50, score_basis: null, note: '성적 미공개: 추가 안내자료 참고' });
+    const before = row({ university, unit: '초등교육학과', program_name: '수능(일반전형)', csat_group: 'na', result_year: 2025, final_cut_70: 1, score_basis: '최종등록자 수능 환산점수(총점 1000점)', note: university === '서울교육대학교' ? '백분위 평균 70% 81.5' : '백분위 70% 국어 75 수학 66 탐구1 72 탐구2 73 영어등급 3 한국사등급 2' });
+    const [item] = findOne(university, [now, before]).found;
+    assert.equal(item.older, 2025); assert.equal(item.row.quota, 50);
+    const { compare } = toPick(item, '2027', '성적', std);
+    assert.equal(compare.unsure, true); assert.equal(compare.older, true); assert.match(compare.lines[0], /재작년\(2025학년도\)/);
+    assert.equal(findOne(university, [now]).noData.length, 1);
+  }
+  // 목록에 없는 대학은 재작년 자료로 대신하지 않는다.
+  const other = row({ university: '진주교육대학교', unit: '초등교육과', program_name: '수능(일반학생)', result_year: 2025, final_cut_70: 600, score_basis: '최종등록자 수능 환산점수(총점 800점)', note: '백분위 평균 70% 75.5' });
+  assert.equal(findOne('진주교육대학교', [other]).found.length, 0);
 });

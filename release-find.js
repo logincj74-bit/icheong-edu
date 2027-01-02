@@ -1,13 +1,13 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass90';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass90';
-import { UNITS_2027 as ALL_UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass90';
-import { scopedUnits } from './compass-scope.js?v=compass90';
-import { COMPASS_RULES, COMPASS_UNITS as ALL_UNITS } from './compass-rules.js?v=compass90';
-import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass90';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass90';
-import { admitsText, groupChange } from './compass-outlook.js?v=compass90';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass90';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass91';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass91';
+import { UNITS_2027 as ALL_UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass91';
+import { scopedUnits } from './compass-scope.js?v=compass91';
+import { COMPASS_RULES, COMPASS_UNITS as ALL_UNITS } from './compass-rules.js?v=compass91';
+import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass91';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass91';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass91';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass91';
 const COMPASS_UNITS = scopedUnits(ALL_UNITS); const UNITS_2027 = scopedUnits(ALL_UNITS_2027);
 // 올해 뽑지 않는다고 공고한 학과는 추천하지 않는다.
 const OPEN_2027 = Object.fromEntries(Object.entries(UNITS_2027).map(([name, list]) => [name, list.filter((u) => !u.closed)]));

@@ -2,8 +2,11 @@
 // 군마다 한 곳만 담는다. 같은 군에 다시 담으면 앞의 것을 바꾼다.
 // 담은 조합은 이 기기에만 남긴다(계정별, 로그아웃하면 compass-keep.js의 clearKept가 지운다).
 // 합격 확률은 만들지 않는다. 내 점수 비교는 '대학 찾기'에서 계산한 참고 위치를 그때 넣은 성적과 함께 옮겨 적는다.
-import { gaugeChart, subjectChart } from './compass-chart.js?v=compass90';
-import { quotaFull, quotaShort } from './compass-final-2027.js?v=compass90';
+import { gaugeChart, scoreChart, subjectChart } from './compass-chart.js?v=compass91';
+import { quotaFull, quotaShort } from './compass-final-2027.js?v=compass91';
+
+// 앱을 새로 낼 때마다 바뀌는 표시. 저장해 둔 비교가 예전 앱에서 만든 것인지 알아본다.
+const REV = new URL(import.meta.url).searchParams.get('v') || 'dev';
 
 export const COMBO_GROUPS = ['가', '나', '다'];
 
@@ -31,7 +34,7 @@ function cleanCompare(c) {
   if (!c || typeof c.band !== 'string' || !Number.isFinite(c.diff) || typeof c.scores !== 'string') return null;
   const p = c.points;
   const points = p && Number.isFinite(p.mine) && Number.isFinite(p.cut) ? { mine: p.mine, cut: p.cut, unit: String(p.unit || '점'), rough: p.rough === true, mean: p.mean === true } : null;
-  return { band: c.band, diff: c.diff, scores: c.scores, unsure: c.unsure === true, points, subjects: cleanPairs(c.subjects), lines: (Array.isArray(c.lines) ? c.lines : []).map(String) };
+  return { band: c.band, diff: c.diff, scores: c.scores, unsure: c.unsure === true, points, subjects: cleanPairs(c.subjects), older: c.older === true, total: cleanTotal(c.total), lines: (Array.isArray(c.lines) ? c.lines : []).map(String) };
 }
 
 // 넣은 성적을 한 줄로 적는다. 그 대학들이 쓰지 않아 비워 둔 표준점수는 적지 않는다.
@@ -57,7 +60,7 @@ export function subjectPairs(scores, area) {
   if (!area) return null;
   const mean = (list) => round2(list.reduce((a, b) => a + b, 0) / list.length);
   return {
-    rows: [['국어', scores.korean.percentile, area.korean], ['수학', scores.math.percentile, area.math], ['탐구', mean(scores.inquiry.map((x) => x.percentile)), mean(area.inquiry.map((x) => x[1]))]],
+    rows: [['국어', scores.korean.percentile, area.korean], ['수학', scores.math.percentile, area.math], ...(area.inquiry ? [['탐구', mean(scores.inquiry.map((x) => x.percentile)), mean(area.inquiry.map((x) => x[1]))]] : [])],
     english: area.english ? [scores.english.grade, area.english] : null,
   };
 }
@@ -67,17 +70,25 @@ const cleanPairs = (p) => {
   return { rows: p.rows.map((r) => [String(r[0]), r[1], r[2]]), english: Array.isArray(e) && e.every(Number.isFinite) ? [e[0], e[1]] : null };
 };
 
+// 총점 만점과 과목별 내 점수(과목별 합격선이 없는 대학)
+const cleanTotal = (t) => (Number.isFinite(t?.full) && Array.isArray(t.parts) && t.parts.length && t.parts.every((r) => Array.isArray(r) && Number.isFinite(r[1]) && r[2] > 0)
+  ? { full: t.full, parts: t.parts.map((r) => [String(r[0]), r[1], r[2]]) } : null);
+// 다시 비교할 때 쓰려고 남긴 성적. 모양이 다르면 쓰지 않는다.
+const cleanInput = (s) => (s?.korean && s.math && s.english && s.history && Array.isArray(s.inquiry) && s.inquiry.length === 2 ? s : null);
+
 const round2 = (v) => Math.round(v * 100) / 100;
 // 내 점수와 작년 합격선을 어떻게 견줬는지 (대학 찾기 목록과 조합표가 같은 말을 쓴다)
 export function compareLines(item) {
   const both = `내 ${round2(item.mine)} / 작년 ${item.cut}`;
   const lines = [];
+  if (item.older) lines.push({ text: `참고만 · 작년 합격선을 공개하지 않아 재작년(${item.older}학년도) 합격선과 비교`, sure: false });
   if (item.broad) lines.push({ text: `작년에는 ${item.broad}로 뽑음 · 그 합격선과 비교`, sure: false });
   if (item.how === 'score') lines.push({ text: `참고만 · ${both}`, sure: false });
   if (item.how === 'same') lines.push({ text: `${both} · 작년과 같은 계산 방식`, sure: true });
   if (item.how === 'old') lines.push({ text: `${both} · 작년 방식${item.full ? `(${item.full}점 만점)` : ''}으로 계산`, sure: true });
   if (item.how === 'changed') lines.push({ text: '참고만 · 작년과 계산 방식이 다를 수 있음', sure: false });
   if (item.kind === '80% 컷') lines.push({ text: '작년 합격선은 대학이 발표한 80% 컷', sure: true });
+  if (item.past) lines.push({ text: item.past, sure: true });
   if (item.kind === '평균') lines.push({ text: '작년 합격자 평균과 비교', sure: false });
   return lines;
 }
@@ -92,7 +103,8 @@ function pointsOf(item) {
 // scores: 화면에 적을 성적 한 줄, input: 과목별로 견줄 때 쓰는 성적
 export const toPick = (item, year, scores, input) => ({
   year, university: item.university, unit: item.unit, group: item.group, quota: item.quota,
-  compare: { band: item.band, diff: item.diff, scores, unsure: compareLines(item).some((x) => !x.sure), points: pointsOf(item), subjects: input ? subjectPairs(input, item.subjects) : null, lines: compareLines(item).map((x) => x.text) },
+  compare: { band: item.band, diff: item.diff, scores, unsure: compareLines(item).some((x) => !x.sure), points: pointsOf(item), subjects: input ? subjectPairs(input, item.subjects) : null, older: Boolean(item.older), total: item.parts ? { full: item.full, parts: item.parts } : null, lines: compareLines(item).map((x) => x.text) },
+  input,
 });
 
 export const samePick = (a, b) => Boolean(a && b && a.university === b.university && a.unit === b.unit && a.group === b.group);
@@ -161,26 +173,38 @@ export function compareBlock(compare, tones = {}) {
   if (points) box.append(el('p', `내 ${points.unit === '점' ? '점수' : '백분위'} ${round2(points.mine).toLocaleString('ko-KR')} · 작년 ${points.mean ? '평균' : '합격선'} ${points.rough ? '약 ' : ''}${round2(points.cut).toLocaleString('ko-KR')}`));
   if (subjects) {
     box.append(el('p', '과목별 백분위', 'chart-title'), subjectChart(subjects.rows));
+    if (subjects.rows.length < 3) box.append(el('p', '탐구는 합격선이 발표되지 않아 도표에 없어요.', 'source-note'));
     if (subjects.english) box.append(el('p', `영어 나 ${subjects.english[0]}등급 · 작년 ${subjects.english[1]}등급`, 'source-note'));
+  }
+  if (!subjects && points && compare.total) {
+    box.append(el('p', `환산점수 (작년 ${compare.total.full}점 만점)`, 'chart-title'), scoreChart({ mine: points.mine, cut: points.cut, ...compare.total }),
+      el('p', '이 대학은 과목별 합격선을 발표하지 않아 총점으로만 견줘요.', 'source-note'));
   }
   // 점수를 위에 적었으면 같은 숫자를 되풀이하지 않는다.
   box.append(...compare.lines.map((t) => (points ? t.replace(/내 \S+ \/ 작년 \S+/, '').replace(/^ · | · $/g, '') : t)).filter((t) => t && t !== '참고만').map((t) => el('p', t, 'source-note')));
+  // 재작년과 견준 곳은 카드의 '작년'을 모두 '재작년'으로 적는다. 첫 안내 문장은 두 해를 함께 말하므로 그대로 둔다.
+  if (compare.older) {
+    const walk = document.createTreeWalker(box, 4);
+    while (walk.nextNode()) if (!/재작년/.test(walk.currentNode.data)) walk.currentNode.data = walk.currentNode.data.replace(/작년/g, '재작년');
+    for (const x of box.querySelectorAll('svg[aria-label]')) x.setAttribute('aria-label', x.getAttribute('aria-label').replace(/작년/g, '재작년'));
+  }
   return box;
 }
 const valueText = (c) => (c.points ? gapText(c.points) : `백분위 ${signed(c.diff)}`);
-export const gaugeOf = (list) => gaugeChart(list.map(({ title, compare: c }) => (c ? { title, value: valueText(c), diff: c.diff, unsure: c.unsure } : { title, diff: null })));
+export const gaugeOf = (list) => gaugeChart(list.map(({ title, compare: c }) => (c ? { title: c.older ? `${title} (재작년)` : title, value: valueText(c), diff: c.diff, unsure: c.unsure } : { title, diff: null })));
 
 export function buildComboView({ user, years, print, outlook, tones = {}, store = globalThis.localStorage }) {
   const view = el('div', null, 'compass-combo');
   const key = `edu-compass:1:${user}:combo`;
   const combos = Object.fromEntries(Object.keys(years).map((y) => [y, emptyCombo()]));
+  const made = {}; const inputs = {}; // 학년도마다: 비교를 만든 앱 표시, 그때 쓴 성적
   try {
     const old = JSON.parse((user && store.getItem(key)) || 'null');
-    for (const y of Object.keys(combos)) combos[y] = sanitizeCombo(old?.[y]);
+    for (const y of Object.keys(combos)) { combos[y] = sanitizeCombo(old?.[y]); made[y] = old?.made?.[y]; inputs[y] = cleanInput(old?.inputs?.[y]); }
   } catch { /* 읽지 못하면 빈 조합으로 시작한다 */ }
   const listeners = [];
   const changed = () => {
-    if (user) try { store.setItem(key, JSON.stringify(combos)); } catch { /* 저장 공간이 없으면 화면에서만 쓴다 */ }
+    if (user) try { store.setItem(key, JSON.stringify({ ...combos, made, inputs })); } catch { /* 저장 공간이 없으면 화면에서만 쓴다 */ }
     draw(); listeners.forEach((f) => f());
   };
 
@@ -222,12 +246,15 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
 
   // 모집인원은 저장값이 아니라 지금 앱에 있는 자료를 쓴다(수시 이월 반영 뒤 옛 숫자가 남지 않게).
   const unitOf = (year, pick) => years[year]?.[pick.university]?.find((u) => samePick({ ...u, university: pick.university }, pick));
+  // 예전 앱에서 만든 비교가 남아 있는지
+  const stale = (year) => made[year] !== REV && comboRows(combos[year]).some((r) => r.pick?.compare || r.pick?.why);
   let turn = 0;
   function draw() {
     const now = ++turn; const year = yearSelect.value; const rows = comboRows(combos[year]); const count = comboCount(combos[year]);
     sheet.replaceChildren(el('h3', `${year}학년도 정시 지원 조합 (${count}/3)`));
     const lines = [...new Set(rows.map((r) => r.pick?.compare?.scores).filter(Boolean))];
     lines.forEach((text) => sheet.append(el('p', text, 'source-note')));
+    if (stale(year)) sheet.append(el('p', '앱이 새로워지기 전에 비교한 결과예요. 정시 상담에서 성적을 확인하고 다시 비교해 주세요.', 'compass-warn'));
     if (rows.some((r) => r.pick?.compare)) {
       const figure = el('div', null, 'combo-gauge');
       figure.append(el('p', '작년 합격선에서 얼마나 떨어져 있나', 'chart-title'), gaugeOf(rows.filter((r) => r.pick).map(({ group, pick }) => ({ title: `${group}군 ${nameOf(pick)}`, compare: pick.compare }))));
@@ -270,7 +297,8 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
     if (!combos[year]) return '이 학년도는 담을 수 없어요.';
     const { combo, replaced, added } = putPick(combos[year], pick);
     if (!added) return '모집군을 확인할 수 없어 담지 못했어요.';
-    combos[year] = combo;
+    if (!comboCount(combos[year])) made[year] = REV;
+    combos[year] = combo; if (cleanInput(pick.input)) inputs[year] = pick.input;
     if (yearSelect.value !== year) { yearSelect.value = year; fillUniversities(); }
     const text = replaced && !samePick(replaced, added) ? `${added.group}군을 ${nameOf(replaced)}에서 ${nameOf(added)}(으)로 바꿨어요.` : `${added.group}군에 담았어요: ${nameOf(added)}`;
     notice.textContent = text;
@@ -300,7 +328,9 @@ export function buildComboView({ user, years, print, outlook, tones = {}, store 
     count: () => comboCount(combos[yearSelect.value]),
     picks: (year) => comboRows(combos[year] || {}).map((r) => r.pick).filter(Boolean),
     open: (year) => { yearSelect.value = year; notice.textContent = ''; fillUniversities(); draw(); listeners.forEach((f) => f()); },
-    refresh: (year, items, scores, input, whyOf) => { if (comboCount(combos[year] || {})) { combos[year] = refreshCompare(combos[year], items, year, scores, input, whyOf); changed(); } },
+    refresh: (year, items, scores, input, whyOf) => { if (comboCount(combos[year] || {})) { combos[year] = refreshCompare(combos[year], items, year, scores, input, whyOf); made[year] = REV; inputs[year] = cleanInput(input); changed(); } },
+    stale: (year) => Boolean(combos[year]) && stale(year),
+    input: (year) => inputs[year] || null,
     onChange: (f) => { listeners.push(f); f(); },
   };
 }

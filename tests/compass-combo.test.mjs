@@ -47,7 +47,7 @@ const item = { university: '가상대학교', unit: '가상학과', group: '가'
 
 test('대학 찾기의 비교를 넣은 성적과 함께 옮긴다', () => {
   const { added } = putPick(emptyCombo(), toPick(item, '2027', '성적A'));
-  assert.deepEqual(added.compare, { band: '비슷', diff: 0.5, scores: '성적A', unsure: false, points: { mine: 700.123, cut: 699, unit: '점', rough: false, mean: false }, subjects: null, lines: ['내 700.12 / 작년 699 · 작년과 같은 계산 방식'] });
+  assert.deepEqual(added.compare, { band: '비슷', diff: 0.5, scores: '성적A', unsure: false, points: { mine: 700.123, cut: 699, unit: '점', rough: false, mean: false }, subjects: null, older: false, total: null, lines: ['내 700.12 / 작년 699 · 작년과 같은 계산 방식'] });
   assert.deepEqual(compareLines({ how: 'average', kind: '평균' }), [{ text: '작년 합격자 평균과 비교', sure: false }]);
 });
 

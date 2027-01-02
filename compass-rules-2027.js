@@ -4512,7 +4512,13 @@ export const LAST_YEAR_RULES = {
     elem: { ...jnue('elem', '2026 정시 수능 · 국어·수학·영어·탐구 25%씩 (수능 800점)', {
       areas: { korean: pc(2, 0.25), math: pc(2, 0.25), english: en(1, 0.25), inquiry: pc(2, 0.25) },
       englishGradeTable: table(200, 180, 160, 140, 100, 80, 60, 40, 0), inquiryTypes: SOC, inquiryCount: 2, inquiryAverage: true, roundEach: 2, scale: times(1, '수능 800점 만점') }),
-      id: 'jnue-2026-elem', admissionYear: 2026, full: 800, source: src9('전주교육대학교 2026학년도 정시 신입생 모집요강', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000242162&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000258&searchSyr=2026', '일반학생 전형방법') },
+      id: 'jnue-2026-elem', admissionYear: 2026, full: 800, note: '면접은 작년 200점, 올해 100점이고 이 비교에는 넣지 않았어요', source: src9('전주교육대학교 2026학년도 정시 신입생 모집요강', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000242162&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000258&searchSyr=2026', '일반학생 전형방법') },
+  },
+  // 2026 요강은 수능 800점(표준점수 그대로) + 면접 200점, 올해는 수능만 1,000점(표준점수×1.25)이다.
+  청주교육대학교: {
+    elem: { id: 'cje-2026-elem', university: '청주교육대학교', track: 'elem', admissionYear: 2026, program: '2026 정시 수능 · 국어·수학·영어·탐구 25%씩 (수능 800점)', full: 800, note: '작년에는 면접 200점이 따로 있었고, 이 비교에는 넣지 않았어요',
+      status: 'confirmed', kind: 'areaSum', roundingDecimals: 2, ...STD, inquiryTypes: ALL, inquiryCount: 2, areas: { korean: sd(1, 0.25), math: sd(1, 0.25), english: en(1, 0.25), inquiry: sd(1, 0.25) }, englishGradeTable: table(200, 192, 178, 154, 120, 80, 46, 22, 0), scale: times(1, '수능 800점 만점'),
+      source: src9('청주교육대학교 2026학년도 정시 신입생 모집요강', 'https://www.adiga.kr/cmm/com/file/fileDown.do?fileId=00000000000000240224&fileSn=1&menuId=PCUVTINF2000&downLogYn=Y&unvCd=0000261&searchSyr=2026', '수능 반영방법') },
   },
 };
 

@@ -115,3 +115,34 @@ export function subjectChart(rows) {
     node('text', { x: L + w, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: SOFT }, 100));
   return g;
 }
+
+// 과목별 합격선을 발표하지 않은 대학: 총점은 작년 합격선과 견주고, 과목은 내가 얻은 점수만 그린다.
+// parts: [[과목, 내 점수, 만점], …]
+export function scoreChart({ mine, cut, full, parts }) {
+  const W = 360; const L = 52; const w = 190; const wide = 160; const each = 36; const first = 116; const H = first + parts.length * each;
+  const r1 = (v) => Math.round(v * 10) / 10; const gap = r1(mine - cut); const short = gap < 0;
+  const low = Math.max(0, Math.floor((Math.min(mine, cut) - full * 0.1) / 100) * 100); const at = (v) => L + ((v - low) / (full - low)) * wide;
+  const lost = parts.map(([, got, max]) => max - got); const most = short ? lost.indexOf(Math.max(...lost)) : -1;
+  const g = svg(W, H, `총점 나 ${r1(mine)}, 작년 합격선 ${cut}, ${full}점 만점. 과목별 내 점수: ${parts.map(([n, got, max], i) => `${n} ${max}점 중 ${r1(got)}${i === most ? ', 가장 많이 잃은 과목' : ''}`).join('. ')}`);
+  const text = (x, y, size, t, more = {}) => node('text', { x, y, 'font-size': size, 'font-weight': 700, fill: INK, ...more }, t);
+  g.append(node('circle', { cx: L + 6, cy: 11, r: 6, fill: MINE }), text(L + 17, 15, 12.5, '나'), node('path', { d: `M${L + 52} 3v16`, stroke: INK, 'stroke-width': 3.5 }), text(L + 60, 15, 12.5, '작년 합격선'),
+    text(W - 2, 15, 11.5, '괄호는 차이', { 'text-anchor': 'end', 'font-weight': 400, fill: SOFT }));
+  const color = short ? WARN : MINE;
+  g.append(text(4, 49, 14.5, '총점', { 'font-weight': 800 }), node('path', { d: `M${L} 44h${wide}`, stroke: '#dbe3e1', 'stroke-width': 2.5 }),
+    node('path', { d: `M${at(mine)} 44H${at(cut)}`, stroke: color, 'stroke-width': 7, 'stroke-linecap': 'round' }), node('path', { d: `M${at(cut)} 34v20`, stroke: INK, 'stroke-width': 3.5 }),
+    node('circle', { cx: at(mine), cy: 44, r: 9, fill: '#fff' }), node('circle', { cx: at(mine), cy: 44, r: 7, fill: color }),
+    text(L, 72, 11, low, { 'text-anchor': 'middle', 'font-weight': 400, fill: SOFT }), text(L + wide, 72, 11, `${full}점`, { 'text-anchor': 'middle', 'font-weight': 400, fill: SOFT }));
+  const v = text(W - 2, 49, 13.5, null, { 'text-anchor': 'end', 'font-weight': 400, fill: SOFT });
+  v.append(node('tspan', { 'font-weight': 800, fill: INK }, r1(mine)), node('tspan', {}, ` / ${cut}`), node('tspan', { 'font-weight': 800, fill: color }, ` (${gap > 0 ? '+' : ''}${gap})`));
+  g.append(v, text(4, 100, 12.5, '과목별 내 점수', { fill: SOFT }));
+  parts.forEach(([name, got, max], i) => {
+    const cy = first + i * each + 8; const weak = i === most;
+    if (weak) g.append(node('rect', { x: 0, y: cy - 16, width: W, height: 33, rx: 8, fill: '#fdf0ef', stroke: WARN, 'stroke-width': 1.5, 'stroke-dasharray': '5 3' }));
+    g.append(text(4, weak ? cy : cy + 5, 14.5, name, { 'font-weight': 800, fill: weak ? WARN : INK }), node('rect', { x: L, y: cy - 6, width: w, height: 12, rx: 4, fill: '#e3eae8' }),
+      node('rect', { x: L, y: cy - 6, width: Math.max(0, Math.min(1, got / max)) * w, height: 12, rx: 4, fill: weak ? WARN : MINE }));
+    const t = text(W - 2, cy + 5, 13.5, null, { 'text-anchor': 'end', 'font-weight': 400, fill: SOFT });
+    t.append(node('tspan', { 'font-weight': 800, fill: INK }, r1(got)), node('tspan', {}, ` / ${max}점`)); g.append(t);
+    if (weak) g.append(text(4, cy + 13, 10, '▼ 최저', { 'font-weight': 800, fill: WARN }));
+  });
+  return g;
+}

@@ -2,21 +2,21 @@
 // 표시 제한: 원장 계정(서버 edu_admin_context의 is_admin)에서만 계산 화면을 연다.
 // 화면 제한은 보안 경계가 아니다. 실제 데이터 권한은 기존 서버 RLS/RPC가 담당한다.
 // 점수는 직접 넣은 것만 쓰고 이 기기에만 남긴다(compass-keep.js). 입결은 edu_member_list_results로 읽기만 한다.
-import { calculateCompass } from './compass-engine.js?v=compass90';
-import { COMPASS_RULES, COMPASS_UNITS as ALL_UNITS } from './compass-rules.js?v=compass90';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass90';
-import { UNITS_2027 as ALL_UNITS_2027, quotaShort, notesWithFinal } from './compass-final-2027.js?v=compass90';
-import { inScope, programInScope, scopedUnits } from './compass-scope.js?v=compass90';
-import { referencePosition } from './compass-reference.js?v=compass90';
-import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass90';
-import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass90';
-import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass90';
-import { findPlaces, lastYearRow } from './compass-find.js?v=compass90';
-import { countUnits, pickPlaces, showPlaces, unitsFor } from './release-jeongsi-pick.js?v=compass90';
-import { openPrintOut, sectionsFrom } from './print-out.js?v=cmp128';
-import { buildSusiView } from './release-susi.js?v=compass90';
-import { buildFindView } from './release-find.js?v=compass90';
-import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass90';
+import { calculateCompass } from './compass-engine.js?v=compass91';
+import { COMPASS_RULES, COMPASS_UNITS as ALL_UNITS } from './compass-rules.js?v=compass91';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass91';
+import { UNITS_2027 as ALL_UNITS_2027, quotaShort, notesWithFinal } from './compass-final-2027.js?v=compass91';
+import { inScope, programInScope, scopedUnits } from './compass-scope.js?v=compass91';
+import { referencePosition } from './compass-reference.js?v=compass91';
+import { PERCENTILE_UNIVERSITIES, PERCENTILE_YEAR, compareDepartments, departmentKeywords, myPercentile, publishedPercentile, resultSource, sameDepartment, subjectGains } from './compass-consult.js?v=compass91';
+import { clearKept, keepInputs, readFields, writeFields } from './compass-keep.js?v=compass91';
+import { admitsText, cutTrend, groupChange, trendText } from './compass-outlook.js?v=compass91';
+import { OLDER_CUT, findPlaces, lastYearRow } from './compass-find.js?v=compass91';
+import { countUnits, pickPlaces, showPlaces, unitsFor } from './release-jeongsi-pick.js?v=compass91';
+import { openPrintOut, sectionsFrom } from './print-out.js?v=cmp129';
+import { buildSusiView } from './release-susi.js?v=compass91';
+import { buildFindView } from './release-find.js?v=compass91';
+import { buildComboView, compareBlock, gaugeOf, scoreText, toPick } from './compass-combo.js?v=compass91';
 const COMPASS_UNITS = scopedUnits(ALL_UNITS); const UNITS_2027 = scopedUnits(ALL_UNITS_2027);
 
 const BAND_TONES = { 여유: 'safe', '조금 높음': 'fit', 비슷: 'reach', 낮음: 'high' };
@@ -235,12 +235,12 @@ const outlook = async (university, unit) => {
     return box;
   };
   const combo = buildComboView({ user, years: { 2027: UNITS_2027, 2028: COMPASS_UNITS }, print: (sheet, year) => printOut(sheet, { lead: '정시 지원 조합', heading: () => `${year}학년도 가·나·다군`, file: () => [year], first: '한눈에 보기', split: '.combo-card>h4', skip: 'h3' }), outlook, tones: BAND_TONES });
-  const find = buildFindView({ user, combo, loadRows: (u) => loadPercentiles(u), resultSource, print: (out, year) => printOut(out, { lead: '정시 상담', heading: () => `${year}학년도 갈 만한 대학`, file: () => ['갈만한대학', year], first: '성적과 보는 법', split: 'h4', skip: 'h3,.find-groups' }), openDetail: (item, scores, year) => openDetail(item, scores, year), onScores: (scores, year) => { if (yearSelect.value === year) { fillScores(scores); kept.save(); } } });
+  const find = buildFindView({ user, combo, loadRows: (u) => loadPlaces(u), resultSource, print: (out, year) => printOut(out, { lead: '정시 상담', heading: () => `${year}학년도 갈 만한 대학`, file: () => ['갈만한대학', year], first: '성적과 보는 법', split: 'h4', skip: 'h3,.find-groups' }), openDetail: (item, scores, year) => openDetail(item, scores, year), onScores: (scores, year) => { if (yearSelect.value === year) { fillScores(scores); kept.save(); } } });
   const show = (view) => {
     pane.hidden = view !== pane; susi.hidden = view !== susi; find.hidden = view !== find; combo.view.hidden = view !== combo.view;
     for (const [button, target] of [[toFind, find], [toJeongsi, pane], [toCombo, combo.view], [toSusi, susi]]) button.setAttribute('aria-pressed', String(target === view));
   };
-  const tabButton = (text, view) => { const b = el('button', text); b.type = 'button'; b.addEventListener('click', () => { if (view === pane) setMode(yearSelect.value === '2027' && combo.picks('2027').length > 0 ? 'combo' : mode === 'one' ? 'one' : 'pick'); show(view); }); tabs.append(b); return b; };
+  const tabButton = (text, view) => { const b = el('button', text); b.type = 'button'; b.addEventListener('click', () => { if (view === pane) setMode(yearSelect.value === '2027' && combo.picks('2027').length > 0 ? 'combo' : mode === 'one' ? 'one' : 'pick'); show(view); if (view === combo.view) refreshOld().catch(() => {}); }); tabs.append(b); return b; };
   const toFind = tabButton('대학 찾기', find);
   const toJeongsi = tabButton('정시 상담', pane);
   const toCombo = tabButton('지원 조합', combo.view);
@@ -396,6 +396,8 @@ const outlook = async (university, unit) => {
     }
     return percentileCache.get(university);
   }
+  // 대학끼리 견줄 때 쓰는 결과. 작년 합격선을 공개하지 않은 대학은 재작년 것도 함께 읽는다.
+  const loadPlaces = (name) => (OLDER_CUT.includes(name) ? loadResults(name).then((rows) => rows.filter((r) => r.round === 'jeongsi')) : loadPercentiles(name));
   async function compare(box, unit, scores) {
     const keywords = departmentKeywords(unit);
     const label = keywords.join('·');
@@ -518,18 +520,33 @@ const outlook = async (university, unit) => {
     const scores = readScores(); submit.disabled = true; result.replaceChildren(el('p', '작년 결과를 불러오는 중…', 'source-note'));
     try {
       const rows = []; const missed = []; const queue = [...new Set(Object.keys(plan.units).map((u) => u.split(' ')[0]))];
-      await Promise.all(Array.from({ length: 6 }, async () => { for (let name = queue.shift(); name; name = queue.shift()) try { rows.push(...await loadPercentiles(name)); } catch { missed.push(name); } }));
+      await Promise.all(Array.from({ length: 6 }, async () => { for (let name = queue.shift(); name; name = queue.shift()) try { rows.push(...await loadPlaces(name)); } catch { missed.push(name); } }));
       if (now !== turn || mode !== 'pick') return;
       showPlaces(result, { year, wanted: text, place, plan, scores, rules: COMPASS_RULES_2027, next: { rules: COMPASS_RULES, now: { rules: COMPASS_RULES_2027, units: UNITS_2027 } }, rows, missed });
       result.scrollIntoView({ block: 'start' });
     } catch { if (now === turn) say('결과를 만들지 못했어요. 다시 눌러 주세요.'); } finally { submit.disabled = false; }
   }
 
-  async function compareTogether() {
-    const scores = readScores(); const picks = combo.picks('2027');
-    submit.disabled = true; result.replaceChildren(el('p', '작년 결과를 불러오는 중…', 'source-note'));
+  // 앱이 새로워졌으면 담아 둔 조합을 같은 성적으로 다시 견준다. 성적을 확실히 알 수 없으면 하지 않고 안내만 남긴다.
+  async function refreshOld() {
+    if (!combo.stale('2027')) return;
+    let scores = combo.input('2027');
+    if (!scores) {
+      if (yearSelect.value !== '2027') return;
+      setMode('combo'); if (!form.checkValidity()) return;
+      scores = readScores(); const text = scoreText(scores);
+      if (combo.picks('2027').some((p) => p.compare && p.compare.scores !== text)) return;
+    }
+    await compareTogether(scores, true);
+  }
+
+  async function compareTogether(scores = readScores(), quiet = false) {
+    const picks = combo.picks('2027'); const before = JSON.stringify(picks);
+    if (!quiet) { submit.disabled = true; result.replaceChildren(el('p', '작년 결과를 불러오는 중…', 'source-note')); }
     const rows = []; const missed = [];
-    await Promise.all([...new Set(picks.map((p) => p.university.split(' ')[0]))].map((name) => loadPercentiles(name).then((r) => rows.push(...r), () => missed.push(name))));
+    await Promise.all([...new Set(picks.map((p) => p.university.split(' ')[0]))].map((name) => loadPlaces(name).then((r) => rows.push(...r), () => missed.push(name))));
+    // 불러오지 못했거나 그사이 조합을 바꿨으면 보던 것을 그대로 둔다.
+    if (quiet && (missed.length || !combo.stale('2027') || JSON.stringify(combo.picks('2027')) !== before)) return;
     const units = {};
     for (const p of picks) (units[p.university] ||= []).push(...(UNITS_2027[p.university] || []).filter((u) => u.unit === p.unit && u.group === p.group));
     const found = findPlaces(scores, COMPASS_RULES_2027, units, rows);
@@ -541,6 +558,7 @@ const outlook = async (university, unit) => {
       const none = found.noData.find(same(p));
       return none ? `내 환산점수 ${fmt(none.total)}점 · 견줄 수 있는 작년 합격선이 없어요` : '실기가 있는 학과라 수능 점수만으로 견주지 않아요';
     });
+    if (quiet) return;
     submit.disabled = false; result.replaceChildren();
     combo.open('2027'); show(combo.view); combo.view.querySelector('.combo-sheet').scrollIntoView({ block: 'start' });
   }
@@ -623,7 +641,7 @@ const outlook = async (university, unit) => {
         if (picked) reference.querySelector('h4').after(showOutlook(rows, university, picked));
         // 올해 수능은 지원 조합과 같은 도표로 보여 준다. 따로 확인한 참고 위치가 있으면 그것을 그대로 쓴다.
         const place = year === '2027' && picked && !reference.querySelector('.compass-verdict')
-          && findPlaces(scores, COMPASS_RULES_2027, { [university]: [picked] }, rows.filter((x) => x.round === 'jeongsi' && x.result_year === PERCENTILE_YEAR)).found[0];
+          && findPlaces(scores, COMPASS_RULES_2027, { [university]: [picked] }, rows.filter((x) => x.round === 'jeongsi')).found[0];
         if (place) {
           const { compare: mine } = toPick(place, year, '', scores);
           reference.querySelectorAll(':scope > .empty-state').forEach((x) => x.remove());

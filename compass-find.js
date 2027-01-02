@@ -1,10 +1,10 @@
 // 점수로 대학 찾기 (순수 함수, 네트워크 접근 없음). 게시(원문 대조 완료)한 작년 정시 결과만 쓴다.
 // 작년 70% 컷 학생과 내 점수를 올해 대학별 계산 방식으로 견주고, 차이를 '백분위 약 몇'으로 통일한다.
 // 합격 확률은 만들지 않는다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 따로 센다.
-import { calculateCompass } from './compass-engine.js?v=compass90';
-import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass90';
-import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass90';
-import { REFERENCE_BANDS } from './compass-reference.js?v=compass90';
+import { calculateCompass } from './compass-engine.js?v=compass91';
+import { PERCENTILE_YEAR, publishedPercentile } from './compass-consult.js?v=compass91';
+import { LAST_YEAR_RULES } from './compass-rules-2027.js?v=compass91';
+import { REFERENCE_BANDS } from './compass-reference.js?v=compass91';
 
 export const REGION_NAMES = ['전북', '광주·전남', '충청', '서울', '경기·인천', '강원', '경상', '제주'];
 const REGIONS = {
@@ -22,7 +22,7 @@ const SAME_METHOD = ['전북대학교', '원광대학교', '국립군산대학�
 const METHOD_CHANGED = { 충남대학교: /식품영양/ };
 // 전주대는 '최종등록자 수능 백분위'를 어떻게 셈했는지 밝히지 않아 미확인으로 둔다.
 // 예수대는 작년에도 1,000점 만점이지만 작년 산출식을 확인하지 못해 미확인으로 둔다. 인제대도 작년 산출식과 탐구 백분위가 없어 미확인이다.
-const RAW_SCORE = [...SAME_METHOD, '전주교육대학교', '전주대학교', '예수대학교', '인제대학교'];
+const RAW_SCORE = [...SAME_METHOD, '전주교육대학교', '청주교육대학교', '전주대학교', '예수대학교', '인제대학교'];
 // 전국 최고점으로 나누는 대학(인하·서울과기·숙명 등)은 해마다 분모가 달라 이 목록에 넣지 않는다.
 // 과목별 컷을 올해 방식으로 다시 계산하면 발표한 환산점수가 거의 그대로 나온 대학. 크게 어긋나는 학과만 미확인으로 돌린다.
 const SAME_SCALE = ['상명대학교', '경기대학교', '강원대학교', '성신여자대학교', '제주대학교', '경북대학교', '단국대학교', '동덕여자대학교', '명지대학교', '한국기술교육대학교'];
@@ -139,6 +139,17 @@ export function lastYearRow(rows, university, unit, year = PERCENTILE_YEAR, need
   return row ? { ...row, broad } : null;
 }
 
+// 2026 정시 합격선을 공개하지 않은 대학. 2025학년도(재작년) 결과와 견주고 '참고만'으로 적는다.
+export const OLDER_CUT = ['서울교육대학교', '대구교육대학교', '춘천교육대학교'];
+
+// 국어·수학만 70% 컷이 있고 탐구는 과목 종류별로 흩어져 합격선을 알 수 없는 대학
+function partCuts(row) {
+  const text = String(row?.note || '').match(/백분위 70% (국어 [^;]*)/)?.[1]; if (!text) return null;
+  const read = (name) => Number(text.match(new RegExp(`${name} ([\\d.]+)`))?.[1]) || null;
+  const korean = read('국어'); const math = read('수학');
+  return korean > 1 && math > 1 ? { korean, math, inquiry: null, english: read('영어등급') } : null;
+}
+
 // 공개된 70% 컷의 과목별 백분위·등급. 대학 자료마다 적는 방법이 셋이다.
 export function areaCuts(row) {
   const note = String(row?.note || '');
@@ -151,6 +162,8 @@ export function areaCuts(row) {
   const read = (name) => { const v = text.match(new RegExp(`${name} ([\\d.]+)`)); return v ? Number(v[1]) : null; };
   // 탐구1이 사탐·과탐으로 나뉘어 있으면(학과 전체 컷) 순서마다 첫 값만 쓴다.
   const inquiry = [];
+  // 2025학년도 자료에는 탐구 종류가 없다. 재작년과 견줄 때만 쓴다.
+  if (row.older) for (const [, n, value] of text.matchAll(/탐구(\d) ([\d.]+)/g)) inquiry[n - 1] = [null, Number(value)];
   for (const [, n, type, value] of text.matchAll(/탐구(\d) (사탐|과탐|직탐) ([\d.]+)/g)) if (!inquiry[n - 1]) inquiry[n - 1] = [INQUIRY[type], Number(value)];
   const list = inquiry.filter(Boolean);
   if (list.length === 1) list.push(list[0]);
@@ -230,7 +243,7 @@ export function compareUnit(scores, rule, calculation, row, nextYear = false) {
     if (mine.status !== 'ok' || !each) return null;
     // 가산점 일부를 넣지 못한 계산(partial)은 같은 방식이어도 참고만 한다.
     const same = SAME_METHOD.includes(rule.university) && !METHOD_CHANGED[rule.university]?.test(row.unit) && !mine.partial;
-    return { how: past ? 'old' : same ? 'same' : 'score', diff: round1((mine.rawTotal - cut) / each), mine: mine.total, cut, ...(past?.full ? { full: past.full } : {}), ...(low != null ? { kind: '80% 컷' } : {}) };
+    return { how: past ? 'old' : same ? 'same' : 'score', diff: round1((mine.rawTotal - cut) / each), mine: mine.total, cut, ...(past?.full ? { full: past.full, parts: mine.components.map((c) => [c.label, c.points, past.full * c.weight]), subjects: partCuts(row), past: past.note } : {}), ...(low != null ? { kind: '80% 컷' } : {}) };
   }
   return averageGap(scores, row);
 }
@@ -257,8 +270,13 @@ export function findPlaces(scores, rules, units, rows) {
       const calculation = done.get(unit.track);
       const item = { university, unit: unit.unit, group: unit.group, quota: unit.quota, ...(unit.final ? { final: unit.final } : {}), ...(unit.carry ? { carry: true } : {}), ...(unit.closed ? { closed: true } : {}), region: regionOf(university, unit.unit), track: unit.track };
       if (calculation.status !== 'ok') { held.push({ ...item, reason: calculation.reasons.join(' ') }); continue; }
-      const row = lastYearRow(own, university, unit);
-      const compared = compareUnit(scores, rule, calculation, row);
+      let row = lastYearRow(own, university, unit);
+      let compared = compareUnit(scores, rule, calculation, row);
+      if (!compared && OLDER_CUT.includes(university)) {
+        const before = lastYearRow(own, university, unit, PERCENTILE_YEAR - 1);
+        compared = before && compareUnit(scores, rule, calculation, { ...before, older: true });
+        if (compared) { compared = { ...compared, older: PERCENTILE_YEAR - 1 }; row = lastYearRow(own, university, unit, PERCENTILE_YEAR, false) || before; }
+      }
       if (compared) found.push({ ...item, total: calculation.total, ...compared, row, broad: row.broad, band: bandOf(compared.diff) });
       else noData.push({ ...item, total: calculation.total });
     }
