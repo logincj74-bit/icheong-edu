@@ -1,6 +1,6 @@
 // 수시 상담 그래프: 전형마다 대학이 발표한 작년 합격선과 학생 내신을 한 막대에 놓는다.
 // 그림을 선·점·글자 목록(ops)으로 만들어 화면·출력은 SVG로, PDF는 캔버스로 똑같이 그린다. 새 숫자를 만들지 않고 합격 확률도 그리지 않는다.
-import { NEAR } from './susi-consult.js?v=compass94';
+import { NEAR } from './susi-consult.js?v=compass95';
 
 const INK = '#17302e'; const SOFT = '#52606b'; const NAVY = '#142b3b'; const GREEN = '#2d6b5d'; const GRID = '#e1e7e6'; const RULE = '#b9c6c4';
 const GOOD = '#cfe6dc'; const BAD = '#f3d9d0'; const SOSO = '#f3ead2'; const GOOD_EDGE = '#3f8f77'; const BAD_EDGE = '#c4664a'; const SOSO_EDGE = '#c99a2e';

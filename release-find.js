@@ -1,14 +1,14 @@
 // 합격나침반 '대학 찾기' 화면 (원장 전용). 점수는 이 기기에만 남기고 서버에는 저장하지 않으며, 입결은 읽기만 한다.
-import { PERCENTILE_YEAR } from './compass-consult.js?v=compass94';
-import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass94';
-import { UNITS_2027 as ALL_UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass94';
-import { scopedUnits } from './compass-scope.js?v=compass94';
-import { campusText } from './compass-campus.js?v=compass94';
-import { COMPASS_RULES, COMPASS_UNITS as ALL_UNITS } from './compass-rules.js?v=compass94';
-import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass94';
-import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass94';
-import { admitsText, groupChange } from './compass-outlook.js?v=compass94';
-import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass94';
+import { PERCENTILE_YEAR } from './compass-consult.js?v=compass95';
+import { COMPASS_RULES_2027 } from './compass-rules-2027.js?v=compass95';
+import { UNITS_2027 as ALL_UNITS_2027, quotaShort } from './compass-final-2027.js?v=compass95';
+import { scopedUnits } from './compass-scope.js?v=compass95';
+import { campusText } from './compass-campus.js?v=compass95';
+import { COMPASS_RULES, COMPASS_UNITS as ALL_UNITS } from './compass-rules.js?v=compass95';
+import { compareLines, scoreText, toPick } from './compass-combo.js?v=compass95';
+import { keepInputs, readFields, writeFields } from './compass-keep.js?v=compass95';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass95';
+import { REGION_NAMES, findPlaces, findPlacesNext } from './compass-find.js?v=compass95';
 const COMPASS_UNITS = scopedUnits(ALL_UNITS); const UNITS_2027 = scopedUnits(ALL_UNITS_2027);
 // 올해 뽑지 않는다고 공고한 학과는 추천하지 않는다.
 const OPEN_2027 = Object.fromEntries(Object.entries(UNITS_2027).map(([name, list]) => [name, list.filter((u) => !u.closed)]));
@@ -208,7 +208,7 @@ export function buildFindView({ user, loadRows, resultSource, print, openDetail,
     }
     out.replaceChildren(el('h3', `${y}학년도 내 점수로 갈 만한 대학`), el('p', scoreText(scores), 'source-note'),
       ...(next ? [el('p', '2028학년도부터 수능이 통합형으로 바뀌어 작년 합격선과 바로 견줄 수 없어요. 모든 결과를 참고만 하세요.', 'compass-warn')] : []),
-      el('p', '숫자는 작년 합격선(최종등록자 70% 컷, 따로 적은 곳은 80% 컷)과의 차이를 백분위로 바꾼 어림값이에요. +면 내가 높아요. 누르면 자세한 점수가 나오고, 담기를 누르면 지원 조합에 들어가요. 모집인원은 수시 이월 전이라 늘어날 수 있어요.', 'source-note'),
+      el('p', '숫자는 작년 합격선(최종등록자 70% 컷, 따로 적은 곳은 80% 컷이나 평균)과의 차이를 백분위로 바꾼 어림값이에요. +면 내가 높아요. 누르면 자세한 점수가 나오고, 담기를 누르면 지원 조합에 들어가요. 모집인원은 수시 이월 전이라 늘어날 수 있어요.', 'source-note'),
       el('p', next ? "'참고만'은 대학이 자기 기준 점수만 공개해서, 내 점수를 그 기준에 가깝게 계산해 견준 학과예요." : "'작년과 같은 계산 방식'은 두 해 모집요강을 대조해 확인한 학과예요. 표준점수는 해마다 시험 난이도에 따라 조금 달라질 수 있어요. '참고만'은 작년 계산 방식이 다르거나 확인하지 못한 학과예요.", 'source-note'), bar, sections);
     draw();
     const noData = found.noData.filter(inRegion); const held = found.held.filter(inRegion);

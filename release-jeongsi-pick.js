@@ -1,15 +1,15 @@
 // 정시 상담 '대학 골라 비교': '서울대 연세대 경영'처럼 적은 대학·학과를 넣은 성적으로 한꺼번에 견준다.
 // 계산은 '대학 찾기'와 같은 findPlaces를 쓴다. 비교할 작년 자료가 없으면 차이를 지어내지 않고 이유를 적는다.
-import { departmentKeywords, resultSource } from './compass-consult.js?v=compass94';
-import { gapText, scoreText, toPick } from './compass-combo.js?v=compass94';
-import { quotaShort } from './compass-final-2027.js?v=compass94';
-import { findPlaces, findPlacesNext, regionOf } from './compass-find.js?v=compass94';
-import { campusText } from './compass-campus.js?v=compass94';
-import { admitsText, groupChange } from './compass-outlook.js?v=compass94';
-import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass94';
-import { pickSchools } from './school-search.js?v=cmp132';
-import { chartBox, drawGaps, gapLimit } from './susi-chart.js?v=compass94';
-import { NICK, familyOf, matchUnit } from './susi-units.js?v=compass94';
+import { departmentKeywords, resultSource } from './compass-consult.js?v=compass95';
+import { gapText, scoreText, toPick } from './compass-combo.js?v=compass95';
+import { quotaShort } from './compass-final-2027.js?v=compass95';
+import { findPlaces, findPlacesNext, regionOf } from './compass-find.js?v=compass95';
+import { campusText } from './compass-campus.js?v=compass95';
+import { admitsText, groupChange } from './compass-outlook.js?v=compass95';
+import { buildPicker, reportActions, shortSchool } from './pick-report.js?v=compass95';
+import { pickSchools } from './school-search.js?v=cmp133';
+import { chartBox, drawGaps, gapLimit } from './susi-chart.js?v=compass95';
+import { NICK, familyOf, matchUnit } from './susi-units.js?v=compass95';
 
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
 const AREA = { 서울: '서울', 경기: '경기·인천', 인천: '경기·인천', 강원: '강원', 대전: '충청', 세종: '충청', 충북: '충청', 충남: '충청', 광주: '광주·전남', 전남: '광주·전남', 전북: '전북', 대구: '경상', 경북: '경상', 부산: '경상', 울산: '경상', 경남: '경상', 제주: '제주' };
@@ -126,7 +126,7 @@ export function showPlaces(result, { year, wanted, place, plan, scores, rules, n
     const chart = gapChart(shown); if (chart) view.append(chart);
     if (shown.length > 1 && shown.length <= 8) view.append(compareTable(shown));
     view.append(...shown.map((c) => schoolCard(c, members)));
-    const notes = ['‘나 / 작년’은 내 점수와 작년 합격선이에요. 작년 합격선은 최종등록자의 70% 컷(따로 적은 곳은 80% 컷)이에요. 차이는 백분위로 바꾼 어림값이에요. ‘약’이 붙은 합격선은 발표된 과목별 백분위를 올해 계산 방식에 넣은 값이에요.', '‘참고만’은 작년 계산 방식이 다르거나 확인하지 못한 학과예요.', '모집인원은 수시 이월에 따라 늘어날 수 있어요. 원서를 내기 전에 입학처에서 최종 인원을 확인하세요.', '지역인재·농어촌 같은 특별전형과 실기가 있는 학과는 빼고 보여 줘요.'];
+    const notes = ['‘나 / 작년’은 내 점수와 작년 합격선이에요. 작년 합격선은 최종등록자의 70% 컷(따로 적은 곳은 80% 컷이나 평균)이에요. 차이는 백분위로 바꾼 어림값이에요. ‘약’이 붙은 합격선은 발표된 과목별 백분위를 올해 계산 방식에 넣은 값이에요.', '‘참고만’은 작년 계산 방식이 다르거나 확인하지 못한 학과예요.', '모집인원은 수시 이월에 따라 늘어날 수 있어요. 원서를 내기 전에 입학처에서 최종 인원을 확인하세요.', '지역인재·농어촌 같은 특별전형과 실기가 있는 학과는 빼고 보여 줘요.'];
     for (const t of notes) view.append(el('p', `· ${t}`, 'source-note'));
     const used = shown.flatMap((c) => c.items.map((x) => x.row).filter(Boolean)); if (used.length) view.append(el('p', resultSource(used), 'source-note'));
   };
